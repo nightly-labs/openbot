@@ -104,6 +104,7 @@ export const messages = {
   "mobile.chat.table.copyFailed": "Impossibile copiare la tabella",
   "mobile.chat.chart.title": "Grafico",
   "mobile.chat.chart.open": "Apri grafico",
+  "mobile.chat.chart.forecast": "Previsione",
   "mobile.chat.preview.htmlTitle": "Anteprima di HTML",
   "mobile.chat.preview.mermaidTitle": "Grafico Mermaid",
   "mobile.chat.preview.htmlCode": "Codice in HTML",

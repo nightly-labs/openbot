@@ -31,6 +31,11 @@ connection. A hosted site belongs to the server that published it. When the comp
 OpenBot is a registered server, its site requests to the account Worker also send that server's id and
 machine token. The account Worker already holds both, and uses them only to find the server and its
 plan's site limit.
+
+When you refresh a Dashboard card, the app sends only the card ID to the host. The host returns
+the saved card or runs its automatic update command. The command can contact the services it uses.
+The refresh button does not send a message to the agent.
+
 A Dashboard page stays on the host. Members with access to the agent can read it. An owner or
 admin can publish a copy or ask the agent to publish its own page in a direct OpenBot chat. The
 host removes known secret formats and uploads one HTML file to the account Worker. Anyone with

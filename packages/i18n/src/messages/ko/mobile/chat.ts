@@ -103,6 +103,7 @@ export const messages = {
   "mobile.chat.table.copyFailed": "표를 복사할 수 없습니다",
   "mobile.chat.chart.title": "차트",
   "mobile.chat.chart.open": "차트 열기",
+  "mobile.chat.chart.forecast": "예측",
   "mobile.chat.preview.htmlTitle": "HTML 미리보기",
   "mobile.chat.preview.mermaidTitle": "Mermaid 다이어그램",
   "mobile.chat.preview.htmlCode": "HTML 코드",

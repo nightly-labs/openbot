@@ -91,6 +91,7 @@ function SlidingTabsPanel(props: SlidingTabsPanelProps) {
   const [panel, setPanel] = createSignal<HTMLDivElement>();
   const [holdsTabbable, setHoldsTabbable] = createSignal(true);
   const id = () => context.generateContentId(props.value);
+  const isSelected = () => context.listState().selectedKey() === props.value;
 
   createEffect(
     () => [props.value, id()] as const,
@@ -131,8 +132,10 @@ function SlidingTabsPanel(props: SlidingTabsPanelProps) {
       role="tabpanel"
       tabindex={holdsTabbable() ? undefined : 0}
       aria-labelledby={context.triggerIdsMap().get(props.value)}
+      aria-hidden={isSelected() ? undefined : "true"}
+      inert={isSelected() ? undefined : true}
       data-orientation={context.orientation()}
-      data-selected=""
+      data-selected={isSelected() ? "" : undefined}
     />
   );
 }

@@ -143,7 +143,12 @@ import { CUSTOM_PROVIDER_HARNESS_CAPABILITY } from "./custom-provider-harness-v1
 import { CUSTOM_PROVIDER_MODEL_SETTINGS_CAPABILITY } from "./custom-provider-model-settings-v1";
 import { CUSTOM_WIDGETS_CAPABILITY } from "./custom-widgets-v1";
 import { DASHBOARD_PAGES_CAPABILITY } from "./dashboard-pages-v1";
-import { DASHBOARD_CAPABILITY, DASHBOARD_NUMBER_FORMS_CAPABILITY } from "./dashboard-v1";
+import {
+  DASHBOARD_CAPABILITY,
+  DASHBOARD_NUMBER_FORMS_CAPABILITY,
+  DASHBOARD_REFRESH_CAPABILITY,
+  DASHBOARD_SPARKLINE_CAPABILITY,
+} from "./dashboard-v1";
 import { DISCORD_ACCESS_CAPABILITY } from "./discord-access-v1";
 import { EMAIL_DRAFTS_CAPABILITY } from "./email-drafts-v1";
 import {
@@ -1163,6 +1168,8 @@ const TEAM_CAPABILITY_REGISTRY = [
   [OUTLOOK_MCP_CAPABILITY, V10],
   [AGENT_MEMORY_SOURCE_SELF_HOSTED_CAPABILITY, V10],
   [SPREADSHEET_CELLS_CAPABILITY, V10],
+  [DASHBOARD_SPARKLINE_CAPABILITY, V10],
+  [DASHBOARD_REFRESH_CAPABILITY, V10],
 ] as const satisfies readonly (readonly [string, TeamCapabilityPlacement])[];
 
 export const TEAM_CURRENT_CAPABILITIES = TEAM_CAPABILITY_REGISTRY.map(([capability]) => capability);

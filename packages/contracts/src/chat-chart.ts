@@ -1,3 +1,5 @@
+import { type ChatChartPresentation, chatChartPresentation, TRUE_VALUE } from "./chat-chart-presentation";
+
 export const CHAT_CHART_LANGUAGE = "chart";
 
 export const CHAT_CHART_TYPES = [
@@ -21,15 +23,42 @@ export type ChatChartCell = string | number | null;
 
 export type ChatChartRow = readonly ChatChartCell[];
 
-export type ChatChartSpec = Readonly<{
-  type: ChatChartType;
-  title: string;
-  unit: string;
-  stacked: boolean;
-  horizontal: boolean;
-  columns: readonly string[];
-  rows: readonly ChatChartRow[];
-}>;
+export type ChatChartSpec = ChatChartPresentation &
+  Readonly<{
+    type: ChatChartType;
+    title: string;
+    unit: string;
+    stacked: boolean;
+    horizontal: boolean;
+    columns: readonly string[];
+    rows: readonly ChatChartRow[];
+  }>;
+
+export function chatChartHeading({ title, unit }: Pick<ChatChartSpec, "title" | "unit">, fallback = ""): string {
+  const heading = title || fallback;
+  if (!heading) return unit;
+  if (!unit || heading.split(/[\s()[\]·]+/u).includes(unit)) return heading;
+  return `${heading} · ${unit}`;
+}
+
+export function chatChartRowNote(spec: ChatChartSpec, index: number, forecastLabel: string): string {
+  const notes = spec.markers?.filter((marker) => marker.row === index).map((marker) => marker.label) ?? [];
+  if (spec.forecastAfter !== undefined && index > spec.forecastAfter) notes.unshift(forecastLabel);
+  return notes.join(" · ");
+}
+
+export function chatChartReferences(spec: ChatChartSpec, format: (value: number) => string) {
+  const { target, range } = spec;
+  return {
+    target: target ? [target.label, format(target.value)].filter(Boolean).join(" · ") : "",
+    range: range ? [range.label, `${format(range.from)}–${format(range.to)}`].filter(Boolean).join(" · ") : "",
+  };
+}
+
+export function chatChartReferenceText(spec: ChatChartSpec, format: (value: number) => string): string {
+  const { target, range } = chatChartReferences(spec, format);
+  return [target, range].filter(Boolean).join(" · ");
+}
 
 export const CHAT_CHART_MAX_SOURCE = 200_000;
 export const CHAT_CHART_MAX_ROWS = 5_000;
@@ -68,7 +97,6 @@ const DAY_MS = 86_400_000;
 const OPTION_LINE = /^(type|title|unit|stacked|horizontal)\s*:\s*(.*)$/iu;
 const UNKNOWN_OPTION_LINE = /^[a-z][\w -]*:[^,]*$/iu;
 const TYPE_OPTION_VALUE = /^(\s*type\s*:\s*)\S+/iu;
-const TRUE_VALUE = /^(true|yes|1)$/iu;
 const DATE_TEXT = /^\d{4}-\d{2}(-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?)?$/u;
 const DATE_TIME_SPACE = /^(\d{4}-\d{2}-\d{2}) (?=\d)/u;
 const NUMBER_SPACING = /[\s_]/gu;
@@ -130,6 +158,7 @@ function isChatChartDate(value: string): boolean {
 }
 
 function splitCsvLine(line: string): string[] | null {
+  if (!line.includes('"')) return line.split(",").map((cell) => cell.trim());
   const cells: string[] = [];
   let cell = "";
   let quoted = false;
@@ -176,7 +205,10 @@ function numberText(text: string): string | undefined {
 }
 
 function parseNumber(text: string): number | null | undefined {
-  if (text === "" || MISSING_VALUE.test(text)) return null;
+  if (text === "") return null;
+  const direct = Number(text);
+  if (Number.isFinite(direct)) return text.trim() === "" ? undefined : direct;
+  if (MISSING_VALUE.test(text)) return null;
   const plain = numberText(text);
   if (plain === undefined || plain === "") return undefined;
   const value = Number(plain);
@@ -315,5 +347,11 @@ export function parseChatChart(source: string, language?: string): ChatChartSpec
     horizontal: options.horizontal,
     columns: header,
     rows,
+    ...chatChartPresentation(lines.slice(0, start), {
+      type,
+      rows,
+      stacked: options.stacked,
+      horizontal: options.horizontal,
+    }),
   };
 }

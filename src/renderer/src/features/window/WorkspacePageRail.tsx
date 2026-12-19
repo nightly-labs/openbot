@@ -17,8 +17,6 @@ import { useAgents } from "../agents/agents-context";
 import { useCreditModels } from "../credits/credits-context";
 import { useCustomAgents } from "../custom-agents/custom-agents-context";
 import { serverHasDashboard } from "../dashboard/dashboard-access";
-import { createDashboardCardCount } from "../dashboard/dashboard-card-count";
-import { dashboardPort } from "../dashboard/dashboard-port";
 import { serverHasEmail } from "../email/email-access";
 import { LIBRARY_FILES_INPUT, prefetchStorageUsage, serverHasStorage } from "../files/storage-usage";
 import { prefetchSchedule } from "../schedule/schedule-cache";
@@ -158,10 +156,6 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
     if (!server || !dashboardRailAction() || !platform.appInfo() || platform.secondaryWindow) return undefined;
     return () => void appPort().openDashboardWindow({ serverId: server.id });
   }
-  const dashboardCards = createDashboardCardCount(() => {
-    const server = activeServer();
-    return serverHasDashboard(server) ? server.id : null;
-  }, dashboardPort);
   const creditWallet = createMemo(() =>
     creditsRailMenu(
       windowPage.creditsMenu(),
@@ -202,14 +196,11 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
     }
     return page === "pricing" ? null : page;
   };
-  const railPinned = createMemo(() =>
-    layout.railPinnedWithContent(dashboardCards() > 0 || current() === "dashboard" ? ["dashboard"] : []),
-  );
   return (
     <PageRail
       hidden={props.hidden}
       current={current()}
-      pinned={railPinned()}
+      pinned={layout.railPinned()}
       onPinChange={layout.setRailPinned}
       usageRows={usageRows()}
       onRefreshUsage={refreshUsage}

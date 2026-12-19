@@ -78,6 +78,7 @@ import type {
   CreateRoutineInput,
   CreateWorkflowInput,
   DashboardAction,
+  DashboardRefreshResult,
   DashboardSnapshot,
   DecideWorkflowStepInput,
   DeleteBrowserProxyInput,
@@ -771,6 +772,7 @@ export interface MobileWorkspaceContextValue {
   canReadServerStorage: (serverId: string) => boolean;
   canOrganizeLibrary: (serverId: string) => boolean;
   canUseDashboard: (serverId: string) => boolean;
+  canRefreshDashboardCard: (serverId: string) => boolean;
   canUseCustomWidgets: (serverId: string) => boolean;
   canLoadRoutineCalendar: (serverId: string) => boolean;
   canReadMachineMetrics: (serverId: string) => boolean;
@@ -782,6 +784,7 @@ export interface MobileWorkspaceContextValue {
   changeLibraryFolders: (action: LibraryFolderAction, serverId: string) => Promise<LibraryFoldersSnapshot>;
   loadDashboard: (serverId: string) => Promise<DashboardSnapshot>;
   changeDashboard: (action: DashboardAction, serverId: string) => Promise<DashboardSnapshot>;
+  refreshDashboardCard: (cardId: string, serverId: string) => Promise<DashboardRefreshResult>;
   loadCustomWidgets: (serverId: string) => Promise<CustomWidgetSnapshot>;
   changeCustomWidget: (action: CustomWidgetAction, serverId: string) => Promise<CustomWidgetSnapshot>;
   loadCustomWidgetPicture: (serverId: string, widgetId: string, key: string) => Promise<CustomWidgetPicture>;
@@ -1084,6 +1087,7 @@ export type MobileWorkspaceCapabilityCheck =
   | "canReadServerStorage"
   | "canOrganizeLibrary"
   | "canUseDashboard"
+  | "canRefreshDashboardCard"
   | "canUseCustomWidgets"
   | "canLoadRoutineCalendar"
   | "canControlComputer"

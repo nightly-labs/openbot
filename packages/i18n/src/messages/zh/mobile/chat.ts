@@ -101,6 +101,7 @@ export const messages = {
   "mobile.chat.table.copyFailed": "无法复制表格",
   "mobile.chat.chart.title": "图表",
   "mobile.chat.chart.open": "打开图表",
+  "mobile.chat.chart.forecast": "预测",
   "mobile.chat.preview.htmlTitle": "HTML 页面预览",
   "mobile.chat.preview.mermaidTitle": "Mermaid 流程图",
   "mobile.chat.preview.htmlCode": "HTML 源代码",

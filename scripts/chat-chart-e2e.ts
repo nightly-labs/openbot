@@ -10,11 +10,12 @@ import {
   parseChatChart,
 } from "@openbot/contracts/chat-chart";
 import type { ConversationMessage } from "@openbot/contracts/ipc";
+import { mobileTranslateFor } from "@openbot/i18n/mobile";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Schema } from "effect";
 import type { Tokens } from "marked";
 import type { Locator, Page } from "playwright-core";
-import { assertMutationAllowed, connectToDevApp } from "./dev-automation/cdp-client";
+import { assertMutationAllowed, connectToDevApp, withNarrowDevWindow } from "./dev-automation/cdp-client";
 import { readDevInstanceRecords } from "./dev-automation/instance-registry";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/chat-chart-e2e");
@@ -258,6 +259,23 @@ function checkSamples(check: (name: string, passed: boolean, detail: unknown) =>
       agentForms.headerlessPie?.join() === "browser,2026",
     agentForms,
   );
+  const hints = {
+    unordered: parseChatChart("type: bar\nvariant: boxplot\nItem,Min,Q1,Median,Q3,Max\nA,1,4,3,7,10"),
+    double: parseChatChart("type: bar\nvariant: waterfall\nItem,Change,Balance\nA,1,2"),
+    duplicate: parseChatChart("type: line\nforecastAfter: A\nmarker: A | Launch\nKey,N\nA,1\nA,2\nB,3"),
+    crossed: parseChatChart("type: line\nvariant: band\nDay,Low,High\nFri,2,1"),
+    header: parseChatChart("type: bar\ntarget: audience,Count\nmarker: audience,7"),
+    invalid: parseChatChart("type: bar\ntarget: Infinity\nrange: 90..70\nmarks: bar line\nItem,Count\nA,1"),
+  };
+  check(
+    "incompatible options leave the base chart and its source cells intact",
+    Object.values(hints).every(
+      (spec) => spec && !spec.plot && !spec.target && !spec.range && !spec.markers && spec.forecastAfter === undefined,
+    ) &&
+      hints.header?.columns[0] === "target: audience" &&
+      hints.header.rows[0]?.[0] === "marker: audience",
+    hints,
+  );
   const donutRows = "share,Percent\nJewellery,44\nBars and coins,21\nCentral banks,18";
   const donuts = {
     typeLine: parseChatChart(`type: donut\nunit: %\n${donutRows}`)?.type ?? null,
@@ -296,6 +314,7 @@ async function checkMobileCharts(check: (name: string, passed: boolean, detail: 
   const { chatChartTable, chatChartTableTokens, closedChatChart } = await import(
     "../apps/mobile/src/features/chat/model/chat-chart-table"
   );
+  const forecastLabel = mobileTranslateFor("de")("mobile.chat.chart.forecast");
   const formatNumber = (value: number) => new Intl.NumberFormat("en").format(value);
   const codeOf = (markdown: string) =>
     parseChatMarkdownDocument(markdown).find((token): token is Tokens.Code => token.type === "code");
@@ -307,7 +326,38 @@ async function checkMobileCharts(check: (name: string, passed: boolean, detail: 
   const typedSpec = typedFence ? closedChatChart(typedFence) : null;
   const shownTyped = typedFence ? parseChatChart(chatChartSource(typedFence.text, typedFence.lang)) : null;
   const shownClosed = closed ? parseChatChart(chatChartSource(closed.text, closed.lang)) : null;
-  const table = closed && closedSpec ? chatChartTable(closedSpec, closed.raw, formatNumber) : null;
+  const table = closed && closedSpec ? chatChartTable(closedSpec, closed.raw, formatNumber, forecastLabel) : null;
+  const annotated = codeOf(
+    fenced([
+      "type: line",
+      "title: Delays",
+      "unit: s",
+      "target: 10 | Goal",
+      "marker: Wed | Start",
+      "forecastAfter: Thu",
+      "Day,Wait",
+      "Wed,0",
+      "Thu,",
+      "Fri,12",
+    ]),
+  );
+  const spec = annotated ? closedChatChart(annotated) : null;
+  const copied = annotated && spec ? chatChartTable(spec, annotated.raw, formatNumber, forecastLabel) : null;
+  const copiedRows = copied?.rows.map((row) => row.map((cell) => cell.text));
+  const headings =
+    annotated && spec
+      ? chatChartTableTokens(spec, annotated.raw, formatNumber, forecastLabel)
+          .filter((token) => token.type === "paragraph")
+          .map((token) => token.raw)
+      : [];
+  check(
+    "a table keeps the unit, goal, event, measured zero, gap and translated forecast label",
+    headings.join() === "Delays · s,Goal · 10" &&
+      copiedRows?.[0]?.join() === "Wed · Start,0" &&
+      copiedRows[1]?.join() === "Thu," &&
+      copiedRows[2]?.join() === "Fri · Prognose,12",
+    { headings, copiedRows },
+  );
   const detail = {
     closed: closedSpec?.type ?? null,
     open: open ? closedChatChart(open) : "no code token",
@@ -318,7 +368,7 @@ async function checkMobileCharts(check: (name: string, passed: boolean, detail: 
     firstRow: table?.rows[0]?.map((cell) => cell.text) ?? null,
     inBubble:
       closed && closedSpec
-        ? chatChartTableTokens(closedSpec, closed.raw, formatNumber).map((token) => token.type)
+        ? chatChartTableTokens(closedSpec, closed.raw, formatNumber, forecastLabel).map((token) => token.type)
         : null,
   };
   check(
@@ -391,6 +441,16 @@ async function run(): Promise<void> {
     const chats = page.getByRole("navigation", { name: "Chat list" });
     await chats.getByRole("button", { name: new RegExp(`^${seedData.agentName}[,.]`) }).click();
     await article.waitFor();
+    const pie = article.getByRole("img", { name: new RegExp(`^${titleOf("pie")}`) }).first();
+    const openDashboard = page.getByRole("button", { name: "Dashboard", exact: true }).first();
+    const agents = page.getByRole("button", { name: "Agents", exact: true }).first();
+    const dashboard = page.getByRole("region", { name: "Dashboard", exact: true });
+    await pie.waitFor();
+    await openDashboard.click();
+    await dashboard.waitFor();
+    await agents.click();
+    await pie.waitFor();
+    check("the chat keeps its charts when the Dashboard opens and closes", await pie.isVisible(), null);
     const drawn: { type: ChatChartType; title: string; found: boolean }[] = [];
     for (const type of CHAT_CHART_TYPES) {
       const title = titleOf(type);
@@ -429,11 +489,7 @@ async function run(): Promise<void> {
 
     const firstChart = article.getByRole("img", { name: new RegExp(`^${titleOf("line")}`) }).first();
     await firstChart.scrollIntoViewIfNeeded();
-    const card = article
-      .locator("*")
-      .filter({ has: page.getByRole("tab", { name: "Code" }) })
-      .filter({ hasText: titleOf("line") })
-      .last();
+    const card = article.getByRole("region", { name: /chart code block/iu }).first();
     await card.getByRole("button", { name: "Expand" }).click();
     const dialog = page.getByRole("dialog");
     const dialogChart = dialog.getByRole("img", { name: new RegExp(`^${titleOf("line")}`) });
@@ -446,14 +502,28 @@ async function run(): Promise<void> {
     await page.keyboard.press("Escape");
     await dialog.waitFor({ state: "detached" });
 
-    await card.getByRole("tab", { name: "Code" }).click();
+    const codeTab = card.getByRole("tab", { name: "Code" });
+    await codeTab.click();
     const codeShown = await card
+      .getByRole("tabpanel", { name: "Code" })
       .getByText("type: line")
       .waitFor()
       .then(() => true)
       .catch(() => false);
     check("the Code tab shows the chart block source", codeShown, null);
-    await card.getByRole("tab", { name: "Preview" }).click();
+    await codeTab.press("ArrowLeft");
+    const preview = card.getByRole("tabpanel", { name: "Preview" });
+    await preview.getByRole("img").first().waitFor();
+    check("the arrow key restores Preview and hides Code", (await card.getByRole("tabpanel").count()) === 1, null);
+    await openDashboard.click();
+    await dashboard.waitFor();
+    await withNarrowDevWindow(page, async () => {
+      await dashboard.waitFor();
+      check("the narrow Dashboard hides the chat charts", !(await pie.isVisible()), null);
+    });
+    await agents.click();
+    await preview.getByRole("img").first().waitFor();
+    check("Preview remains selected after a resize on the Dashboard", await firstChart.isVisible(), null);
 
     if (seedData.agentCharts > 0) {
       const replies = page

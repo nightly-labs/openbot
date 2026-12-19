@@ -158,6 +158,7 @@ export const messages = {
   "mobile.chat.table.copyFailed": "Не удалось скопировать таблицу",
   "mobile.chat.chart.title": "График",
   "mobile.chat.chart.open": "Открыть график",
+  "mobile.chat.chart.forecast": "Прогноз",
   "mobile.chat.preview.htmlTitle": "Просмотр HTML",
   "mobile.chat.preview.mermaidTitle": "Схема Mermaid",
   "mobile.chat.preview.htmlCode": "HTML-код",

@@ -102,6 +102,7 @@ export const messages = {
   "mobile.chat.table.copyFailed": "無法複製表格",
   "mobile.chat.chart.title": "圖表",
   "mobile.chat.chart.open": "開啟圖表",
+  "mobile.chat.chart.forecast": "預測",
   "mobile.chat.preview.htmlTitle": "HTML 頁面預覽",
   "mobile.chat.preview.mermaidTitle": "Mermaid 流程圖",
   "mobile.chat.preview.htmlCode": "HTML 原始碼",

@@ -1,5 +1,5 @@
+import { RadioGroup } from "@openbot/ui/complex";
 import { Check, ChevronLeft, ChevronRight } from "@openbot/ui/icons";
-import { SlidingTabs } from "@openbot/ui/sliding-tabs";
 import { useText } from "@openbot/ui/text";
 import type { JSX } from "@solidjs/web";
 import { createMemo, createSignal, For, onCleanup, Show, untrack } from "solid-js";
@@ -8,6 +8,7 @@ import {
   ariaFlag,
   ChartHeader,
   ChartSkeleton,
+  ChartTableFallback,
   ChartTooltip,
   sidePlacement,
   type TooltipPlacement,
@@ -412,6 +413,12 @@ export function GanttChart(props: GanttChartProps) {
     setRevealed(!revealed());
   };
 
+  const scaleLabel = (item: GanttScale) => {
+    if (item === "day") return t("chart.gantt.scaleDay");
+    if (item === "week") return t("chart.gantt.scaleWeek");
+    return t("chart.gantt.scaleMonth");
+  };
+
   const onScaleChange = (value: string) => {
     const next = scales().find((item) => item === value);
     if (!next || next === scale()) return;
@@ -574,21 +581,23 @@ export function GanttChart(props: GanttChartProps) {
   const linkActive = (link: LinkShape) => isHovering() && (link.from === activeRow() || link.to === activeRow());
   const linkMuted = (link: LinkShape) => isHovering() && !linkActive(link);
 
-  const tableRows = createMemo((): TableRow[] =>
-    rows().flatMap((row) => {
-      const progress = row.progress === undefined ? "" : percentFormat.format(row.progress);
-      if (row.segments.length === 0) {
-        return [{ key: row.id, task: row.name, group: groupLabel(row.group) ?? "", start: "", end: "", progress }];
-      }
-      return row.segments.map((segment) => ({
-        key: segment.key,
-        task: row.name,
-        group: groupLabel(segment.group) ?? "",
-        start: segment.timed ? timeFormat.format(segment.start) : rangeFormat.format(segment.start),
-        end: segment.timed ? timeFormat.format(segment.end) : rangeFormat.format(segment.end),
-        progress,
-      }));
-    }),
+  const tableRows = createMemo(
+    (): TableRow[] =>
+      rows().flatMap((row) => {
+        const progress = row.progress === undefined ? "" : percentFormat.format(row.progress);
+        if (row.segments.length === 0) {
+          return [{ key: row.id, task: row.name, group: groupLabel(row.group) ?? "", start: "", end: "", progress }];
+        }
+        return row.segments.map((segment) => ({
+          key: segment.key,
+          task: row.name,
+          group: groupLabel(segment.group) ?? "",
+          start: segment.timed ? timeFormat.format(segment.start) : rangeFormat.format(segment.start),
+          end: segment.timed ? timeFormat.format(segment.end) : rangeFormat.format(segment.end),
+          progress,
+        }));
+      }),
+    { lazy: true },
   );
 
   const intro = createIntro(() => frameSize().width > 0 && props.loading !== true, INTRO_MS);
@@ -632,19 +641,24 @@ export function GanttChart(props: GanttChartProps) {
     >
       <div class="openbot-chart-gantt-toolbar">
         <Show when={showToggle()}>
-          <SlidingTabs.Root value={scale()} onChange={onScaleChange}>
-            <SlidingTabs.List aria-label={t("chart.gantt.scale")}>
-              <For each={scales()}>
-                {(item) => (
-                  <SlidingTabs.Trigger value={item}>
-                    <Show when={item === "day"}>{t("chart.gantt.scaleDay")}</Show>
-                    <Show when={item === "week"}>{t("chart.gantt.scaleWeek")}</Show>
-                    <Show when={item === "month"}>{t("chart.gantt.scaleMonth")}</Show>
-                  </SlidingTabs.Trigger>
-                )}
-              </For>
-            </SlidingTabs.List>
-          </SlidingTabs.Root>
+          <RadioGroup.Root
+            class="ui-sliding-tabs"
+            orientation="horizontal"
+            aria-label={t("chart.gantt.scale")}
+            value={scale()}
+            onChange={onScaleChange}
+          >
+            <For each={scales()}>
+              {(item) => (
+                <RadioGroup.Item class="openbot-chart-gantt-scale" value={item}>
+                  <RadioGroup.ItemInput aria-label={scaleLabel(item)} />
+                  <RadioGroup.ItemControl class="ui-sliding-tabs-trigger" aria-hidden="true">
+                    {scaleLabel(item)}
+                  </RadioGroup.ItemControl>
+                </RadioGroup.Item>
+              )}
+            </For>
+          </RadioGroup.Root>
         </Show>
         <ChartHeader legend={legend()} series={series} />
       </div>
@@ -915,31 +929,33 @@ export function GanttChart(props: GanttChartProps) {
           <ChartTooltip state={tooltip()} />
         </Show>
       </div>
-      <table class="openbot-chart-sr-only">
-        <caption>{props.title}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{props.labelTitle ?? t("chart.gantt.task")}</th>
-            <th scope="col">{t("chart.gantt.group")}</th>
-            <th scope="col">{t("chart.gantt.start")}</th>
-            <th scope="col">{t("chart.gantt.end")}</th>
-            <th scope="col">{t("chart.gantt.progress")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          <For each={tableRows()} keyed={false}>
-            {(row) => (
-              <tr>
-                <th scope="row">{row().task}</th>
-                <td>{row().group}</td>
-                <td>{row().start}</td>
-                <td>{row().end}</td>
-                <td>{row().progress}</td>
-              </tr>
-            )}
-          </For>
-        </tbody>
-      </table>
+      <ChartTableFallback>
+        <table class="openbot-chart-sr-only">
+          <caption>{props.title}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{props.labelTitle ?? t("chart.gantt.task")}</th>
+              <th scope="col">{t("chart.gantt.group")}</th>
+              <th scope="col">{t("chart.gantt.start")}</th>
+              <th scope="col">{t("chart.gantt.end")}</th>
+              <th scope="col">{t("chart.gantt.progress")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <For each={tableRows()} keyed={false}>
+              {(row) => (
+                <tr>
+                  <th scope="row">{row().task}</th>
+                  <td>{row().group}</td>
+                  <td>{row().start}</td>
+                  <td>{row().end}</td>
+                  <td>{row().progress}</td>
+                </tr>
+              )}
+            </For>
+          </tbody>
+        </table>
+      </ChartTableFallback>
     </figure>
   );
 }

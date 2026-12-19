@@ -104,6 +104,7 @@ export const messages = {
   "mobile.chat.table.copyFailed": "Tablo kopyalanamadı",
   "mobile.chat.chart.title": "Grafik",
   "mobile.chat.chart.open": "Grafiği aç",
+  "mobile.chat.chart.forecast": "Tahmin",
   "mobile.chat.preview.htmlTitle": "HTML önizlemesi",
   "mobile.chat.preview.mermaidTitle": "Mermaid diyagramı",
   "mobile.chat.preview.htmlCode": "HTML kodu",

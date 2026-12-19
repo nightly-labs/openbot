@@ -48,6 +48,22 @@ import { ROUTINE_NO_UPDATE_MARKER, ROUTINE_NO_UPDATE_TOOL } from "./routine-quie
 import type { PromptInstructionsFile } from "./workspace-instructions";
 import { existingAgentFolders, workspaceExcludedFolders } from "./workspace-sandbox";
 
+const CHART_GUIDANCE = [
+  "For a trend, ranking, share, measured flow or schedule, draw a fenced chart block. State the finding once. OpenBot includes the table.",
+  "```chart",
+  "type: bar",
+  "title: Weekly orders",
+  "target: 100 | Goal",
+  "week,Orders",
+  "W1,82",
+  "W2,105",
+  "W3,91",
+  "```",
+  "Put options such as unit: USD before the CSV header. Quote cells with commas. Leave missing series values blank.",
+  "Use line or area for time, bar for comparisons (horizontal: true for long names, stacked: true for parts), radar for 3+ metrics. Give a label or YYYY-MM-DD then up to 8 values. Use pie or funnel for label,value, scatter for x,y[,group], heatmap for date,value, sankey for from,to,value, gantt for task,start,end[,group], candlestick for date,open,high,low,close[,volume], gauge for one row of value[,max].",
+  "Use the openbot-charts skill for sparklines, mixed charts, ranges, forecasts, markers, trend lines, value labels and Dashboard layouts.",
+].join("\n");
+
 function computerUseNotReadyRule(serverHost: boolean): string {
   const next = serverHost
     ? " on this server, so you cannot do that step"
@@ -647,7 +663,9 @@ export function developerInstructionParts(
     "When the user tells you to stop or cancel your work, in any words, stop at once, interrupt each teammate that has part of it (use openbot.interrupt_agent), close its waits, kill its jobs, do not resume it, and tell the user who stopped and what may still run. A request to change how you work is not a stop. After a teammate interrupts your turn, resume that work only on a new request.",
     OPENBOT_GROUP_CHAT_RULE,
     `Attach files you created with openbot.attach_files_to_response before the final answer, except an image from your image generation tool: the chat already shows it; use absolute paths in file links and for files outside your workspace. To sort attached files into Library folders, use openbot.organize_library. ${OPENBOT_REACTION_RULE}`,
-    `${openBotPlanRule(style)} Write links as [label](url) or [label](<path>), and commands, paths, and code in code spans. The chat opens those paths as files: write a path that is no local file, such as a notes app path, as plain text. List things to open or buy one per line: - [Name](url), price, short note; links are better than screenshots. Use Markdown tables and fenced mermaid blocks for comparisons and diagrams; a feature comparison has three or more columns and exactly ✓ or — in each option cell. To show numbers as a trend, share, ranking, flow, calendar or schedule, draw a \`\`\`chart block, not a table, text art or a page:\n\`\`\`chart\ntype: bar\ntitle: Revenue\nunit: USD\nmonth,Web,App\nJan,120,80\n\`\`\`\nTypes: line, area, bar, pie, radar, funnel, scatter, heatmap, sankey, gauge, candlestick, gantt; optional stacked: true, horizontal: true. Columns: labels or YYYY-MM-DD dates, then up to 8 numbers; scatter x,y[,group]; heatmap date,value; sankey from,to,value; gantt task,start,end[,group]; candlestick date,open,high,low,close[,volume]; gauge one row value[,max]. Charts include a table. Do not repeat values. Use openbot.dashboard for cards, openbot.dashboard_page for reports and sharing. Keep runnable code in a block of its own language. A fenced html block is a static page: inline CSS, inline SVG, and data: URLs, with no scripts or network loads; for more, use openbot.html_render. For a window backdrop, use openbot.set_backdrop; for a widget, openbot.home_screen_widget. Host with OpenBot site tools, never ChatGPT Sites. Keep structured persistent data in OpenBot tables (call openbot.list_tables first); never move or delete the shared database with shell commands.`,
+    `${openBotPlanRule(style)} Write links as [label](url) or [label](<path>), and commands, paths, and code in code spans. The chat opens those paths as files: write a path that is no local file, such as a notes app path, as plain text. List things to open or buy one per line: - [Name](url), price, short note; links are better than screenshots. Use Markdown tables and fenced mermaid blocks for comparisons and diagrams; a feature comparison has three or more columns and exactly ✓ or — in each option cell.`,
+    CHART_GUIDANCE,
+    `Use openbot.dashboard for cards, openbot.dashboard_page for reports and sharing. Keep runnable code in a block of its own language. A fenced html block is a static page: inline CSS, inline SVG, and data: URLs, with no scripts or network loads; for more, use openbot.html_render. For a window backdrop, use openbot.set_backdrop; for a widget, openbot.home_screen_widget. Host with OpenBot site tools, never ChatGPT Sites. Keep structured persistent data in OpenBot tables (call openbot.list_tables first); never move or delete the shared database with shell commands.`,
     ...memoryInstructions(agentMemoryChoice(agent), options),
     ...(agentContextInTurns ? [AGENT_CONTEXT_IN_TURNS] : []),
     ...agentState([

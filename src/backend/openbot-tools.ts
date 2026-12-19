@@ -117,7 +117,8 @@ interface OpenBotToolDefinition {
 const VISUAL_PAGE_RULES = [
   "One HTML document, inline CSS and scripts. With remote content off, scripts and CDN/http(s) loads wait for Run page. No local paths, cookies, storage or popups. Web links open externally.",
   "Fluid reply width (360px on phones), transparent html/body, no outer card or banner. Use fixed px chart heights and natural page height, never 100vh or 100% height. Edges clip: use borders, not outlines or shadows.",
-  "Theme on :root (dark on desktop), body font/color supplied: --background (transparent), --foreground, --muted-foreground, --muted, --card, --card-foreground, --border, --accent, --destructive, --success, --chart-1 to --chart-6, --radius, --font-sans, --font-mono.",
+  "Keep one main measure per view. Reuse its color across views. Label units and missing data. Use the supplied theme variables in both themes. Make values available by touch and keyboard as well as hover.",
+  "Theme on :root follows the app. Body font and color are supplied. Use --background (transparent), --foreground, --muted-foreground, --muted, --card, --card-foreground, --border, --accent, --destructive, --success, --chart-1 to --chart-8, --chart-positive, --chart-negative, --radius, --font-sans, --font-mono.",
 ].join(" ");
 
 const VISUAL_PAGE_ACTIONS = [
@@ -445,7 +446,7 @@ export const OPENBOT_TOOL_DEFINITIONS: readonly OpenBotToolDefinition[] = [
   {
     name: "dashboard",
     description:
-      'Dashboard cards. list with cardId includes chart lines. Only add or remove on request. add needs title, request (user words) and chart (chart block lines), number (optional caption, change, trend or progress), numbers (2-4 values) or text. By cardId: update title/request/content, move before another card or last, resize cols/rows 1-4 (errors suggest nearest fit), remove. refresh {command,everySeconds} runs in your workspace now and every 10-86400 seconds without a model turn. Output chart lines, number with optional caption on line 2, JSON like {"number":"7","trend":[3,7]} or numbers fields, or text. Use routines for judgment. refresh null stops.',
+      'Dashboard cards. list with cardId includes chart lines. Only add or remove on request. add needs title, request (user words), refresh and chart (chart block lines from openbot-charts), number (optional caption and change, plus progress or trend with optional sparkline {labels,unit,decimals,variant}), numbers (2-4 values) or text. By cardId: update title/request/content, move before another card or last, resize cols/rows 1-4 (errors suggest nearest fit), remove. refresh {command,everySeconds} runs in your workspace now, every 10-86400 seconds and on the card Refresh button, without a model turn. Keep the command small and fast: one read of the source, output only the card content. Never call a model, an agent CLI or OpenBot from it. Use the longest everySeconds that fits the source. With no live source, save the values in a workspace file and print it. When an update needs a model, make a create_routine that writes that file and let the command print it. Output chart lines, number with optional caption on line 2, JSON like {"number":"7","trend":[3,7]} or numbers fields, or text. refresh null stops.',
     shape: dashboardToolSchema.shape,
   },
   {

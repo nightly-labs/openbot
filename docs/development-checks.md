@@ -307,6 +307,53 @@ Run a new test or E2E check once on the code before the fix, and see it fail. A 
 on the broken code proves nothing. For example, Chrome's `--disable-smooth-scrolling` also makes
 `scrollTo({ behavior: "smooth" })` instant, so a check with that switch passes on a smooth-scroll bug.
 
+### Dashboard and chart checks
+
+Run `bun run test:dashboard-number-forms` to check saved data and updates from agents and refresh commands.
+Run `bun scripts/chart-generation-e2e.ts` to check the chart instructions and the Team API responses for
+current and earlier clients. These two checks use local fixtures.
+
+To check the interactive cards, start `bun run storybook --no-open --ci` with no other stack in this worktree.
+Run `bun scripts/dashboard-sparkline-e2e.ts --storybook=<url>` with the address that Storybook reports.
+The test checks 14 dates, keyboard and touch input, the three chart variants, card controls, and a grid
+of 200 charts. It writes the results to `.openbot-build/dashboard-sparkline-e2e/`. Stop that stack
+before you start a desktop benchmark.
+
+Use a new development profile with an empty Dashboard. Keep the profile, window size and
+number of runs the same for each comparison. Run these commands in one shell.
+
+```sh
+export OPENBOT_DEV_INSTANCE_ID="wt-$(openssl rand -hex 32)"
+printf '%s\n' "$OPENBOT_DEV_INSTANCE_ID"
+env -u ELECTRON_RUN_AS_NODE bun run dev:seed --if-missing
+bun scripts/dashboard-chart-perf-e2e.ts --seed --instance="$OPENBOT_DEV_INSTANCE_ID" --allow-mutations
+env -u ELECTRON_RUN_AS_NODE bun run dev:test-client
+```
+
+The seed adds a report and 32 cards, including five charts with 600 rows each. Use English and select Cards in
+the Dashboard. In another shell, set `OPENBOT_DEV_INSTANCE_ID` to the same ID. Run
+`bun scripts/dashboard-chart-perf-e2e.ts --instance="$OPENBOT_DEV_INSTANCE_ID" --allow-mutations --runs=7 --label=first --fixture`.
+Add `--service=test-client` for the joined client. The script opens the Dashboard once before it
+measures first display and the jump to the last chart. It checks that Cards opens at the top
+and that the timeline does not move the page when it comes into view. At a window width of
+380 pixels it checks the chart title, all five waterfall labels and all 600 rows.
+It opens the report, switches to the table and back, restores the full
+chart range and returns to Cards. It restores the window width. The reports go to
+`.openbot-build/dashboard-chart-perf/`.
+Use a different label for each run. Stop the test stack with `env -u ELECTRON_RUN_AS_NODE bun run dev:stop`.
+
+To test chart generation with the signed-in ChatGPT account, run
+`bun scripts/chat-chart-agent-bench.ts --skill --provider=codex --concurrency=1`.
+This sends four separate requests with the OpenBot chart skill to the default GPT model.
+Use `--model` to select a model or `--only=balance,latency` to limit the requests.
+With no provider or model, the benchmark uses Claude Haiku. Live tests can use paid credits.
+
+The script writes the replies and scores to `.openbot-build/chat-chart-agent-bench/`.
+To check a saved report without a model call, run
+`bun scripts/chat-chart-agent-bench.ts --skill --replay=report.json`. The JSON report needs
+a `results` array with an `id` and a `reply` for each prompt. The check compares the data,
+marks, gaps, events and forecast dates with the requests.
+
 ## Test environment guard
 
 `tools/vitest/hermetic-setup.ts` is the first setup file of the `node` and `renderer` projects, so it

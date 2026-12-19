@@ -8,7 +8,7 @@ import {
   decodeDashboardCardBody,
 } from "@openbot/contracts/ipc";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
-import { Effect } from "effect";
+import { Effect, Result, Semaphore } from "effect";
 import type { DashboardStore } from "./dashboard-store";
 import { limitProcessOutputDrain, releaseProcessOutput } from "./process-launch";
 import { PROVIDER_PROCESS_GROUP, readProcessGroupOutput } from "./provider-process-group";
@@ -187,6 +187,7 @@ function backoff(everySeconds: number, failures: number): number {
 export class DashboardRefresher {
   readonly #sources: DashboardRefresherSources;
   readonly #runCommand: (run: DashboardCommandRun) => Promise<string>;
+  readonly #commands = Semaphore.makeUnsafe(MAX_RUNNING);
   readonly #slots = new Map<string, Slot>();
   #timer: ReturnType<typeof setTimeout> | null = null;
   #stopListening: (() => void) | null = null;
@@ -205,7 +206,7 @@ export class DashboardRefresher {
 
   runNow(cardId: string): Effect.Effect<DashboardRefreshOutcome> {
     return Effect.promise(() => {
-      this.#sync();
+      if (!this.#stopListening) this.#sync();
       const slot = this.#slots.get(cardId);
       if (!slot) return Promise.resolve<DashboardRefreshOutcome>("gone");
       return slot.running ?? this.#start(cardId, slot);
@@ -318,14 +319,24 @@ export class DashboardRefresher {
   }
 
   async #outcome(card: DashboardCard, command: string, signal: AbortSignal): Promise<DashboardRefreshOutcome> {
-    let output: string;
-    try {
-      const context = await Effect.runPromise(this.#sources.context(card.agentId));
-      output = await this.#runCommand({ command, context, timeout: RUN_TIMEOUT_MS, signal });
-    } catch (error) {
-      return signal.aborted ? "gone" : commandFailure(error);
-    }
-    const body = dashboardBodyFromOutput(card.body, output);
+    const run = Effect.gen({ self: this }, function* () {
+      if (signal.aborted) return yield* Effect.fail("gone" as const);
+      const context = yield* this.#sources.context(card.agentId);
+      if (signal.aborted) return yield* Effect.fail("gone" as const);
+      return yield* Effect.tryPromise({
+        try: () => this.#runCommand({ command, context, timeout: RUN_TIMEOUT_MS, signal }),
+        catch: commandFailure,
+      });
+    });
+    const output = await Effect.runPromise(
+      this.#commands.withPermit(run).pipe(
+        Effect.catchDefect((error) => Effect.fail(commandFailure(error))),
+        Effect.result,
+      ),
+    );
+    if (signal.aborted) return "gone";
+    if (Result.isFailure(output)) return output.failure;
+    const body = dashboardBodyFromOutput(card.body, output.success);
     if (!body) return "output";
     const saved = await Effect.runPromise(
       this.#sources.store.refresh({ type: "refreshed", cardId: card.id, command, body }).pipe(

@@ -1,19 +1,22 @@
+import { CHART_THEME_COLORS } from "@openbot/contracts/chat-visual";
 import {
   type DashboardChangeDirection,
   type DashboardChangeTone,
   type DashboardNumbersBody,
+  type DashboardSparkline,
   type DashboardStatBody,
   type DashboardStatChange,
   type DashboardStatProgress,
   dashboardProgressShare,
   dashboardTrendPoints,
+  dashboardTrendReading,
 } from "@openbot/contracts/ipc";
 import type { MobileTextKey } from "@openbot/i18n/mobile";
 import { Typography } from "heroui-native";
-import { useId, useState } from "react";
-import { View } from "react-native";
-import Svg, { Circle, Defs, LinearGradient, Polygon, Polyline, Stop } from "react-native-svg";
-import { useCSSVariable } from "uniwind";
+import { useId, useMemo, useState } from "react";
+import { type GestureResponderEvent, View } from "react-native";
+import Svg, { Circle, Defs, Line, LinearGradient, Path, Stop } from "react-native-svg";
+import { useCSSVariable, useUniwind } from "uniwind";
 import { useText } from "@/shared/lib/text";
 import { typeScale } from "@/shared/lib/type-scale";
 import { ArrowDown, ArrowUp, Minus } from "@/shared/ui/icons";
@@ -21,7 +24,7 @@ import { ArrowDown, ArrowUp, Minus } from "@/shared/ui/icons";
 const VALUE_STYLE = { ...typeScale.largeTitle, fontVariant: ["tabular-nums" as const] };
 const NUMBER_VALUE_STYLE = { ...typeScale.taskHeading, fontVariant: ["tabular-nums" as const] };
 const CHANGE_STYLE = { ...typeScale.small, fontVariant: ["tabular-nums" as const] };
-const TREND_HEIGHT = 56;
+export const TREND_HEIGHT = 56;
 const TREND_STROKE = 2;
 const TREND_DOT_RADIUS = 3.5;
 const TREND_DOT_RING = 2;
@@ -50,16 +53,16 @@ function useToneColors(tone: DashboardChangeTone | undefined) {
   const dangerSoft = String(useCSSVariable("--openbot-danger-soft"));
   const neutral = String(useCSSVariable("--openbot-text-grouped-secondary"));
   const neutralSoft = String(useCSSVariable("--openbot-bg-control"));
-  const accent = String(useCSSVariable("--openbot-accent"));
+  const { theme } = useUniwind();
+  const palette = CHART_THEME_COLORS[theme === "dark" ? "dark" : "light"];
   switch (tone) {
     case "good":
-      return { text: success, soft: successSoft, line: success };
+      return { text: success, soft: successSoft, line: palette["--chart-positive"] };
     case "bad":
-      return { text: danger, soft: dangerSoft, line: danger };
+      return { text: danger, soft: dangerSoft, line: palette["--chart-negative"] };
     case "neutral":
-      return { text: neutral, soft: neutralSoft, line: accent };
     case undefined:
-      return { text: neutral, soft: neutralSoft, line: accent };
+      return { text: neutral, soft: neutralSoft, line: palette["--chart-1"] };
   }
 }
 
@@ -85,55 +88,150 @@ function StatChange({ change, color, background }: { change: DashboardStatChange
   );
 }
 
-function StatTrend({ values, color }: { values: readonly number[]; color: string }) {
+function barPath(x: number, y: number, half: number, baseline: number) {
+  if (y === baseline) return `M${x - half},${baseline - 0.5}H${x + half}v1H${x - half}Z`;
+  return `M${x - half},${baseline}V${y}H${x + half}V${baseline}Z`;
+}
+
+function trendShape(values: readonly number[], width: number, bars: boolean) {
+  const height = TREND_HEIGHT - 2 * TREND_INSET;
+  const band = width / values.length;
+  const coords = dashboardTrendPoints(bars ? [...values, 0] : values, width, height);
+  const points = coords.slice(0, values.length).map(({ x, y }) => ({
+    x: TREND_INSET + x + (bars ? band / 2 : 0),
+    y: TREND_INSET + y,
+  }));
+  const low = Math.min(0, ...values);
+  const high = Math.max(0, ...values);
+  const baseline =
+    TREND_INSET + (coords[values.length]?.y ?? (high === low ? height / 2 : (height * high) / (high - low)));
+  if (bars) {
+    const half = Math.max(1, band - 2) / 2;
+    const path = points.map(({ x, y }) => barPath(x, y, half, baseline)).join("");
+    return { points, path, baseline, half };
+  }
+  const slopes = points.map(({ y }, index) => {
+    const left = y - (points[index - 1]?.y ?? y);
+    const right = (points[index + 1]?.y ?? y) - y;
+    if (index === 0) return right;
+    if (index === points.length - 1) return left;
+    return left * right > 0 ? (2 * left * right) / (left + right) : 0;
+  });
+  const path = points
+    .map(({ x, y }, index) => {
+      const previous = points[index - 1];
+      if (!previous) return `M${x},${y}`;
+      const step = (x - previous.x) / 3;
+      return `C${previous.x + step},${previous.y + (slopes[index - 1] ?? 0) / 3} ${x - step},${y - (slopes[index] ?? 0) / 3} ${x},${y}`;
+    })
+    .join("");
+  return { points, path, baseline, half: 0 };
+}
+
+function StatTrend({
+  values,
+  variant,
+  color,
+  selected,
+  onSelect,
+  reading,
+  title,
+}: {
+  values: readonly number[];
+  variant: NonNullable<DashboardSparkline["variant"]>;
+  color: string;
+  selected: number | null;
+  onSelect: (index: number | null) => void;
+  reading: string;
+  title: string;
+}) {
   const { t } = useText();
   const fill = `trend${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const surface = String(useCSSVariable("--openbot-bg-grouped"));
   const [width, setWidth] = useState(0);
   const plotWidth = Math.max(width - TREND_INSET * 2, 0);
-  const points = dashboardTrendPoints(values, plotWidth, TREND_HEIGHT - TREND_INSET * 2).map((point) => ({
-    x: point.x + TREND_INSET,
-    y: point.y + TREND_INSET,
-  }));
-  const line = points.map((point) => `${point.x.toFixed(2)},${point.y.toFixed(2)}`).join(" ");
-  const last = points.at(-1);
+  const bars = variant === "bar";
+  const { points, path, baseline, half } = useMemo(
+    () => trendShape(values, plotWidth, bars),
+    [values, plotWidth, bars],
+  );
+  const last = values.length - 1;
+  const index = selected ?? last;
+  const point = selected === null ? undefined : points[selected];
+  const inspect = ({ nativeEvent }: GestureResponderEvent) => {
+    if (!plotWidth) return;
+    const share = (nativeEvent.locationX - TREND_INSET) / plotWidth;
+    const next = bars ? Math.floor(share * values.length) : Math.round(share * last);
+    onSelect(Math.max(0, Math.min(last, next)));
+  };
   return (
     <View
       accessible
-      accessibilityRole="image"
-      accessibilityLabel={t("mobile.server.dashboard.trend")}
+      accessibilityRole="adjustable"
+      accessibilityLabel={`${title} · ${t("mobile.server.dashboard.trend")}`}
+      accessibilityValue={{ min: 1, max: values.length, now: index + 1, text: reading }}
+      accessibilityActions={[{ name: "increment" }, { name: "decrement" }, { name: "activate" }]}
+      onAccessibilityAction={({ nativeEvent }) => {
+        if (nativeEvent.actionName === "increment") onSelect(Math.min(last, index + 1));
+        if (nativeEvent.actionName === "decrement") onSelect(Math.max(0, index - 1));
+        if (nativeEvent.actionName === "activate") onSelect(null);
+      }}
       style={{ height: TREND_HEIGHT }}
       onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+      onStartShouldSetResponder={() => true}
+      onResponderGrant={inspect}
+      onResponderMove={inspect}
+      onResponderRelease={() => onSelect(null)}
+      onResponderTerminate={() => onSelect(null)}
     >
-      {width > 0 ? (
-        <Svg width={width} height={TREND_HEIGHT}>
-          <Defs>
-            <LinearGradient id={fill} x1="0" x2="0" y1="0" y2="1">
-              <Stop offset="0" stopColor={color} stopOpacity={TREND_FILL_OPACITY} />
-              <Stop offset="1" stopColor={color} stopOpacity={0} />
-            </LinearGradient>
-          </Defs>
-          <Polygon
-            points={`${TREND_INSET},${TREND_HEIGHT} ${line} ${width - TREND_INSET},${TREND_HEIGHT}`}
-            fill={`url(#${fill})`}
-          />
-          <Polyline
-            points={line}
-            fill="none"
-            stroke={color}
-            strokeWidth={TREND_STROKE}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          {last ? (
-            <Circle
-              cx={last.x}
-              cy={last.y}
-              r={TREND_DOT_RADIUS}
-              fill={color}
-              stroke={surface}
-              strokeWidth={TREND_DOT_RING}
+      {plotWidth > 0 ? (
+        <Svg width={width} height={TREND_HEIGHT} pointerEvents="none">
+          {variant === "area" ? (
+            <>
+              <Defs>
+                <LinearGradient id={fill} x1="0" x2="0" y1="0" y2="1">
+                  <Stop offset="0" stopColor={color} stopOpacity={TREND_FILL_OPACITY} />
+                  <Stop offset="1" stopColor={color} stopOpacity={0} />
+                </LinearGradient>
+              </Defs>
+              <Path d={`${path}V${baseline}H${TREND_INSET}Z`} fill={`url(#${fill})`} />
+            </>
+          ) : null}
+          {bars ? (
+            <>
+              <Path d={path} fill={color} opacity={point ? 0.4 : 1} />
+              {point ? <Path d={barPath(point.x, point.y, half, baseline)} fill={color} /> : null}
+            </>
+          ) : (
+            <Path
+              d={path}
+              fill="none"
+              stroke={color}
+              strokeWidth={TREND_STROKE}
+              strokeLinecap="round"
+              strokeLinejoin="round"
             />
+          )}
+          {point && !bars ? (
+            <>
+              <Line
+                x1={point.x}
+                x2={point.x}
+                y1={0}
+                y2={TREND_HEIGHT}
+                stroke={color}
+                strokeDasharray="2 2"
+                strokeOpacity={0.65}
+              />
+              <Circle
+                cx={point.x}
+                cy={point.y}
+                r={TREND_DOT_RADIUS}
+                fill={color}
+                stroke={surface}
+                strokeWidth={TREND_DOT_RING}
+              />
+            </>
           ) : null}
         </Svg>
       ) : null}
@@ -199,6 +297,9 @@ function StatRing({ progress, color, label }: { progress: DashboardStatProgress;
 }
 
 export function DashboardStat({ stat, title }: { stat: DashboardStatBody; title: string }) {
+  const { format } = useText();
+  const [selected, setSelected] = useState<number | null>(null);
+  const { value, label, historical } = dashboardTrendReading(stat, selected, format.number);
   const colors = useToneColors(stat.change?.tone);
   const ring = stat.progress?.shape === "ring" ? stat.progress : undefined;
   const bar = stat.progress?.shape === "bar" ? stat.progress : undefined;
@@ -207,12 +308,36 @@ export function DashboardStat({ stat, title }: { stat: DashboardStatBody; title:
       <View className="flex-row items-center gap-3">
         {ring ? <StatRing progress={ring} color={colors.line} label={title} /> : null}
         <View className="min-w-0 flex-1 gap-1">
-          <Typography.Paragraph className="font-semibold" style={VALUE_STYLE} numberOfLines={1} adjustsFontSizeToFit>
-            {stat.value}
-          </Typography.Paragraph>
+          <View className="flex-row items-center justify-between gap-2">
+            <Typography.Paragraph
+              className="shrink font-semibold"
+              style={VALUE_STYLE}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+            >
+              {value}
+            </Typography.Paragraph>
+            {label ? (
+              <Typography.Paragraph
+                className="max-w-[44%] text-grouped-secondary"
+                style={typeScale.caption}
+                numberOfLines={1}
+              >
+                {label}
+              </Typography.Paragraph>
+            ) : null}
+          </View>
           {stat.change || stat.caption ? (
             <View className="flex-row flex-wrap items-center gap-1.5">
-              {stat.change ? <StatChange change={stat.change} color={colors.text} background={colors.soft} /> : null}
+              {stat.change ? (
+                <View
+                  style={{ opacity: historical ? 0 : 1 }}
+                  accessibilityElementsHidden={historical}
+                  importantForAccessibility={historical ? "no-hide-descendants" : "auto"}
+                >
+                  <StatChange change={stat.change} color={colors.text} background={colors.soft} />
+                </View>
+              ) : null}
               {stat.caption ? (
                 <Typography.Paragraph className="shrink text-grouped-secondary" style={typeScale.caption}>
                   {stat.caption}
@@ -223,7 +348,17 @@ export function DashboardStat({ stat, title }: { stat: DashboardStatBody; title:
         </View>
       </View>
       {bar ? <StatBar progress={bar} color={colors.line} label={title} /> : null}
-      {stat.trend ? <StatTrend values={stat.trend} color={colors.line} /> : null}
+      {stat.trend ? (
+        <StatTrend
+          values={stat.trend}
+          color={colors.line}
+          variant={stat.sparkline?.variant ?? "area"}
+          selected={selected}
+          onSelect={setSelected}
+          title={title}
+          reading={label ? `${label}, ${value}` : value}
+        />
+      ) : null}
     </View>
   );
 }

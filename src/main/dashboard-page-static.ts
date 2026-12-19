@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { isChatChartLanguage } from "@openbot/contracts/chat-chart";
+import { CHART_THEME_COLORS, type ChatVisualAppearance } from "@openbot/contracts/chat-visual";
 import { type DashboardPage, dashboardPageActionId, parseDashboardStats } from "@openbot/contracts/ipc";
 import { type AppTranslate, localeDirection, type TranslatedLocale } from "@openbot/i18n";
 import { redactSecrets } from "@openbot/logging";
@@ -17,14 +18,20 @@ const STATIC_PAGE_POLICY = [
   "form-action 'none'",
 ].join("; ");
 
+function chartColors(scheme: ChatVisualAppearance): string {
+  return Object.entries(CHART_THEME_COLORS[scheme])
+    .map(([key, color]) => `${key}: ${color};`)
+    .join(" ");
+}
+
 const PAGE_THEME_STYLE = `
-:root { color-scheme: light dark; --background: #f5f5f6; --foreground: #141414; --muted-foreground: #6b6b70; --muted: #ffffff; --card: #ffffff; --card-foreground: #141414; --border: rgba(20, 20, 20, 0.1); --accent: #0064c8; --destructive: #c0141d; --success: #187a41; --chart-1: #2f74c9; --chart-2: #c64d1d; --chart-3: #148a61; --chart-4: #6f62d6; --chart-5: #8e4fc0; --chart-6: #16849b; --radius: 12px; --font-sans: -apple-system, BlinkMacSystemFont, "Inter Variable", "Segoe UI", "Noto Sans Arabic", sans-serif; --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, monospace; }
-@media (prefers-color-scheme: dark) { :root { --background: #1a1a1a; --foreground: #ffffff; --muted-foreground: #979797; --muted: #212121; --card: #212121; --card-foreground: #ffffff; --border: rgba(255, 255, 255, 0.08); --accent: #42a0ff; --destructive: #ff6069; --success: #31cf76; --chart-1: #3987e5; --chart-2: #d95926; --chart-3: #199e70; --chart-4: #9085e9; --chart-5: #d6adf2; --chart-6: #6bc7d9; } }
+:root { color-scheme: light dark; --background: #f5f5f6; --foreground: #141414; --muted-foreground: #6b6b70; --muted: #ffffff; --card: #ffffff; --card-foreground: #141414; --border: rgba(20, 20, 20, 0.1); --accent: #0064c8; --destructive: #c0141d; --success: #187a41; ${chartColors("light")} --radius: 12px; --font-sans: -apple-system, BlinkMacSystemFont, "Inter Variable", "Segoe UI", "Noto Sans Arabic", sans-serif; --font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Monaco, Consolas, monospace; }
+@media (prefers-color-scheme: dark) { :root { --background: #1a1a1a; --foreground: #ffffff; --muted-foreground: #979797; --muted: #212121; --card: #212121; --card-foreground: #ffffff; --border: rgba(255, 255, 255, 0.08); --accent: #42a0ff; --destructive: #ff6069; --success: #31cf76; ${chartColors("dark")} } }
 body { margin: 0; background: var(--background); color: var(--foreground); font-family: var(--font-sans); }
 `;
 
 const STATIC_PAGE_STYLE = `
-:root { --page: var(--background); --ink: var(--foreground); --muted: var(--muted-foreground); --line: var(--border); --good: var(--success); --bad: var(--destructive); }
+:root { --page: var(--background); --ink: var(--foreground); --line: var(--border); --good: var(--chart-positive); --bad: var(--chart-negative); }
 * { box-sizing: border-box; }
 body { font-size: 15px; line-height: 1.55; -webkit-font-smoothing: antialiased; overflow-wrap: break-word; }
 main { max-width: 1120px; margin: 0 auto; padding: 40px 32px 64px; }
@@ -33,28 +40,28 @@ h2 { font-size: 15px; font-weight: 600; margin: 0 0 14px; }
 h3 { font-size: 15px; margin: 16px 0 8px; }
 a { color: var(--accent); }
 .page-head { margin-bottom: 20px; }
-.intro p { color: var(--muted); margin: 0 0 6px; max-width: 72ch; }
-.meta { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 10px 0 0; color: var(--muted); font-size: 13px; }
+.intro p { color: var(--muted-foreground); margin: 0 0 6px; max-width: 72ch; }
+.meta { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 10px 0 0; color: var(--muted-foreground); font-size: 13px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; min-width: 0; overflow-x: auto; }
 .card.wide { grid-column: 1 / -1; }
 .card > :first-child, .card > h2 + * { margin-top: 0; }
 .card > :last-child { margin-bottom: 0; }
-.card .figure figcaption { color: var(--muted); font-size: 13px; font-weight: 400; margin-bottom: 12px; }
+.card .figure figcaption { color: var(--ink); font-size: 14px; letter-spacing: -0.015em; font-weight: 600; margin-bottom: 12px; }
 table { border-collapse: collapse; width: max-content; min-width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; }
 th, td { max-width: 32ch; text-align: start; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
-th { color: var(--muted); font-size: 13px; font-weight: 500; }
+th { color: var(--muted-foreground); font-size: 13px; font-weight: 500; }
 tbody tr:last-child td { border-bottom: 0; }
 ul, ol { padding-inline-start: 20px; }
 li + li { margin-top: 8px; }
-li::marker { color: var(--muted); }
+li::marker { color: var(--muted-foreground); }
 li:has(> input[type="checkbox"]), li:has(> p:first-child > input[type="checkbox"]:first-child), li:has(> .item:first-child > .item-text > input[type="checkbox"]:first-child) { list-style: none; margin-inline-start: -20px; }
 li:has(> input[type="checkbox"] + .item) { display: flex; align-items: baseline; }
 li > input[type="checkbox"] + .item { flex: 1 1 auto; min-width: 0; margin-inline-start: 0.25em; }
 input[type="checkbox"] { margin: 0; margin-inline-end: 8px; vertical-align: -1px; accent-color: var(--ink); }
-del { color: var(--muted); }
+del { color: var(--muted-foreground); }
 h3:first-child { margin-top: 0; }
-blockquote { margin: 12px 0; padding-block: 2px; padding-inline: 14px 0; border-inline-start: 3px solid var(--line); color: var(--muted); }
+blockquote { margin: 12px 0; padding-block: 2px; padding-inline: 14px 0; border-inline-start: 3px solid var(--line); color: var(--muted-foreground); }
 blockquote > :first-child { margin-top: 0; }
 blockquote > :last-child { margin-bottom: 0; }
 hr { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
@@ -69,7 +76,7 @@ img { max-width: 100%; border-radius: 10px; }
 .stats { display: flex; flex-wrap: wrap; overflow: hidden; margin: 0 0 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
 .card .stats { background: transparent; }
 .stat { display: flex; flex: 1 1 170px; flex-direction: column; gap: 2px; min-width: 0; padding: 16px 20px; box-shadow: -1px 0 0 var(--line), 0 -1px 0 var(--line); }
-.stat-label, .stat-note { color: var(--muted); font-size: 13px; }
+.stat-label, .stat-note { color: var(--muted-foreground); font-size: 13px; }
 .stat-value { font-size: 30px; font-weight: 600; line-height: 1.15; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .stat-note.good { color: var(--good); }
 .stat-note.bad { color: var(--bad); }
@@ -155,7 +162,7 @@ function mergeActionRows(tokens: Token[]): void {
   }
 }
 
-function createRenderer(): Marked {
+function createRenderer(translate: AppTranslate): Marked {
   const marked = new Marked({ gfm: true, breaks: false, async: false });
   marked.use({
     hooks: {
@@ -182,7 +189,9 @@ function createRenderer(): Marked {
       code({ text, lang }: Tokens.Code) {
         const language = (lang ?? "").trim().toLowerCase();
         if (language === "stats") return statsHtml(text);
-        const chart = isChatChartLanguage(language) ? staticChartHtml(text, language) : null;
+        const chart = isChatChartLanguage(language)
+          ? staticChartHtml(text, language, translate("chart.forecast.label"))
+          : null;
         if (chart !== null) return chart;
         return `<pre><code>${escapeHtml(text)}</code></pre>`;
       },
@@ -311,8 +320,8 @@ function metaHtml(page: DashboardPage, language: DashboardPageLanguage): string 
   return `<p class="meta">${items.map((item) => `<span>${escapeHtml(item)}</span>`).join("")}</p>`;
 }
 
-function markdownBody(title: string, markdown: string, meta: string): string {
-  const marked = createRenderer();
+function markdownBody(title: string, markdown: string, meta: string, translate: AppTranslate): string {
+  const marked = createRenderer(translate);
   const render = (source: string) => marked.parse(source, { async: false });
   const sections = markdownSections(title, markdown);
   const intro = sections[0]?.heading === null ? sections.shift() : undefined;
@@ -393,7 +402,8 @@ function shareMetaTags(title: string, description: string | null): string[] {
   ];
 }
 
-function markdownDocument(title: string, markdown: string, meta: string, locale: TranslatedLocale): string {
+function markdownDocument(title: string, markdown: string, meta: string, language: DashboardPageLanguage): string {
+  const { locale, translate } = language;
   return [
     "<!doctype html>",
     `<html lang="${escapeHtml(locale)}" dir="${localeDirection(locale)}"><head><meta charset="utf-8">`,
@@ -404,7 +414,7 @@ function markdownDocument(title: string, markdown: string, meta: string, locale:
     ...shareMetaTags(title, shareDescription(title, markdown)),
     `<style>${PAGE_THEME_STYLE}${STATIC_PAGE_STYLE}${STATIC_CHART_STYLE}</style>`,
     "</head><body><main>",
-    markdownBody(title, markdown, meta),
+    markdownBody(title, markdown, meta, translate),
     "</main></body></html>",
   ].join("\n");
 }
@@ -427,7 +437,7 @@ export function publishedDashboardPage(page: DashboardPage, language: DashboardP
   const title = redactSecrets(page.title);
   const html =
     page.html === undefined
-      ? markdownDocument(title, redactSecrets(page.markdown ?? ""), metaHtml(page, language), language.locale)
+      ? markdownDocument(title, redactSecrets(page.markdown ?? ""), metaHtml(page, language), language)
       : withPageTheme(redactSecrets(page.html));
   const contentHash = createHash("sha256").update(title).update("\n").update(html).digest("hex");
   return { title, html, contentHash };

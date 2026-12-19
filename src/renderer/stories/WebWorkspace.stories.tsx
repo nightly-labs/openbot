@@ -1,4 +1,13 @@
-import { type AgentProviderStatus, type AgentStatus, isArchivedAgentTasksCursor } from "@openbot/contracts/ipc";
+import {
+  type AgentProviderStatus,
+  type AgentStatus,
+  isArchivedAgentTasksCursor,
+  LOCAL_SERVER_ID,
+  parseDashboardAction,
+  parseDashboardPageAction,
+  parseDashboardPageRead,
+  parseDashboardRefreshRequest,
+} from "@openbot/contracts/ipc";
 import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import {
   AGENT_ARCHIVED_THREADS_CAPABILITY,
@@ -10,6 +19,17 @@ import {
   AGENT_THREAD_PAGES_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-thread-pages-v1";
 import { AGENT_THREADS_CAPABILITY, AGENT_THREADS_ROUTES } from "@openbot/contracts/team-protocol/agent-threads-v1";
+import {
+  DASHBOARD_PAGES_CAPABILITY,
+  DASHBOARD_PAGES_ROUTES,
+} from "@openbot/contracts/team-protocol/dashboard-pages-v1";
+import {
+  DASHBOARD_CAPABILITY,
+  DASHBOARD_NUMBER_FORMS_CAPABILITY,
+  DASHBOARD_REFRESH_CAPABILITY,
+  DASHBOARD_ROUTES,
+  DASHBOARD_SPARKLINE_CAPABILITY,
+} from "@openbot/contracts/team-protocol/dashboard-v1";
 import { MESSAGE_PINS_CAPABILITY, MESSAGE_PINS_ROUTES } from "@openbot/contracts/team-protocol/message-pins-v1";
 import { PROVIDERS_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/providers-v1";
 import { PROVIDERS_RUNTIMES_V2_ROUTES } from "@openbot/contracts/team-protocol/providers-v2";
@@ -18,6 +38,7 @@ import { ROUTINE_CARDS_CAPABILITY } from "@openbot/contracts/team-protocol/routi
 import type { TeamApiRequest } from "@openbot/team-client/team-api-requests";
 import { Toaster } from "@openbot/ui";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
+import { ChatChartProvider } from "../src/features/conversation/chat-chart";
 import { saveRemoteWorkspaceFrame } from "../src/features/servers/remote-workspace-frame";
 import { WebWorkspace } from "../src/features/web-client/WebWorkspace";
 import type { WebRuntimeFactory } from "../src/features/web-client/web-client-context";
@@ -29,10 +50,12 @@ import {
 } from "../src/features/web-client/web-runtime";
 import { createBenchWebRuntime } from "../src/preview/bench-web-runtime";
 import { mockAccountCatalogFetch } from "../src/preview/mock-account-catalog";
+import { MOCK_DASHBOARD_ALL_CHARTS, MOCK_DASHBOARD_SPARKLINES } from "../src/preview/mock-dashboard";
 import { MOCK_HOSTED_SERVER_CATALOG } from "../src/preview/mock-hosted-servers";
 import { createMockOpenBot } from "../src/preview/mock-openbot";
 import { createMockWebRuntime, mockWebRuntimeFor } from "../src/preview/mock-web-runtime";
 import { AGENT_ID, routineThreadOptions, TABS_KEY, THREAD_OPTIONS } from "./agent-threads-fixtures";
+import { forecastSnapshots } from "./chart-fixtures";
 import "../src/features/web-client/web-client.css";
 
 const accountFetch = mockAccountCatalogFetch();
@@ -55,7 +78,9 @@ const meta = {
   render: (args) => (
     <div class="web-app">
       <Toaster />
-      <WebWorkspace {...args} />
+      <ChatChartProvider>
+        <WebWorkspace {...args} />
+      </ChatChartProvider>
     </div>
   ),
 } satisfies Meta<typeof WebWorkspace>;
@@ -63,6 +88,50 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Connected: Story = {};
+
+const chartRuntime: WebRuntimeFactory = (_accountId, events) => {
+  const mock = createMockOpenBot({
+    snapshots: forecastSnapshots(),
+    dashboard: {
+      revision: 1,
+      cards: [...MOCK_DASHBOARD_SPARKLINES.cards, ...MOCK_DASHBOARD_ALL_CHARTS.cards],
+    },
+  });
+  const runtime = mockWebRuntimeFor(mock, events);
+  const storage = mock.api.storage;
+  const request: TeamApiRequest = async (_method, path, decode, body) => {
+    switch (path) {
+      case DASHBOARD_ROUTES.read:
+        return decode(await storage.getDashboard(LOCAL_SERVER_ID));
+      case DASHBOARD_ROUTES.actions:
+        return decode(await storage.changeDashboard(parseDashboardAction(body), LOCAL_SERVER_ID));
+      case DASHBOARD_ROUTES.refresh:
+        return decode(await storage.refreshDashboardCard(parseDashboardRefreshRequest(body), LOCAL_SERVER_ID));
+      case DASHBOARD_PAGES_ROUTES.list:
+        return decode(await storage.listDashboardPages(LOCAL_SERVER_ID));
+      case DASHBOARD_PAGES_ROUTES.read:
+        return decode({ page: await storage.getDashboardPage(parseDashboardPageRead(body), LOCAL_SERVER_ID) });
+      case DASHBOARD_PAGES_ROUTES.actions:
+        return decode(await storage.changeDashboardPages(parseDashboardPageAction(body), LOCAL_SERVER_ID));
+      default:
+        throw new Error(`No preview answer for ${path}.`);
+    }
+  };
+  return {
+    ...runtime,
+    connect: async (host) => [
+      ...(await runtime.connect(host)),
+      DASHBOARD_CAPABILITY,
+      DASHBOARD_PAGES_CAPABILITY,
+      DASHBOARD_NUMBER_FORMS_CAPABILITY,
+      DASHBOARD_REFRESH_CAPABILITY,
+      DASHBOARD_SPARKLINE_CAPABILITY,
+    ],
+    admin: { request, download: request, team: mock.api.host },
+  };
+};
+
+export const ChartReplies: Story = { args: { createRuntime: chartRuntime } };
 
 export const MarketplaceApp: Story = {
   args: { pluginSlug: "linear" },
@@ -365,7 +434,9 @@ export const Threads: Story = {
     return (
       <div class="web-app">
         <Toaster />
-        <WebWorkspace {...args} />
+        <ChatChartProvider>
+          <WebWorkspace {...args} />
+        </ChatChartProvider>
       </div>
     );
   },

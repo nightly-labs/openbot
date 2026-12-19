@@ -140,6 +140,7 @@ export function CodeBlock(props: {
   block: MessageCodeBlock;
   document?: boolean | undefined;
   streaming?: boolean | undefined;
+  previewTitle?: string | undefined;
   actions?: JSX.Element;
   trailingActions?: JSX.Element;
   body?: ((code: JSX.Element) => JSX.Element) | undefined;
@@ -255,7 +256,9 @@ export function CodeBlock(props: {
           <Show when={props.block.filename}>
             {(filename) => <span class="message-code-filename">{filename()}</span>}
           </Show>
-          <span class="message-code-language">{languageLabel()}</span>
+          <Show when={props.previewTitle} fallback={<span class="message-code-language">{languageLabel()}</span>}>
+            {(title) => <span class="message-preview-title">{title()}</span>}
+          </Show>
         </div>
         <div class="message-code-actions">
           {props.actions}

@@ -20,14 +20,15 @@ import { readVersionedJsonFile, type VersionedJsonFormat } from "./versioned-jso
 
 export const DASHBOARD_FILE = "openbot-dashboard-v1.json";
 
-const STORED_VERSION = 2;
+const STORED_VERSION = 3;
+const NUMBER_FORMS_VERSION = 2;
 const PLAIN_NUMBERS_VERSION = 1;
 
 const REFRESH_WRITE_DELAY_MS = 60_000;
 
 const DASHBOARD_FORMAT: VersionedJsonFormat<DashboardSnapshot> = {
   current: STORED_VERSION,
-  releases: { 1: decodeDashboardSnapshot, 2: decodeDashboardSnapshot },
+  releases: { 1: decodeDashboardSnapshot, 2: decodeDashboardSnapshot, 3: decodeDashboardSnapshot },
 };
 
 export class DashboardChangeRefused extends Error {
@@ -166,10 +167,14 @@ export class DashboardStore {
   }
 
   #write = Effect.fn("Dashboard.write")(function* (this: DashboardStore, next: DashboardSnapshot) {
-    yield* writeFileAtomically(
-      this.#writePath,
-      `${JSON.stringify({ version: dashboardSnapshotUsesNumberForms(next) ? STORED_VERSION : PLAIN_NUMBERS_VERSION, ...next })}\n`,
-    ).pipe(Effect.mapError(({ cause }) => new StoredStateFailure({ cause })));
+    const version = next.cards.some(({ body }) => body.kind === "stat" && body.sparkline)
+      ? STORED_VERSION
+      : dashboardSnapshotUsesNumberForms(next)
+        ? NUMBER_FORMS_VERSION
+        : PLAIN_NUMBERS_VERSION;
+    yield* writeFileAtomically(this.#writePath, `${JSON.stringify({ version, ...next })}\n`).pipe(
+      Effect.mapError(({ cause }) => new StoredStateFailure({ cause })),
+    );
     this.#unsaved = false;
     if (this.#saveTimer) clearTimeout(this.#saveTimer);
     this.#saveTimer = null;

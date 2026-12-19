@@ -1,6 +1,9 @@
 import {
   type ChatChartCell,
   type ChatChartSpec,
+  chatChartHeading,
+  chatChartReferenceText,
+  chatChartRowNote,
   chatChartSource,
   isChatChartLanguage,
   parseChatChart,
@@ -46,12 +49,31 @@ function titleToken(title: string): Tokens.Paragraph {
   return { type: "paragraph", raw: title, text: title, tokens: [strong] };
 }
 
-export function chatChartTableTokens(spec: ChatChartSpec, raw: string, formatNumber: FormatNumber): Token[] {
-  const table = chatChartTable(spec, raw, formatNumber);
-  return spec.title === "" ? [table] : [titleToken(spec.title), table];
+export function chatChartReferenceToken(spec: ChatChartSpec, formatNumber: FormatNumber): Tokens.Paragraph | undefined {
+  const text = chatChartReferenceText(spec, formatNumber);
+  if (text) return { type: "paragraph", raw: text, text, tokens: [textToken(text)] };
 }
 
-export function chatChartTable(spec: ChatChartSpec, raw: string, formatNumber: FormatNumber): Tokens.Table {
+export function chatChartTableTokens(
+  spec: ChatChartSpec,
+  raw: string,
+  formatNumber: FormatNumber,
+  forecastLabel: string,
+): Token[] {
+  const table = chatChartTable(spec, raw, formatNumber, forecastLabel);
+  const note = chatChartReferenceToken(spec, formatNumber);
+  const title = chatChartHeading(spec);
+  const tokens: Token[] = title ? [titleToken(title)] : [];
+  if (note) tokens.push(note);
+  return [...tokens, table];
+}
+
+export function chatChartTable(
+  spec: ChatChartSpec,
+  raw: string,
+  formatNumber: FormatNumber,
+  forecastLabel: string,
+): Tokens.Table {
   const align = spec.columns.map(
     (_, index): CellAlign => (spec.rows.every((row) => typeof row[index] !== "string") ? "right" : null),
   );
@@ -60,8 +82,12 @@ export function chatChartTable(spec: ChatChartSpec, raw: string, formatNumber: F
     raw,
     align,
     header: spec.columns.map((name, index) => tableCell(name, true, align[index] ?? null)),
-    rows: spec.rows.map((row) =>
-      row.map((cell, index) => tableCell(cellText(cell, formatNumber), false, align[index] ?? null)),
-    ),
+    rows: spec.rows.map((row, rowIndex) => {
+      const note = chatChartRowNote(spec, rowIndex, forecastLabel);
+      return row.map((cell, index) => {
+        const text = cellText(cell, formatNumber);
+        return tableCell(index === 0 && note ? `${text} · ${note}` : text, false, align[index] ?? null);
+      });
+    }),
   };
 }

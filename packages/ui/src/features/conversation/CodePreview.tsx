@@ -1,4 +1,4 @@
-import { chatChartFenceType, parseChatChart } from "@openbot/contracts/chat-chart";
+import { chatChartFenceType, chatChartHeading, parseChatChart } from "@openbot/contracts/chat-chart";
 import { chatHtmlPreviewDocument, mermaidMayLoadRemoteContent } from "@openbot/contracts/chat-preview";
 import { Button, Dialog, Maximize2, SlidingTabs } from "@openbot/ui";
 import { prefersReducedMotion } from "@openbot/ui/utils";
@@ -84,9 +84,13 @@ export function CodePreview(props: {
     return failure?.status === "invalid" ? failure.message : "";
   };
   const previewable = () => !props.streaming && !diagramFailure() && !chartUndrawn();
+  const chartHeading = createMemo(() => {
+    const spec = chart();
+    return spec ? chatChartHeading(spec, t("chat.preview.chartTitle")) : "";
+  });
   const title = () => {
     if (props.kind === "html") return t("chat.preview.htmlTitle");
-    if (props.kind === "chart") return chart()?.title || t("chat.preview.chartTitle");
+    if (props.kind === "chart") return chartHeading() || t("chat.preview.chartTitle");
     return t("chat.preview.mermaidTitle");
   };
   const content = (fill: boolean) => (
@@ -138,7 +142,7 @@ export function CodePreview(props: {
   const previewViews = (code: JSX.Element) => (
     <div class="message-preview-resize" ref={(element) => (resize = element)}>
       <SlidingTabs.ContentSlot class="message-preview-views" ref={(element) => (views = element)}>
-        <SlidingTabs.Content value="preview" class="message-preview-view">
+        <SlidingTabs.Panel value="preview" class="ui-sliding-tabs-content message-preview-view">
           <Show
             when={props.kind === "mermaid"}
             fallback={
@@ -156,10 +160,10 @@ export function CodePreview(props: {
               {content(false)}
             </ScrollEdges>
           </Show>
-        </SlidingTabs.Content>
-        <SlidingTabs.Content value="code" class="message-preview-view">
+        </SlidingTabs.Panel>
+        <SlidingTabs.Panel value="code" class="ui-sliding-tabs-content message-preview-view">
           {code}
-        </SlidingTabs.Content>
+        </SlidingTabs.Panel>
       </SlidingTabs.ContentSlot>
     </div>
   );
@@ -196,6 +200,7 @@ export function CodePreview(props: {
     <SlidingTabs.Root
       ref={card}
       class="message-preview"
+      data-preview-kind={props.kind}
       value={view()}
       onChange={(value: string) => setView(value === "code" ? "code" : "preview")}
     >
@@ -204,6 +209,7 @@ export function CodePreview(props: {
         document={props.document}
         streaming={props.streaming}
         canWrap={!previewable() || view() === "code"}
+        previewTitle={view() === "preview" ? chartHeading() : undefined}
         actions={
           <Show when={previewable()}>
             <SlidingTabs.List class="message-preview-switch" aria-label={t("chat.preview.switchLabel")}>

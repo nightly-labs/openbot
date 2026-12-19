@@ -179,6 +179,7 @@ export const messages = {
   "mobile.chat.table.copyFailed": "تعذّر نسخ الجدول",
   "mobile.chat.chart.title": "رسم بياني",
   "mobile.chat.chart.open": "فتح الرسم البياني",
+  "mobile.chat.chart.forecast": "التوقع",
   "mobile.chat.preview.htmlTitle": "معاينة HTML",
   "mobile.chat.preview.mermaidTitle": "مخطط Mermaid",
   "mobile.chat.preview.htmlCode": "شيفرة HTML",

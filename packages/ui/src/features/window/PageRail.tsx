@@ -62,6 +62,7 @@ function RailContextMenu(props: {
 
 function RailButton(props: {
   label: string;
+  suppressTooltip?: boolean;
   card?: () => JSX.Element;
   current?: boolean;
   class?: string;
@@ -118,7 +119,7 @@ function RailButton(props: {
     <Show
       when={props.card}
       fallback={
-        <MotionTooltip content={props.label} suppressed={menuOpen()}>
+        <MotionTooltip content={props.label} suppressed={menuOpen() || props.suppressTooltip === true}>
           {button()}
         </MotionTooltip>
       }
@@ -341,6 +342,8 @@ interface RailPage {
 }
 
 function RailMoreMenu(props: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   pages: readonly RailPage[];
   current: PageRailPage | null;
   pinned: readonly PageRailPinnablePage[];
@@ -348,12 +351,11 @@ function RailMoreMenu(props: {
   onPinChange: (page: PageRailPinnablePage, pinned: boolean) => void;
 }) {
   const { t } = useText();
-  const [open, setOpen] = createSignal(false);
   let trigger: HTMLElement | undefined;
   let anchor: DOMRect | undefined;
   const changeOpen = (next: boolean) => {
     anchor = next ? trigger?.getBoundingClientRect() : undefined;
-    setOpen(next);
+    props.onOpenChange(next);
   };
   const pinned = (page: PageRailPinnablePage) => props.pinned.includes(page);
   const currentInMenu = () => props.pages.some((page) => page.id === props.current && !props.shown.includes(page.id));
@@ -364,7 +366,7 @@ function RailMoreMenu(props: {
       onOpenChange={changeOpen}
       getAnchorRect={(element?: HTMLElement) => anchor ?? element?.getBoundingClientRect()}
     >
-      <MotionTooltip content={t("app.rail.more")} suppressed={open()}>
+      <MotionTooltip content={t("app.rail.more")} suppressed={props.open}>
         <DropdownMenu.Trigger
           ref={(element: HTMLElement) => {
             trigger = element;
@@ -488,6 +490,7 @@ function RailLogo(props: { variant: AppLogoVariant; href: string | undefined }) 
 
 export function PageRail(props: PageRailProps) {
   const { t } = useText();
+  const [moreOpen, setMoreOpen] = createSignal(false);
   const [ringSlots, setRingSlots] = createSignal(START_RING_PLACES);
   const [pageSlots, setPageSlots] = createSignal(Number.POSITIVE_INFINITY);
   const ringLayout = createMemo(() => usageRingLayout(props.usageRows, ringSlots()));
@@ -623,7 +626,12 @@ export function PageRail(props: PageRailProps) {
             pageGroup = element;
           }}
         >
-          <RailButton label={t("app.rail.agents")} current={props.current === "agents"} onClick={props.onAgents}>
+          <RailButton
+            label={t("app.rail.agents")}
+            current={props.current === "agents"}
+            suppressTooltip={moreOpen()}
+            onClick={props.onAgents}
+          >
             <RailIcon name="agents" />
           </RailButton>
           <For each={shownPinnedPages()} keyed={(page) => page.id}>
@@ -631,6 +639,7 @@ export function PageRail(props: PageRailProps) {
               <RailButton
                 label={page().label}
                 current={props.current === page().id}
+                suppressTooltip={moreOpen()}
                 menu={[
                   ...(page().menu ?? []),
                   { label: t("sidebar.unpin"), icon: PinOff, open: () => props.onPinChange(page().id, false) },
@@ -643,6 +652,8 @@ export function PageRail(props: PageRailProps) {
             )}
           </For>
           <RailMoreMenu
+            open={moreOpen()}
+            onOpenChange={setMoreOpen}
             pages={pages()}
             current={props.current}
             pinned={props.pinned}

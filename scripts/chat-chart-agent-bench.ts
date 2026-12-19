@@ -1,9 +1,10 @@
-import { spawn } from "node:child_process";
+import { execFile } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { resolve } from "node:path";
-import { parseArgs } from "node:util";
-import { isChatChartLanguage, parseChatChart } from "@openbot/contracts/chat-chart";
+import { dirname, resolve } from "node:path";
+import { isDeepStrictEqual, parseArgs } from "node:util";
+import { agentProviderDescriptor } from "@openbot/contracts/agent-providers";
+import { type ChatChartSpec, isChatChartLanguage, parseChatChart } from "@openbot/contracts/chat-chart";
 import { type AgentSummary, DEFAULT_AGENT_DEFAULTS } from "@openbot/contracts/ipc";
 import { Schema } from "effect";
 import { developerInstructions } from "../src/backend/agent/developer-instructions";
@@ -12,7 +13,14 @@ import { toolGuidance } from "../src/backend/agent/tool-guidance";
 const ROOT = resolve(import.meta.dirname, "..");
 const OUT = resolve(ROOT, ".openbot-build/chat-chart-agent-bench");
 
-const PROMPTS: readonly Readonly<{ id: string; expect: string; text: string }>[] = [
+type Prompt = Readonly<{
+  id: string;
+  expect: string;
+  text: string;
+  check?: (chart: ChatChartSpec) => boolean;
+}>;
+
+const PROMPTS: readonly Prompt[] = [
   {
     id: "signups-week",
     expect: "line|bar|area",
@@ -75,28 +83,138 @@ const PROMPTS: readonly Readonly<{ id: string; expect: string; text: string }>[]
   },
 ];
 
+function rowsMatch(
+  chart: ChatChartSpec,
+  expected: readonly [RegExp, ...(number | null)[]][],
+  columns?: readonly number[],
+) {
+  return (
+    chart.rows.length === expected.length &&
+    expected.every(([label, ...values], index) => {
+      const row = chart.rows[index];
+      if (!row || !label.test(String(row[0]))) return false;
+      return isDeepStrictEqual(columns ? columns.map((column) => row[column]) : row.slice(1), values);
+    })
+  );
+}
+
+function ordersMatch(chart: ChatChartSpec) {
+  if (chart.plot?.kind !== "composed" || chart.plot.marks.length !== 2) return false;
+  const actual = chart.plot.marks.indexOf("bar") + 1;
+  const plan = chart.plot.marks.indexOf("line") + 1;
+  if (!actual || !plan) return false;
+  return (
+    /actual|orders|observed/iu.test(chart.columns[actual] ?? "") &&
+    /plan|target|expected/iu.test(chart.columns[plan] ?? "") &&
+    rowsMatch(
+      chart,
+      [
+        [/^jan/iu, 310, 340],
+        [/^feb/iu, 400, 350],
+        [/^mar/iu, 415, 410],
+      ],
+      [actual, plan],
+    )
+  );
+}
+
+const SKILL_PROMPTS: readonly Prompt[] = [
+  {
+    id: "balance",
+    expect: "bar",
+    text: "Show a waterfall of June cash in USD. Opening 18500, client payments +6000, materials -2100, wages -3700. Include the closing balance.",
+    check: (chart) =>
+      chart.plot?.kind === "waterfall" &&
+      chart.unit === "USD" &&
+      rowsMatch(chart, [
+        [/open|start|begin|initial/iu, null, 18500],
+        [/client|payment|receipt/iu, 6000, null],
+        [/material|supplies/iu, -2100, null],
+        [/wage|payroll|salar/iu, -3700, null],
+        [/clos|end|final/iu, null, 18700],
+      ]),
+  },
+  {
+    id: "latency",
+    expect: "line",
+    text: "Plot morning latency in ms as a range band with a median line. Low, high, median from Mon to Fri are (85,150,103), (75,155,91), (unknown,unknown,118), (79,148,101), (78,130,98). Keep the gap.",
+    check: (chart) =>
+      chart.plot?.kind === "band" &&
+      chart.unit === "ms" &&
+      /median|p50/iu.test(chart.columns[3] ?? "") &&
+      rowsMatch(chart, [
+        [/^mon/iu, 85, 150, 103],
+        [/^tue/iu, 75, 155, 91],
+        [/^wed/iu, null, null, 118],
+        [/^thu/iu, 79, 148, 101],
+        [/^fri/iu, 78, 130, 98],
+      ]),
+  },
+  {
+    id: "plan",
+    expect: "bar",
+    text: "Compare orders with plan. Use bars for actual orders and a line for plan on the same chart. Actual and plan are Jan 310/340, Feb 400/350, Mar 415/410.",
+    check: ordersMatch,
+  },
+  {
+    id: "forecast",
+    expect: "line|area",
+    text: "Chart daily sessions for March 1 to 5, 2026. Use YYYY-MM-DD dates. We observed 80, 120 and 132. Analysts forecast 145 and 150. Mark the product launch on March 2, the goal of 160 and the forecast period.",
+    check: (chart) =>
+      /sessions?/iu.test(chart.columns[1] ?? "") &&
+      chart.forecastAfter === 2 &&
+      chart.markers?.length === 1 &&
+      chart.markers[0]?.row === 1 &&
+      /launch/iu.test(chart.markers[0].label) &&
+      chart.target?.value === 160 &&
+      isDeepStrictEqual(
+        chart.rows,
+        [80, 120, 132, 145, 150].map((value, index) => [`2026-03-0${index + 1}`, value]),
+      ),
+  },
+];
+
 const CHART_FENCE = /(`{3,}|~{3,})([^\n]*)\n([\s\S]*?)\n[ \t]*\1/gu;
 const MARKDOWN_TABLE = /^\s*\|.*\|\s*\n\s*\|[\s:|-]+\|/mu;
 
 const TextsSchema = Schema.Record(Schema.String, Schema.String);
 const decodeTexts = Schema.decodeUnknownSync(Schema.fromJsonString(TextsSchema));
-const ClaudeResultSchema = Schema.Struct({
-  result: Schema.optional(Schema.String),
-  usage: Schema.optional(Schema.Struct({ output_tokens: Schema.optional(Schema.Number) })),
-});
-type ClaudeResult = typeof ClaudeResultSchema.Type;
-const decodeClaudeResult = Schema.decodeUnknownSync(Schema.fromJsonString(ClaudeResultSchema));
+const Usage = Schema.Struct({ output_tokens: Schema.Number });
+const decodeClaudeResult = Schema.decodeUnknownSync(
+  Schema.fromJsonString(Schema.Struct({ result: Schema.String, usage: Schema.optional(Usage) })),
+);
+const decodeCodexEvent = Schema.decodeUnknownSync(
+  Schema.fromJsonString(
+    Schema.Struct({
+      type: Schema.String,
+      item: Schema.optional(Schema.Struct({ type: Schema.String, text: Schema.optional(Schema.String) })),
+      usage: Schema.optional(Usage),
+    }),
+  ),
+);
+const decodeReport = Schema.decodeUnknownSync(
+  Schema.fromJsonString(
+    Schema.Struct({ results: Schema.Array(Schema.Struct({ id: Schema.String, reply: Schema.String })) }),
+  ),
+);
 
 const { values } = parseArgs({
   options: {
-    model: { type: "string", default: "haiku" },
+    provider: { type: "string" },
+    model: { type: "string" },
     variant: { type: "string", default: "main" },
     replace: { type: "string" },
     with: { type: "string" },
     only: { type: "string" },
+    skill: { type: "boolean" },
+    replay: { type: "string" },
     concurrency: { type: "string", default: "4" },
   },
 });
+
+const provider = values.provider ?? (values.model?.startsWith("gpt-") ? "codex" : "claude");
+if (provider !== "codex" && provider !== "claude") throw new Error("Use --provider=codex or --provider=claude.");
+const selectedModel = values.model ?? (provider === "codex" ? agentProviderDescriptor("codex").defaultModel : "haiku");
 
 const agent: AgentSummary = {
   id: "agent-1",
@@ -104,8 +222,8 @@ const agent: AgentSummary = {
   title: "",
   description: "",
   notifications: false,
-  provider: "claude",
-  model: "claude-sonnet-5-5",
+  provider,
+  model: selectedModel,
   reasoningEffort: "medium",
   threadId: null,
   workspacePath: "/workspace",
@@ -127,7 +245,10 @@ function systemPrompt(): string {
     sectionTeammates: null,
     homeSkills: [],
   });
-  const text = [base, ...toolGuidance("openbot", "html_render")].join("\n\n");
+  const sections = [base, ...toolGuidance("openbot", "html_render")];
+  if (values.skill)
+    sections.push(readFileSync(resolve(ROOT, "resources/managed-skills/openbot-charts/SKILL.md"), "utf8"));
+  const text = sections.join("\n\n");
   if (!values.replace || !values.with) return text;
   const replacements = decodeTexts(readFileSync(values.with, "utf8"));
   const old = decodeTexts(readFileSync(values.replace, "utf8"));
@@ -139,96 +260,145 @@ function systemPrompt(): string {
   return next;
 }
 
-function runClaude(system: string, prompt: string): Promise<ClaudeResult> {
-  return new Promise((done, fail) => {
-    const child = spawn(
-      "claude",
-      [
-        "-p",
-        "--model",
-        values.model ?? "haiku",
-        "--system-prompt",
-        system,
-        "--tools",
-        "",
-        "--strict-mcp-config",
-        "--setting-sources",
-        "",
-        "--no-session-persistence",
-        "--output-format",
-        "json",
-        prompt,
-      ],
-      { cwd: tmpdir(), stdio: ["ignore", "pipe", "pipe"] },
-    );
-    let out = "";
-    let err = "";
-    child.stdout.on("data", (chunk: Buffer) => {
-      out += chunk.toString();
+function codexResult(output: string) {
+  let result = "";
+  let usage: typeof Usage.Type | undefined;
+  for (const line of output.trim().split("\n")) {
+    const event = decodeCodexEvent(line);
+    if (event.type === "item.completed" && event.item?.type === "agent_message") result = event.item.text ?? "";
+    if (event.type === "turn.completed") usage = event.usage;
+  }
+  if (!result || !usage) throw new Error("Codex did not return a complete reply with token counts.");
+  return { result, usage };
+}
+
+async function runPrompt(system: string, prompt: string) {
+  const args =
+    provider === "codex"
+      ? [
+          "exec",
+          "--model",
+          selectedModel,
+          "--ephemeral",
+          "--ignore-user-config",
+          "--skip-git-repo-check",
+          "--no-subagents",
+          "--sandbox",
+          "read-only",
+          "--disable",
+          "shell_tool",
+          "--disable",
+          "apps",
+          "--disable",
+          "plugins",
+          "--disable",
+          "image_generation",
+          "-c",
+          'web_search="disabled"',
+          "-c",
+          "project_doc_max_bytes=0",
+          "-c",
+          `developer_instructions=${JSON.stringify(system)}`,
+          "--json",
+          prompt,
+        ]
+      : [
+          "-p",
+          "--model",
+          selectedModel,
+          "--system-prompt",
+          system,
+          "--tools",
+          "",
+          "--strict-mcp-config",
+          "--setting-sources",
+          "",
+          "--no-session-persistence",
+          "--output-format",
+          "json",
+          prompt,
+        ];
+  const output = await new Promise<string>((done, fail) => {
+    const child = execFile(provider, args, { cwd: tmpdir(), timeout: 120_000 }, (error, stdout) => {
+      if (error) fail(new Error(`${provider} failed: ${error.code ?? error.signal ?? "unknown error"}`));
+      else done(stdout);
     });
-    child.stderr.on("data", (chunk: Buffer) => {
-      err += chunk.toString();
-    });
-    child.on("error", fail);
-    child.on("close", (code) => {
-      if (code !== 0) return fail(new Error(`claude exited ${code}: ${err.slice(0, 400)}`));
-      done(decodeClaudeResult(out));
-    });
+    child.stdin?.end();
   });
+  return provider === "codex" ? codexResult(output) : decodeClaudeResult(output);
 }
 
 function charts(reply: string) {
   return [...reply.matchAll(CHART_FENCE)]
     .filter((match) => isChatChartLanguage(match[2]))
-    .map((match) => {
-      const spec = parseChatChart(match[3] ?? "", match[2]);
-      return { source: match[3] ?? "", parsed: spec !== null, type: spec?.type ?? null };
-    });
+    .map((match) => parseChatChart(match[3] ?? "", match[2]));
 }
 
-async function runOne(system: string, prompt: (typeof PROMPTS)[number]) {
-  const result = await runClaude(system, prompt.text);
-  const reply = result.result ?? "";
+function score(prompt: Prompt, reply: string, outputTokens = 0) {
   const blocks = charts(reply);
   const outside = reply.replace(CHART_FENCE, "").trim();
-  const types = blocks.map((block) => block.type);
+  const types = blocks.map((block) => block?.type ?? null);
+  const parsed = blocks.length > 0 && blocks.every((block) => block !== null);
+  const expectedType = types.some((type) => type !== null && prompt.expect.split("|").includes(type));
+  const tableToo = MARKDOWN_TABLE.test(outside);
+  const requestedChart = !prompt.check || (blocks.length === 1 && !!blocks[0] && prompt.check(blocks[0]));
   return {
     id: prompt.id,
     expect: prompt.expect,
     chartBlocks: blocks.length,
-    parsed: blocks.length > 0 && blocks.every((block) => block.parsed),
-    expectedType: types.some((type) => type !== null && prompt.expect.split("|").includes(type)),
+    parsed,
+    expectedType,
+    passed: parsed && expectedType && requestedChart && (!prompt.check || !tableToo),
+    requestedChart,
     types,
-    tableToo: MARKDOWN_TABLE.test(outside),
+    tableToo,
     outsideChars: outside.length,
     replyChars: reply.length,
-    outputTokens: result.usage?.output_tokens ?? 0,
+    outputTokens,
     reply,
   };
 }
 
 async function main() {
-  const system = systemPrompt();
-  const selected = values.only ? PROMPTS.filter((prompt) => values.only?.split(",").includes(prompt.id)) : PROMPTS;
+  const prompts = values.skill ? SKILL_PROMPTS : PROMPTS;
+  const model = values.replay === undefined ? selectedModel : "replay";
+  const file = resolve(OUT, `${values.variant}-${values.skill ? "skill-" : ""}${model}.json`);
+  if (dirname(file) !== OUT || (values.replay && file === resolve(values.replay)))
+    throw new Error("Choose a different output with --variant.");
+  const selected = values.only ? prompts.filter((prompt) => values.only?.split(",").includes(prompt.id)) : prompts;
+  if (!selected.length) throw new Error("No benchmark prompts match --only.");
   const limit = Number(values.concurrency);
-  const results: Awaited<ReturnType<typeof runOne>>[] = [];
+  if (!Number.isSafeInteger(limit) || limit < 1) throw new Error("Use a positive integer for --concurrency.");
+  const replay = values.replay === undefined ? undefined : decodeReport(readFileSync(values.replay, "utf8")).results;
+  const system = replay ? "" : systemPrompt();
+  const results: ReturnType<typeof score>[] = [];
   let next = 0;
   await Promise.all(
-    Array.from({ length: limit }, async () => {
+    Array.from({ length: Math.min(limit, selected.length) }, async () => {
       while (next < selected.length) {
         const prompt = selected[next];
         next += 1;
         if (!prompt) continue;
-        results.push(await runOne(system, prompt));
+        if (replay) {
+          const saved = replay.find((entry) => entry.id === prompt.id);
+          if (!saved) throw new Error(`The report has no reply for ${prompt.id}.`);
+          results.push(score(prompt, saved.reply));
+        } else {
+          const { result, usage } = await runPrompt(system, prompt.text);
+          results.push(score(prompt, result, usage?.output_tokens));
+        }
       }
     }),
   );
   results.sort((a, b) => selected.findIndex((p) => p.id === a.id) - selected.findIndex((p) => p.id === b.id));
   const summary = {
-    model: values.model,
+    provider: replay ? "replay" : provider,
+    model,
+    suite: values.skill ? "skill" : "base",
     variant: values.variant,
     systemBytes: Buffer.byteLength(system),
     prompts: results.length,
+    passed: results.filter((r) => r.passed).length,
     withChart: results.filter((r) => r.chartBlocks > 0).length,
     parsed: results.filter((r) => r.parsed).length,
     expectedType: results.filter((r) => r.expectedType).length,
@@ -237,15 +407,15 @@ async function main() {
     outsideChars: results.reduce((sum, r) => sum + r.outsideChars, 0),
   };
   mkdirSync(OUT, { recursive: true });
-  const file = resolve(OUT, `${values.variant}-${values.model}.json`);
   writeFileSync(file, `${JSON.stringify({ summary, results }, null, 2)}\n`);
   process.stdout.write(`${JSON.stringify(summary)}\n`);
   for (const r of results) {
     process.stdout.write(
-      `${r.parsed ? "OK  " : "FAIL"} ${r.id.padEnd(17)} blocks=${r.chartBlocks} types=${r.types.join("/") || "-"} expected=${r.expectedType} table=${r.tableToo} out=${r.outputTokens} prose=${r.outsideChars}\n`,
+      `${r.passed ? "OK  " : "FAIL"} ${r.id.padEnd(17)} blocks=${r.chartBlocks} types=${r.types.join("/") || "-"} expected=${r.expectedType} matches=${r.requestedChart} table=${r.tableToo} out=${r.outputTokens} prose=${r.outsideChars}\n`,
     );
   }
   process.stdout.write(`${file}\n`);
+  if (replay && summary.passed !== summary.prompts) process.exitCode = 1;
 }
 
 await main();

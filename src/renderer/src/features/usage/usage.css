@@ -6,11 +6,14 @@
 }
 .app-frame-page-open .app-frame-panes {
   visibility: hidden;
-  content-visibility: hidden;
 }
 
-.app-frame-page-open .app-frame-panes > .server-connection-content {
-  visibility: visible;
+.app-frame-page-open .app-frame-panes:not(:has(.message-preview-body[data-preview-kind="chart"])) {
+  content-visibility: hidden;
+
+  > .server-connection-content {
+    visibility: visible;
+  }
 }
 
 .window-page {

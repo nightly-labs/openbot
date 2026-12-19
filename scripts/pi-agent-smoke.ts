@@ -1,11 +1,10 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { chmod, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { openBotToolFailure, openBotToolResult } from "../src/backend/agent/routine-tools";
 import { discoverTools, resolveDeferredTool, visibleDynamicTools } from "../src/backend/agent/tool-catalog";
-import { resolvePiCli } from "../src/backend/cli";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import {
   type AppServerNotification,
@@ -15,7 +14,7 @@ import {
   isRecord,
 } from "../src/backend/protocol";
 import { requireProviderDriver } from "../src/backend/provider-drivers";
-import { completeLines } from "./complete-lines";
+import { measuredPiCli, takeInceptionKey, usageTokens } from "./pi-measured-cli";
 import { stopClients } from "./provider-fakes/host";
 
 const OUT = resolve(import.meta.dirname, "../.openbot-build/pi-agent-smoke");
@@ -25,9 +24,7 @@ const TURN_DEADLINE_MS = 10 * 60_000;
 const argument = (name: string) => process.argv.find((arg) => arg.startsWith(`--${name}=`))?.slice(`--${name}=`.length);
 const MODEL = argument("model") ?? "mercury-3";
 const BUDGET = Number(argument("budget") ?? 120_000);
-const KEY = process.env.INCEPTION_API_KEY?.trim();
-if (!KEY) throw new Error("Set INCEPTION_API_KEY to an Inception key.");
-delete process.env.INCEPTION_API_KEY;
+const KEY = takeInceptionKey();
 
 interface Turn {
   step: string;
@@ -56,26 +53,6 @@ const TURNS: Turn[] = [
   },
 ];
 
-const MEASURE_EXTENSION = `import { appendFileSync } from "node:fs";
-export default function (pi) {
-  const file = process.env.OPENBOT_SMOKE_MEASURE_FILE;
-  if (!file) return;
-  const write = (record) => appendFileSync(file, JSON.stringify(record) + "\\n");
-  pi.on("before_provider_request", (event) => {
-    const payload = event.payload ?? {};
-    const messages = Array.isArray(payload.messages) ? payload.messages : [];
-    const text = (content) => typeof content === "string" ? content : Array.isArray(content) ? content.map((part) => part?.text ?? "").join("") : "";
-    const system = messages.filter((message) => message.role === "system" || message.role === "developer").map((message) => text(message.content)).join("\\n");
-    const tools = (Array.isArray(payload.tools) ? payload.tools : []).map((tool) => tool.function?.name ?? tool.name);
-    write({ kind: "request", systemChars: system.length, docs: system.includes("<docs>"), servers: /<mcp_servers>[\\s\\S]*\\(tool_search\\): smoke-files[\\s\\S]*<\\/mcp_servers>/.test(system), tools });
-  });
-  pi.on("message_end", (event) => {
-    if (event.message?.role === "assistant") write({ kind: "usage", usage: event.message.usage ?? null });
-  });
-}
-`;
-
-const quote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
 const git = (cwd: string, ...args: string[]) =>
   execFileSync("git", ["-c", "user.name=OpenBot", "-c", "user.email=e2e@openbot.invalid", ...args], {
     cwd,
@@ -83,29 +60,13 @@ const git = (cwd: string, ...args: string[]) =>
   });
 
 const root = await realpath(await mkdtemp(join(tmpdir(), "openbot-pi-agent-smoke-")));
-const agent = join(root, "agent");
 const workspace = join(root, "workspace");
-await mkdir(agent, { recursive: true });
 await mkdir(workspace, { recursive: true });
-await writeFile(join(agent, "settings.json"), "{}");
-await writeFile(join(agent, "auth.json"), "{}");
 await writeFile(join(workspace, "count.txt"), "42\n");
 git(workspace, "init", "-q");
 git(workspace, "add", ".");
 git(workspace, "commit", "-q", "-m", "Start");
-const measure = join(root, "measure.mjs");
-await writeFile(measure, MEASURE_EXTENSION);
-const cli = await runCauseEffect(resolvePiCli({ bundledExecutable: process.env.PI_CLI }));
-const wrapper = join(root, "pi");
-await writeFile(
-  wrapper,
-  `#!/bin/sh\ncase "$1" in --mode) exec ${quote(cli.executable)} "$@" --extension ${quote(measure)} ;; *) exec ${quote(cli.executable)} "$@" ;; esac\n`,
-);
-await chmod(wrapper, 0o755);
-const smokeCli = await runCauseEffect(resolvePiCli({ bundledExecutable: wrapper }));
-process.env.PI_CODING_AGENT_DIR = agent;
-const MEASURE_FILE = join(root, "measure.jsonl");
-process.env.OPENBOT_SMOKE_MEASURE_FILE = MEASURE_FILE;
+const { piCli: cli, cli: smokeCli, readNewRecords } = await measuredPiCli(root);
 
 const client = requireProviderDriver("inception").createClient(smokeCli, 120_000, {
   apiKey: (provider) => (provider === "inception" ? KEY : null),
@@ -180,29 +141,21 @@ interface Request {
   prompt: number;
   output: number;
 }
-let measuredLines = 0;
 const readRequests = async (): Promise<Request[]> => {
   const requests: Request[] = [];
-  const lines = completeLines(await readFile(MEASURE_FILE, "utf8").catch(() => "")).filter(Boolean);
-  for (const line of lines.slice(measuredLines)) {
-    const record = JSON.parse(line);
+  for (const record of await readNewRecords()) {
     if (record.kind === "request")
       requests.push({
-        systemChars: record.systemChars,
-        docs: record.docs,
-        servers: record.servers,
-        tools: record.tools,
+        systemChars: record.systemChars ?? 0,
+        docs: record.docs ?? false,
+        servers: record.servers ?? false,
+        tools: record.tools ?? [],
         prompt: 0,
         output: 0,
       });
     const last = requests.at(-1);
-    if (record.kind === "usage" && last) {
-      const usage = record.usage ?? {};
-      last.prompt = (usage.input ?? 0) + (usage.cacheRead ?? 0) + (usage.cacheWrite ?? 0);
-      last.output = usage.output ?? 0;
-    }
+    if (record.kind === "usage" && last) Object.assign(last, usageTokens(record.usage));
   }
-  measuredLines = lines.length;
   return requests;
 };
 

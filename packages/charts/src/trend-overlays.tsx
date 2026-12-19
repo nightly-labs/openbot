@@ -7,6 +7,7 @@ import type { ChartMarker, ChartReferenceArea, ChartReferenceLine, ChartX } from
 const EDGE_TOLERANCE = 0.5;
 const LABEL_INSET = 6;
 const LABEL_LIFT = 2;
+const REFERENCE_LABEL_HEIGHT = 18;
 const MARKER_RADIUS = 4;
 const MARKER_GROUP_RADIUS = 7;
 const MARKER_LABEL_GAP = 6;
@@ -77,7 +78,11 @@ export function referenceShapes(input: ReferenceInput): ReferenceShapes {
           style: {
             left: `${box.right}px`,
             top: `${position}px`,
-            transform: `translate(-100%, calc(-100% - ${LABEL_LIFT}px))`,
+            "max-width": `${box.right - box.left}px`,
+            transform:
+              position < REFERENCE_LABEL_HEIGHT
+                ? `translate(-100%, ${LABEL_LIFT}px)`
+                : `translate(-100%, calc(-100% - ${LABEL_LIFT}px))`,
           },
         },
       ];
@@ -89,7 +94,7 @@ export function referenceShapes(input: ReferenceInput): ReferenceShapes {
         y1: box.top,
         y2: box.bottom,
         label,
-        style: standingLabel(position + LABEL_INSET, input),
+        style: standingLabel(position, label, input),
       },
     ];
   });
@@ -119,7 +124,11 @@ export function referenceShapes(input: ReferenceInput): ReferenceShapes {
           height: end - start,
           edges,
           label,
-          style: { left: `${box.left + LABEL_INSET}px`, top: `${start + LABEL_LIFT}px` },
+          style: {
+            left: `${box.left + LABEL_INSET}px`,
+            top: `${Math.min(start + LABEL_LIFT, box.bottom - REFERENCE_LABEL_HEIGHT)}px`,
+            "max-width": `${Math.max(0, box.right - box.left - LABEL_INSET)}px`,
+          },
         },
       ];
     }
@@ -131,7 +140,7 @@ export function referenceShapes(input: ReferenceInput): ReferenceShapes {
         height: box.bottom - box.top,
         edges,
         label,
-        style: standingLabel(start + LABEL_INSET, input, LABEL_LIFT),
+        style: standingLabel(start, label, input, LABEL_LIFT),
       },
     ];
   });
@@ -407,15 +416,17 @@ export function hasStandingLabels(
   return (lines ?? []).some(standing) || (areas ?? []).some(standing);
 }
 
-function standingLabel(left: number, input: ReferenceInput, inset = 0): JSX.CSSProperties {
-  if (input.labelsAbove === true) {
-    return {
-      left: `${left}px`,
-      top: `${input.box.top}px`,
-      transform: `translateY(calc(-100% - ${LABEL_LIFT}px))`,
-    };
-  }
-  return { left: `${left}px`, top: `${input.box.top + inset}px` };
+function standingLabel(at: number, label: string, input: ReferenceInput, inset = 0): JSX.CSSProperties {
+  const { box, labelsAbove } = input;
+  const before = at - box.left - LABEL_INSET;
+  const after = box.right - at - LABEL_INSET;
+  const flip = after < estimateLabelWidth([label]) + LABEL_INSET * 2 && before > after;
+  return {
+    left: `${at + (flip ? -LABEL_INSET : LABEL_INSET)}px`,
+    top: `${box.top + (labelsAbove ? 0 : inset)}px`,
+    "max-width": `${Math.max(0, flip ? before : after)}px`,
+    transform: `translate(${flip ? "-100%" : "0"}, ${labelsAbove ? `calc(-100% - ${LABEL_LIFT}px)` : "0"})`,
+  };
 }
 
 function within(position: number, low: number, high: number): boolean {

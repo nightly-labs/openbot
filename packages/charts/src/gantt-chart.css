@@ -9,7 +9,7 @@
   --gantt-surface: var(--chart-surface, var(--openbot-bg-canvas));
   --gantt-link: color-mix(in srgb, var(--chart-foreground) 38%, transparent);
   --gantt-link-active: color-mix(in srgb, var(--chart-foreground) 75%, transparent);
-  --gantt-deadline: var(--openbot-danger);
+  --gantt-deadline: var(--chart-negative);
   --gantt-intro-ease: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
@@ -22,6 +22,24 @@
 
 .openbot-chart-gantt-toolbar:empty {
   display: none;
+}
+
+.openbot-chart-gantt-scale {
+  position: relative;
+}
+
+.openbot-chart-gantt-scale .ui-sliding-tabs-trigger {
+  display: flex;
+  align-items: center;
+}
+
+.openbot-chart-gantt-scale[data-checked] .ui-sliding-tabs-trigger {
+  background: var(--openbot-tabs-pill-bg);
+  color: var(--openbot-text-primary);
+}
+
+.openbot-chart-gantt-scale:has(input:focus-visible) .ui-sliding-tabs-trigger {
+  box-shadow: var(--openbot-focus-ring);
 }
 
 .openbot-chart-gantt-frame {

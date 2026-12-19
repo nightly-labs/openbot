@@ -39,6 +39,7 @@ const listedCardSchema = z.object({
   cardId: z.string(),
   change: z.object({ text: z.string(), direction: z.string(), tone: z.string() }).optional(),
   trend: z.array(z.number()).optional(),
+  sparkline: dashboardToolSchema.shape.sparkline,
   progress: z.object({ shape: z.string() }).optional(),
   numbers: z.array(z.object({ value: z.string(), label: z.string() })).optional(),
 });
@@ -49,6 +50,7 @@ const toolResultSchema = z.object({
   error: z.string().optional(),
   firstUpdate: z.string().optional(),
   schemaError: z.array(z.string()).optional(),
+  card: listedCardSchema.optional(),
   cards: z.array(listedCardSchema).optional(),
 });
 type ToolResult = z.infer<typeof toolResultSchema>;
@@ -85,6 +87,19 @@ function shellJson(value: unknown): string {
   return `printf '%s' '${JSON.stringify(value)}'`;
 }
 
+function printing(content: Parameters<typeof shellJson>[0]) {
+  return { command: shellJson(content), everySeconds: 3600 };
+}
+
+const missingRefresh = await call("refuse a card with no refresh command", {
+  action: "add",
+  title: "Runs this week",
+  number: "412",
+});
+assert.equal(missingRefresh.success, false);
+assert.match(missingRefresh.result.error ?? "", /^add needs refresh\./);
+assert.equal(store.getSnapshot().cards.length, 0);
+
 const change = await call("add number with change", {
   action: "add",
   title: "Runs this week",
@@ -92,8 +107,10 @@ const change = await call("add number with change", {
   number: "412",
   caption: "vs last week",
   change: { text: "18%", direction: "up", tone: "good" },
+  refresh: printing({ number: "412", caption: "vs last week", change: { text: "18%", direction: "up", tone: "good" } }),
 });
 assert.equal(change.success, true);
+assert.equal(change.result.firstUpdate, "done");
 assert.deepEqual(card(change.result.cardId).body, {
   kind: "stat",
   value: "412",
@@ -109,6 +126,12 @@ const trend = await call("add number with trend", {
   caption: "Last 8 days",
   change: { text: "4 fewer", direction: "down", tone: "bad" },
   trend: [18, 22, 31, 29, 35, 33, 31, 27],
+  refresh: printing({
+    number: "27",
+    caption: "Last 8 days",
+    change: { text: "4 fewer", direction: "down", tone: "bad" },
+    trend: [18, 22, 31, 29, 35, 33, 31, 27],
+  }),
 });
 assert.equal(trend.success, true);
 assert.deepEqual([card(trend.result.cardId).cols, card(trend.result.cardId).rows], [2, 1]);
@@ -119,6 +142,11 @@ const bar = await call("add number with bar", {
   number: "$84.20",
   caption: "Of a $120 budget",
   progress: { value: 84.2, max: 120 },
+  refresh: printing({
+    number: "$84.20",
+    caption: "Of a $120 budget",
+    progress: { value: 84.2, max: 120, shape: "bar" },
+  }),
 });
 assert.equal(bar.success, true);
 const barBody = card(bar.result.cardId).body;
@@ -135,6 +163,7 @@ const ring = await call("add number with ring", {
   number: "68%",
   caption: "34 of 50",
   progress: { value: 34, max: 50, shape: "ring" },
+  refresh: printing({ number: "68%", caption: "34 of 50", progress: { value: 34, max: 50, shape: "ring" } }),
 });
 assert.equal(ring.success, true);
 
@@ -147,6 +176,14 @@ const numbers = await call("add numbers row", {
     { value: "6", label: "Deals" },
     { value: "$18.4k", label: "Won" },
   ],
+  refresh: printing({
+    numbers: [
+      { value: "42", label: "Leads" },
+      { value: "17", label: "Calls" },
+      { value: "6", label: "Deals" },
+      { value: "$18.4k", label: "Won" },
+    ],
+  }),
 });
 assert.equal(numbers.success, true);
 assert.equal(card(numbers.result.cardId).body.kind, "numbers");
@@ -299,6 +336,73 @@ assert.deepEqual(card(badJson.result.cardId).body, {
   ],
 });
 await call("remove broken card", { action: "remove", cardId: badJson.result.cardId });
+
+const revenue = await call("add the original revenue card", {
+  action: "add",
+  title: "Revenue",
+  number: "$7,800",
+  refresh: printing({ number: "$7,800" }),
+});
+const revenueId = revenue.result.cardId;
+assert.ok(revenueId);
+const original = card(revenueId);
+assert.ok(original.body.kind === "stat");
+const readings = { number: "$7,800", trend: [6400, 7100, 7800] };
+const dated = { labels: ["Apr 12", "Apr 13", "Apr 14"], unit: "$", variant: "area", decimals: 0 } satisfies z.input<
+  typeof dashboardToolSchema.shape.sparkline
+>;
+const update = { action: "update", cardId: revenueId, ...readings } as const;
+for (const [step, invalid] of [
+  ["missing trend", { trend: undefined, sparkline: dated }],
+  ["empty settings", { sparkline: {} }],
+  ["missing label", { sparkline: { labels: ["12", "13"] } }],
+  ["blank label", { sparkline: { labels: ["12", "  ", "14"] } }],
+  ["negative decimals", { sparkline: { decimals: -1 } }],
+] satisfies [string, Partial<z.input<typeof dashboardToolSchema>>][]) {
+  const refused = await call(`refuse ${step}`, { ...update, ...invalid });
+  assert.equal(refused.success, false);
+  assert.deepEqual(card(revenueId), original);
+}
+const enhanced = await call("add a sparkline to the same revenue card", { ...update, sparkline: dated });
+assert.ok(enhanced.success);
+assert.equal(card(revenueId).cols, original.cols);
+assert.equal(card(revenueId).rows, original.rows);
+const detailed = await call("read the dated trend", { action: "list", cardId: revenueId });
+assert.deepEqual(detailed.result.card?.sparkline, dated);
+assert.deepEqual(detailed.result.card?.trend, readings.trend);
+assert.equal(storedVersion(join(userData, DASHBOARD_FILE)), 3);
+const updated = {
+  number: "$8,100",
+  trend: [7100, 7800, 8100],
+  sparkline: { ...dated, labels: ["Apr 13", "Apr 14", "Apr 15"], variant: "bar" },
+};
+const refreshed = await call("update the dates, readings and style together", {
+  action: "update",
+  cardId: revenueId,
+  refresh: { command: shellJson(updated), everySeconds: 3600 },
+});
+assert.equal(refreshed.result.firstUpdate, "done");
+const refreshedBody = { kind: "stat", value: updated.number, trend: updated.trend, sparkline: updated.sparkline };
+assert.deepEqual(card(revenueId).body, refreshedBody);
+const refusedRefresh = await call("retain the readings after a truncated refresh", {
+  action: "update",
+  cardId: revenueId,
+  refresh: { command: shellJson({ ...updated, trend: [1, 2] }), everySeconds: 3600 },
+});
+assert.notEqual(refusedRefresh.result.firstUpdate, "done");
+assert.deepEqual(card(revenueId).body, refreshedBody);
+await runCauseEffect(store.flush());
+const reloaded = new DashboardStore(join(userData, DASHBOARD_FILE));
+await runCauseEffect(reloaded.initialize());
+assert.deepEqual(reloaded.getSnapshot(), store.getSnapshot());
+await call("remove the sparkline and restore the old number format", {
+  action: "update",
+  cardId: revenueId,
+  number: original.body.value,
+  refresh: null,
+});
+assert.deepEqual(card(revenueId).body, original.body);
+await call("remove the test revenue card", { action: "remove", cardId: revenueId });
 
 await runCauseEffect(refresher.dispose());
 await runCauseEffect(store.flush());

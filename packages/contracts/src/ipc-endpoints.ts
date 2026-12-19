@@ -394,7 +394,13 @@ import type {
   SaveCustomProviderInput,
   UpdateCustomProviderInput,
 } from "./ipc-custom-providers";
-import type { DashboardAction, DashboardSnapshot, DashboardWindowTarget } from "./ipc-dashboard";
+import type {
+  DashboardAction,
+  DashboardRefreshRequest,
+  DashboardRefreshResult,
+  DashboardSnapshot,
+  DashboardWindowTarget,
+} from "./ipc-dashboard";
 import type {
   DashboardPageAction,
   DashboardPageList,
@@ -2442,6 +2448,9 @@ export const IPC_ENDPOINTS = {
     ),
     getDashboard: scopedQuery<DashboardSnapshot | null, "required">()("storage:get-dashboard"),
     changeDashboard: scopedRequest<DashboardAction, DashboardSnapshot, "required">()("storage:change-dashboard"),
+    refreshDashboardCard: scopedRequest<DashboardRefreshRequest, DashboardRefreshResult, "required">()(
+      "storage:refresh-dashboard-card",
+    ),
     listDashboardPages: scopedQuery<DashboardPageList | null, "required">()("storage:list-dashboard-pages"),
     getDashboardPage: scopedRequest<DashboardPageRead, DashboardPageView | null, "required">()(
       "storage:get-dashboard-page",

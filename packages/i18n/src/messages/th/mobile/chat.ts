@@ -102,6 +102,7 @@ export const messages = {
   "mobile.chat.table.copyFailed": "คัดลอกตารางไม่ได้",
   "mobile.chat.chart.title": "แผนภูมิ",
   "mobile.chat.chart.open": "เปิดแผนภูมิ",
+  "mobile.chat.chart.forecast": "พยากรณ์",
   "mobile.chat.preview.htmlTitle": "ตัวอย่าง HTML",
   "mobile.chat.preview.mermaidTitle": "ไดอะแกรม Mermaid",
   "mobile.chat.preview.htmlCode": "โค้ด HTML",

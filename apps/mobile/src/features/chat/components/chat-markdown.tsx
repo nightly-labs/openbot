@@ -4,7 +4,7 @@ import {
   fileReferenceName,
   fileReferenceTone,
 } from "@openbot/brand/file-reference";
-import { type ChatChartSpec, chatChartSource } from "@openbot/contracts/chat-chart";
+import { type ChatChartSpec, chatChartHeading, chatChartSource } from "@openbot/contracts/chat-chart";
 import { chatMathStart } from "@openbot/contracts/chat-math";
 import { chatPreviewKind } from "@openbot/contracts/chat-preview";
 import { chatTagReferences } from "@openbot/contracts/chat-tag-references";
@@ -63,7 +63,12 @@ import {
 } from "@/shared/lib/text-direction";
 import { Blocks, Check, Copy, FileText, Globe, Maximize2, Sparkles } from "@/shared/ui/icons";
 import type { BubbleTone } from "../model/bubble-tone";
-import { chatChartTable, chatChartTableTokens, closedChatChart } from "../model/chat-chart-table";
+import {
+  chatChartReferenceToken,
+  chatChartTable,
+  chatChartTableTokens,
+  closedChatChart,
+} from "../model/chat-chart-table";
 import {
   parseFinishedChatMarkdown,
   parseInlineChatMarkdown,
@@ -972,8 +977,11 @@ function ChatChartTable({
   presentation: TextPresentation;
   inList: boolean;
 }) {
-  const { format } = useText();
-  const tokens = useMemo(() => chatChartTableTokens(spec, token.raw, format.number), [spec, token.raw, format]);
+  const { t, format } = useText();
+  const tokens = useMemo(
+    () => chatChartTableTokens(spec, token.raw, format.number, t("mobile.chat.chart.forecast")),
+    [spec, token.raw, format, t],
+  );
   return <MarkdownBlocks tokens={tokens} presentation={presentation} inList={inList} />;
 }
 
@@ -989,10 +997,14 @@ function ChatChart({
   const { t, format } = useText();
   const headerText = String(useCSSVariable("--openbot-data-table-header-text") ?? "");
   const card = useTableCardColor(presentation);
-  const table = useMemo(() => chatChartTable(spec, token.raw, format.number), [spec, token.raw, format]);
+  const table = useMemo(
+    () => chatChartTable(spec, token.raw, format.number, t("mobile.chat.chart.forecast")),
+    [spec, token.raw, format, t],
+  );
   const source = useMemo(() => chatChartSource(token.text, token.lang), [token.text, token.lang]);
   const { tone } = presentation;
-  const title = spec.title || t("mobile.chat.chart.title");
+  const title = chatChartHeading(spec, t("mobile.chat.chart.title"));
+  const reference = chatChartReferenceToken(spec, format.number);
   const settled = usePreviewReady();
   const shown = useHistoryShown();
   const chartArea = useAnimatedRef();
@@ -1025,7 +1037,7 @@ function ChatChart({
               kind: "chart",
               source: token.text,
               language: token.lang,
-              ...(spec.title ? { title: spec.title } : {}),
+              title,
             });
             router.push({ pathname: "/code-preview/[previewId]", params: { previewId } });
           }}
@@ -1041,7 +1053,12 @@ function ChatChart({
             title={title}
             height={CHAT_CHART_HEIGHT}
             scroll={false}
-            unavailable={<MarkdownTable token={table} presentation={presentation} copyActions={false} />}
+            unavailable={
+              <>
+                {reference && paragraph(reference, presentation, false)}
+                <MarkdownTable token={table} presentation={presentation} copyActions={false} />
+              </>
+            }
           />
         ) : (
           <View style={{ height: CHAT_CHART_HEIGHT }} />

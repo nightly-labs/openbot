@@ -23,6 +23,11 @@
   cursor: default;
 }
 
+.openbot-chart-fit .openbot-chart-radial-body {
+  height: 100%;
+  min-height: 0;
+}
+
 .openbot-chart-pie-slice,
 .openbot-chart-ring,
 .openbot-chart-gauge-part,
@@ -181,6 +186,28 @@
   .openbot-chart-radial-body > .openbot-chart-radial-legend {
     flex: none;
     max-width: none;
+  }
+
+  .openbot-chart-fit .openbot-chart-radial-body {
+    gap: var(--openbot-space-1);
+  }
+
+  .openbot-chart-fit .openbot-chart-radial-body > .openbot-chart-plot {
+    flex: 1 0 52%;
+    min-height: 0;
+  }
+
+  .openbot-chart-fit .openbot-chart-radial-body > .openbot-chart-radial-legend {
+    flex: 0 1 auto;
+    align-content: safe center;
+  }
+
+  .openbot-chart-fit .openbot-chart-radial-legend-row {
+    padding-block: 0;
+  }
+
+  .openbot-chart-fit .openbot-chart-radial-legend-track {
+    display: none;
   }
 }
 
