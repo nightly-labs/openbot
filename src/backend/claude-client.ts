@@ -116,11 +116,13 @@ import {
 } from "./claude-history";
 import {
   CLAUDE_COMPACTION_TITLE,
+  type ClaudeCompactedCopy,
   claudeCompactionCutPoint,
   claudeCopyEntries,
   claudePreparedCompactionTail,
   isUnusedClaudeCompaction,
-  parseClaudeTranscript,
+  readClaudeCompactedCopy,
+  readClaudeTranscript,
 } from "./claude-prepared-compaction";
 import { readClaudeStoredSignIn } from "./claude-stored-sign-in";
 import {
@@ -476,11 +478,12 @@ interface ClaudePreparedCompaction {
   sourceTokens: number;
   limitTokens: number;
   cut: string | null;
+  cutOffset: number;
   copyId: string | null;
   copyFile: string | null;
   copiedCut: string | null;
   copyTokens: number;
-  copyBytes: number;
+  copy: ClaudeCompactedCopy | null;
   ready: boolean;
   fiber: Fiber.Fiber<boolean, ProviderClientOperationError> | null;
 }
@@ -2565,11 +2568,12 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       sourceTokens: usage.tokens,
       limitTokens,
       cut: null,
+      cutOffset: 0,
       copyId: null,
       copyFile: null,
       copiedCut: null,
       copyTokens: 0,
-      copyBytes: 0,
+      copy: null,
       ready: false,
       fiber: null,
     };
@@ -2613,8 +2617,8 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     requested: boolean,
   ): Effect.fn.Return<AppliedCompaction | null, ProviderClientOperationError> {
     const preparation = this.#prepared.get(threadId);
-    const { copyId, copyFile, copiedCut, cut } = preparation ?? {};
-    if (!preparation?.ready || !copyId || !copyFile || !copiedCut || !cut) return null;
+    const { copyId, copyFile, copy, cut } = preparation ?? {};
+    if (!preparation?.ready || !copyId || !copyFile || !copy || !cut) return null;
     const runtime = this.#threads.get(threadId);
     const config = runtime?.config ?? this.#threads.released(threadId);
     if (!config || this.#lostWork.has(threadId) || (runtime && claudeThreadBusy(runtime))) return null;
@@ -2629,10 +2633,10 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     if (!requested && !nextTurnCompacts) return null;
     const contextTokens = preparation.copyTokens + Math.max(0, (usage?.tokens ?? 0) - preparation.sourceTokens);
     const copySize = yield* providerCall(() => stat(copyFile)).pipe(
-      Effect.map((copy) => copy.size),
+      Effect.map((stats) => stats.size),
       Effect.orElseSucceed(() => -1),
     );
-    if (contextTokens >= preparation.limitTokens || copySize !== preparation.copyBytes) {
+    if (contextTokens >= preparation.limitTokens || copySize !== copy.bytes) {
       yield* this.discardPreparedCompaction(threadId);
       return null;
     }
@@ -2642,21 +2646,20 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       if (runtime.consume) yield* Fiber.await(runtime.consume);
     }
     const sourceFile = yield* claudeTranscriptFile(threadId, config.cwd, this.#historyOptions);
-    const files = sourceFile
-      ? yield* providerCall(() => Promise.all([readFile(sourceFile, "utf8"), readFile(copyFile, "utf8")]))
+    const sourceFromCut = sourceFile
+      ? yield* providerCall(() => readClaudeTranscript(sourceFile, preparation.cutOffset))
       : null;
-    const lines = files
+    const lines = sourceFromCut
       ? claudePreparedCompactionTail({
-          source: files[0],
-          copy: files[1],
+          sourceFromCut: sourceFromCut.map((read) => read.entry),
+          copy,
           sourceSessionId: threadId,
           copySessionId: copyId,
           cutPoint: cut,
-          copiedCut,
           newUuid: randomUUID,
         })
       : null;
-    if (!files || !lines || Buffer.byteLength(files[1]) !== preparation.copyBytes) {
+    if (!lines) {
       queryLogger.info("Claude keeps its session, because the compacted copy no longer matches it.", { threadId });
       yield* this.#deleteCopy(preparation);
       return null;
@@ -2669,7 +2672,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       timestamp: new Date().toISOString(),
     });
     yield* providerCall(() =>
-      appendFile(copyFile, `${files[1].endsWith("\n") ? "" : "\n"}${[...lines, title].join("\n")}\n`, {
+      appendFile(copyFile, `${copy.endsWithNewline ? "" : "\n"}${[...lines, title].join("\n")}\n`, {
         mode: 0o600,
       }),
     );
@@ -2688,11 +2691,15 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   ): Effect.fn.Return<boolean, ProviderClientOperationError> {
     const file = yield* claudeTranscriptFile(preparation.sourceId, runtime.config.cwd, this.#historyOptions);
     if (!file) return false;
-    const sourceText = yield* providerCall(() => readFile(file, "utf8"));
-    const sourceEntries = parseClaudeTranscript(sourceText, true);
-    const cut = claudeCompactionCutPoint(sourceText);
-    if (!sourceEntries || !cut) return false;
+    const source = yield* providerCall(() => readClaudeTranscript(file, 0, true));
+    if (!source) return false;
+    const sourceEntries = source.map((read) => read.entry);
+    const cut = claudeCompactionCutPoint(sourceEntries);
+    const cutIndex = sourceEntries.findIndex((entry) => entry.uuid === cut);
+    const cutRead = source[cutIndex];
+    if (!cut || !cutRead) return false;
     preparation.cut = cut;
+    preparation.cutOffset = cutRead.offset;
     const directory = dirname(file);
     const store: SessionStore = {
       load: async () => sourceEntries.map((entry) => ({ ...entry, type: String(entry.type) })),
@@ -2715,19 +2722,20 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     if (forked.sessionId !== preparation.copyId || !copyFile || !copiedCut) return false;
     const copyTokens = yield* this.#compactCopy(runtime.queryOptions, forked.sessionId);
     if (copyTokens === null) return false;
-    const copyText = yield* providerCall(() => readFile(copyFile, "utf8"));
-    const matches = claudePreparedCompactionTail({
-      source: sourceText,
-      copy: copyText,
-      sourceSessionId: preparation.sourceId,
-      copySessionId: forked.sessionId,
-      cutPoint: cut,
-      copiedCut,
-      newUuid: randomUUID,
-    });
+    const compacted = yield* providerCall(() => readClaudeCompactedCopy(copyFile, copiedCut));
+    const matches =
+      compacted &&
+      claudePreparedCompactionTail({
+        sourceFromCut: sourceEntries.slice(cutIndex),
+        copy: compacted,
+        sourceSessionId: preparation.sourceId,
+        copySessionId: forked.sessionId,
+        cutPoint: cut,
+        newUuid: randomUUID,
+      });
     if (!matches) return false;
     preparation.copyTokens = copyTokens;
-    preparation.copyBytes = Buffer.byteLength(copyText);
+    preparation.copy = compacted;
     return true;
   });
 
@@ -2812,8 +2820,7 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
     function* (preparation: ClaudePreparedCompaction) {
       const file = preparation.copyFile;
       if (!file) return;
-      const text = yield* providerCall(() => readFile(file, "utf8"));
-      if (!isUnusedClaudeCompaction(text)) return;
+      if (!(yield* providerCall(() => isUnusedClaudeCompaction(file)))) return;
       yield* providerCall(() => rm(file, { force: true }));
       yield* providerCall(() => rm(file.slice(0, -".jsonl".length), { recursive: true, force: true }));
     },
