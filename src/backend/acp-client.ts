@@ -412,6 +412,7 @@ interface AcpTurn {
   stallCancel: "waiting" | "answered" | null;
   reportedCost: number | null;
   unprompted: boolean;
+  replayedSteps: string | null;
   textMessageId: string | null;
   textMessageStart: number;
   leadingThought: LeadingThoughtSplitter;
@@ -3112,6 +3113,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       stallCancel: null,
       reportedCost: null,
       unprompted,
+      replayedSteps: null,
       textMessageId: null,
       textMessageStart: 0,
       leadingThought: new LeadingThoughtSplitter(),
@@ -4841,16 +4843,26 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         turn.lastActivityAt = skipSystemSleep(turn.lastActivityAt, asleep);
         continue;
       }
-      this.emit("diagnostic", `${this.#label} sent nothing for ${silentFor} ms; ending turn ${turn.id}.`);
-      const failure = this.#stallFailure(thread, turn);
-      turn.stallCancel = "waiting";
-      yield* providerCall(() => this.#sessionConnection(thread).cancel({ sessionId: thread.id })).pipe(Effect.ignore);
-      if (turn.task) yield* Fiber.await(turn.task).pipe(Effect.timeoutOption(Math.min(ACP_STOP_GRACE_MS, limit)));
-      if (thread.activeTurn !== turn || turn.completing || turn.stopped) return;
-      turn.failureCause = "stalled";
-      turn.stoppedByOpenBot = true;
-      yield* this.#abandonTurn(thread, turn, "failed", failure);
+      yield* this.#endStalledTurn(thread, turn, silentFor, limit);
     }
+  });
+
+  readonly #endStalledTurn = Effect.fn("AcpAgentClient.endStalledTurn")(function* (
+    this: AcpAgentClient,
+    thread: AcpThread,
+    turn: AcpTurn,
+    silentFor: number,
+    limit: number,
+  ) {
+    this.emit("diagnostic", `${this.#label} sent nothing for ${silentFor} ms; ending turn ${turn.id}.`);
+    const failure = this.#stallFailure(thread, turn);
+    turn.stallCancel = "waiting";
+    yield* providerCall(() => this.#sessionConnection(thread).cancel({ sessionId: thread.id })).pipe(Effect.ignore);
+    if (turn.task) yield* Fiber.await(turn.task).pipe(Effect.timeoutOption(Math.min(ACP_STOP_GRACE_MS, limit)));
+    if (thread.activeTurn !== turn || turn.completing || turn.stopped) return;
+    turn.failureCause = "stalled";
+    turn.stoppedByOpenBot = true;
+    yield* this.#abandonTurn(thread, turn, "failed", failure);
   });
 
   #stallFailure(thread: AcpThread, turn: AcpTurn): string {
@@ -5062,8 +5074,15 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       }
       const turn = thread.activeTurn;
       if (!turn?.unprompted || turn.completing || turn.waitingOnUser > 0) continue;
+      const silentFor = Date.now() - turn.lastActivityAt;
+      const openStepLimit = this.#flavor.openToolStallMs;
+      if (turn.toolItems.size > 0 && turn.openbotToolCalls === 0 && openStepLimit !== undefined) {
+        const limit = Math.max(stallLimit, openStepLimit);
+        if (silentFor >= limit) yield* this.#endStalledTurn(thread, turn, silentFor, limit);
+        continue;
+      }
       const limit = turn.toolItems.size > 0 ? stallLimit : ACP_BACKGROUND_TURN_QUIET_MS;
-      if (Date.now() - turn.lastActivityAt >= limit) yield* this.#completeTurn(thread, turn, "completed", null);
+      if (silentFor >= limit) yield* this.#completeTurn(thread, turn, "completed", null);
     }
     thread.backgroundUntil = 0;
     thread.backgroundSince = 0;
@@ -5186,13 +5205,28 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         messageId: growing,
         content: { type: "text", text: added },
       });
+    const replayedSteps: SessionUpdate[] = [];
     for (const [index, update] of updates.entries()) {
       const id = ids[index];
       const itemId =
         update.sessionUpdate === "tool_call" || update.sessionUpdate === "tool_call_update" ? update.toolCallId : id;
-      if (id && (fresh.has(id) || turn.toolItems.has(itemId ?? id))) this.#applyTurnUpdate(thread, turn, update);
+      if (!id) continue;
+      if (fresh.has(id)) this.#applyTurnUpdate(thread, turn, update);
+      else if (turn.toolItems.has(itemId ?? id)) {
+        replayedSteps.push(update);
+        this.#applyReplayedStep(thread, turn, update);
+      }
     }
-    turn.lastActivityAt = Date.now();
+    const steps = JSON.stringify(replayedSteps);
+    const stepsChanged = steps !== turn.replayedSteps;
+    turn.replayedSteps = steps;
+    if (fresh.size > 0 || added || stepsChanged) turn.lastActivityAt = Date.now();
+  }
+
+  #applyReplayedStep(thread: AcpThread, turn: AcpTurn, update: SessionUpdate): void {
+    const unreadSteers = [...turn.unreadSteers];
+    this.#applyTurnUpdate(thread, turn, update);
+    for (const [messageId, accepted] of unreadSteers) turn.unreadSteers.set(messageId, accepted);
   }
 
   #waitForUser<A, E>(turn: AcpTurn | null | undefined, request: Effect.Effect<A, E>): Effect.Effect<A, E> {
@@ -5338,7 +5372,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     if (status === "completed") return false;
     if (!this.#flavor.keepsFailedPrompts) return status === "failed";
     if (turn.sessionLost || isSessionNotFound(error, thread.id, this.#flavor)) return true;
-    return status === "failed" && !turn.promptConfirmed;
+    return status === "failed" && !turn.unprompted && !turn.promptConfirmed;
   }
 
   readonly #saveHistory = Effect.fn("AcpAgentClient.saveHistory")(function* (
