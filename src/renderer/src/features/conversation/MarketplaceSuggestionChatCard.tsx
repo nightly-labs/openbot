@@ -47,7 +47,8 @@ export function MarketplaceSuggestionChatCard(props: MarketplaceSuggestionChatCa
   };
   const pluginState = (): MarketplaceSuggestionState => {
     const apps = plugin()?.apps ?? [];
-    const held = apps.map((app) => (props.mcpServers ?? []).some((config) => isPluginAppConfig(config, app)));
+    const saved = props.mcpServers ?? [];
+    const held = apps.map((app) => saved.some((config) => isPluginAppConfig(config, app, saved)));
     if (held.length > 0 && held.every(Boolean)) return "connected";
     return held.some(Boolean) ? "attention" : "available";
   };

@@ -877,7 +877,7 @@ export function createMarketplaceController(
 
   const [servers, setServers] = createSignal<readonly McpServerConfig[]>([]);
   const heldApps = (app: MarketplacePluginApp) => {
-    const rows = servers().filter((held) => isPluginAppConfig(held, app));
+    const rows = servers().filter((held) => isPluginAppConfig(held, app, servers()));
     return [
       ...rows.filter((row) => mcpAccountFragment(row.url) === null),
       ...rows.filter((row) => mcpAccountFragment(row.url) !== null),
@@ -996,7 +996,9 @@ export function createMarketplaceController(
         }),
       ),
       ...servers()
-        .filter((server) => !plugins.some((plugin) => plugin.apps.some((app) => isPluginAppConfig(server, app))))
+        .filter(
+          (server) => !plugins.some((plugin) => plugin.apps.some((app) => isPluginAppConfig(server, app, servers()))),
+        )
         .map(
           (server): MarketplaceApp => ({
             kind: "custom",

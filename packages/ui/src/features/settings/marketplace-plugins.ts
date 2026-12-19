@@ -27,16 +27,30 @@ interface MarketplacePluginServerBase {
   auth?: McpAuth | null;
 }
 
-export function isPluginAppConfig(config: McpServerConfig, app: MarketplacePluginApp): boolean {
+function onAppAddress(config: McpServerConfig, server: MarketplacePluginServer): boolean {
+  if (config.transport !== "http" || server.transport !== "http") return false;
+  const url = withoutMcpAccountFragment(config.url);
+  if (url === server.url) return true;
+  const userLink = (server.auth ?? []).some((flow) => mcpFlowFields(flow).some((field) => field.url));
+  if (userLink && isListingUrl(url, server.url)) return true;
+  return (server.earlierUrls ?? []).some((earlier) => isListingUrl(url, earlier));
+}
+
+function isAppMainRow(config: McpServerConfig, server: MarketplacePluginServer): boolean {
+  return config.name === server.name && onAppAddress(config, server);
+}
+
+export function isPluginAppConfig(
+  config: McpServerConfig,
+  app: MarketplacePluginApp,
+  saved: readonly McpServerConfig[],
+): boolean {
   const server = app.server;
   if (config.transport !== server.transport) return false;
   if (server.transport === "http") {
-    if (mcpAccountFragment(config.url) === null && config.name !== server.name) return false;
-    const url = withoutMcpAccountFragment(config.url);
-    if (url === server.url) return true;
-    const userLink = (server.auth ?? []).some((flow) => mcpFlowFields(flow).some((field) => field.url));
-    if (userLink && isListingUrl(url, server.url)) return true;
-    return (server.earlierUrls ?? []).some((earlier) => isListingUrl(url, earlier));
+    if (!onAppAddress(config, server)) return false;
+    if (config.name === server.name) return true;
+    return mcpAccountFragment(config.url) !== null && saved.some((row) => isAppMainRow(row, server));
   }
   if (config.name !== server.name) return false;
   return (
