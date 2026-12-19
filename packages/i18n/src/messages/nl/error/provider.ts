@@ -565,6 +565,12 @@ export const messages = {
     "Gemini heeft het verzoek geweigerd, omdat je opgeslagen Gemini API-sleutel een limiet op het aantal verzoeken of zijn quotum heeft bereikt. De sleutel wordt gebruikt in plaats van je Google-abonnement. Wacht een paar minuten of kies een ander model, en probeer het opnieuw. Verwijder de sleutel in Instellingen om je Google-abonnement te gebruiken.\n{detail}",
   "error.provider.geminiKeyQuotaZero":
     "Je opgeslagen Gemini API-sleutel heeft geen quotum voor dit model. De sleutel wordt gebruikt in plaats van je Google-abonnement. Kies een ander model, of verwijder de sleutel in Instellingen om je Google-abonnement te gebruiken.\n{detail}",
+  "error.provider.geminiVariableKeyRefused":
+    "Gemini heeft de API-sleutel in de variabele GEMINI_API_KEY geweigerd. Vervang of verwijder de variabele in Instellingen en verbind opnieuw.",
+  "error.provider.geminiVariableKeyRateLimited":
+    "Gemini heeft het verzoek geweigerd, omdat de API-sleutel in de variabele GEMINI_API_KEY een limiet op het aantal verzoeken of zijn quotum heeft bereikt. De sleutel wordt gebruikt in plaats van je Google-abonnement. Wacht een paar minuten of kies een ander model, en probeer het opnieuw. Verwijder de variabele in Instellingen om je Google-abonnement te gebruiken.\n{detail}",
+  "error.provider.geminiVariableKeyQuotaZero":
+    "De API-sleutel in de variabele GEMINI_API_KEY heeft geen quotum voor dit model. De sleutel wordt gebruikt in plaats van je Google-abonnement. Kies een ander model, of verwijder de variabele in Instellingen om je Google-abonnement te gebruiken.\n{detail}",
   "error.provider.geminiAccountSettingsUnreadable":
     "Gemini kan het instellingenbestand van dit account niet openen en kan dus niet inloggen. Verwijder dit account en voeg het opnieuw toe.",
   "error.provider.geminiSettingsUnreadable":

@@ -578,6 +578,12 @@ export const messages = {
     "Gemini ha rifiutato la richiesta perché la chiave API di Gemini salvata ha raggiunto un limite di richieste o la sua quota. La chiave viene usata al posto del tuo piano Google. Attendi qualche minuto o scegli un altro modello, poi riprova. Per usare il tuo piano Google, rimuovi la chiave nelle Impostazioni.\n{detail}",
   "error.provider.geminiKeyQuotaZero":
     "La chiave API di Gemini salvata non ha quota per questo modello. La chiave viene usata al posto del tuo piano Google. Scegli un altro modello, oppure rimuovi la chiave nelle Impostazioni per usare il tuo piano Google.\n{detail}",
+  "error.provider.geminiVariableKeyRefused":
+    "Gemini ha rifiutato la chiave API nella variabile GEMINI_API_KEY. Sostituisci o rimuovi la variabile nelle Impostazioni, poi connettiti di nuovo.",
+  "error.provider.geminiVariableKeyRateLimited":
+    "Gemini ha rifiutato la richiesta perché la chiave API nella variabile GEMINI_API_KEY ha raggiunto un limite di richieste o la sua quota. La chiave viene usata al posto del tuo piano Google. Attendi qualche minuto o scegli un altro modello, poi riprova. Per usare il tuo piano Google, rimuovi la variabile nelle Impostazioni.\n{detail}",
+  "error.provider.geminiVariableKeyQuotaZero":
+    "La chiave API nella variabile GEMINI_API_KEY non ha quota per questo modello. La chiave viene usata al posto del tuo piano Google. Scegli un altro modello, oppure rimuovi la variabile nelle Impostazioni per usare il tuo piano Google.\n{detail}",
   "error.provider.geminiAccountSettingsUnreadable":
     "Gemini non riesce ad aprire il file delle impostazioni di questo account, quindi non può accedere. Rimuovi questo account e aggiungilo di nuovo.",
   "error.provider.geminiSettingsUnreadable":

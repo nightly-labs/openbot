@@ -506,6 +506,12 @@ export const messages = {
     "由於已儲存的 Gemini API 金鑰觸發速率限制或用盡配額，Gemini 拒絕了該請求。該金鑰正在代替你的 Google 方案使用。請等待幾分鐘或改用其他模型後重試。如需使用 Google 方案，請在設定中移除該金鑰。\n{detail}",
   "error.provider.geminiKeyQuotaZero":
     "已儲存的 Gemini API 金鑰沒有此模型的配額。該金鑰正在代替你的 Google 方案使用。請改用其他模型，或在設定中移除該金鑰以使用 Google 方案。\n{detail}",
+  "error.provider.geminiVariableKeyRefused":
+    "Gemini 拒絕了 GEMINI_API_KEY 變數中的 API 金鑰。請在「設定」中替換或移除該變數，然後重新連線。",
+  "error.provider.geminiVariableKeyRateLimited":
+    "由於 GEMINI_API_KEY 變數中的 API 金鑰觸發速率限制或用盡配額，Gemini 拒絕了該請求。該金鑰正在代替你的 Google 方案使用。請等待幾分鐘或改用其他模型後重試。如需使用 Google 方案，請在設定中移除該變數。\n{detail}",
+  "error.provider.geminiVariableKeyQuotaZero":
+    "GEMINI_API_KEY 變數中的 API 金鑰沒有此模型的配額。該金鑰正在代替你的 Google 方案使用。請改用其他模型，或在設定中移除該變數以使用 Google 方案。\n{detail}",
   "error.provider.geminiAccountSettingsUnreadable":
     "Gemini 無法開啟此帳號的設定檔案，因此無法登入。請移除此帳號，然後重新新增。",
   "error.provider.geminiSettingsUnreadable":

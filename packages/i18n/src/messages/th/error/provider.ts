@@ -510,6 +510,12 @@ export const messages = {
     "Gemini ปฏิเสธคำขอเพราะ Gemini API key ที่บันทึกไว้ถึงขีดจำกัดอัตราหรือโควตาแล้ว ระบบใช้คีย์นี้แทนแพ็กเกจ Google ของคุณ รอสักครู่หรือเลือกโมเดลอื่น แล้วลองอีกครั้ง หากต้องการใช้แพ็กเกจ Google ให้นำคีย์ออกในการตั้งค่า\n{detail}",
   "error.provider.geminiKeyQuotaZero":
     "Gemini API key ที่บันทึกไว้ไม่มีโควตาสำหรับโมเดลนี้ ระบบใช้คีย์นี้แทนแพ็กเกจ Google ของคุณ เลือกโมเดลอื่น หรือนำคีย์ออกในการตั้งค่าเพื่อใช้แพ็กเกจ Google\n{detail}",
+  "error.provider.geminiVariableKeyRefused":
+    "Gemini ปฏิเสธ API key ในตัวแปร GEMINI_API_KEY แทนที่หรือนำตัวแปรออกในการตั้งค่า แล้วเชื่อมต่ออีกครั้ง",
+  "error.provider.geminiVariableKeyRateLimited":
+    "Gemini ปฏิเสธคำขอเพราะ API key ในตัวแปร GEMINI_API_KEY ถึงขีดจำกัดอัตราหรือโควตาแล้ว ระบบใช้คีย์นี้แทนแพ็กเกจ Google ของคุณ รอสักครู่หรือเลือกโมเดลอื่น แล้วลองอีกครั้ง หากต้องการใช้แพ็กเกจ Google ให้นำตัวแปรออกในการตั้งค่า\n{detail}",
+  "error.provider.geminiVariableKeyQuotaZero":
+    "API key ในตัวแปร GEMINI_API_KEY ไม่มีโควตาสำหรับโมเดลนี้ ระบบใช้คีย์นี้แทนแพ็กเกจ Google ของคุณ เลือกโมเดลอื่น หรือนำตัวแปรออกในการตั้งค่าเพื่อใช้แพ็กเกจ Google\n{detail}",
   "error.provider.geminiAccountSettingsUnreadable":
     "Gemini เปิดไฟล์การตั้งค่าของบัญชีนี้ไม่ได้ จึงลงชื่อเข้าใช้ไม่ได้ นำบัญชีนี้ออกแล้วเพิ่มอีกครั้ง",
   "error.provider.geminiSettingsUnreadable":

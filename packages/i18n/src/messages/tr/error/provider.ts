@@ -567,6 +567,12 @@ export const messages = {
     "Kayıtlı Gemini API anahtarınız bir hız sınırına veya kotasına ulaştığı için Gemini isteği reddetti. Anahtar, Google planınızın yerine kullanılıyor. Birkaç dakika bekleyin ya da başka bir model seçin, sonra yeniden deneyin. Google planınızı kullanmak için Ayarlar'da anahtarı kaldırın.\n{detail}",
   "error.provider.geminiKeyQuotaZero":
     "Kayıtlı Gemini API anahtarınızın bu model için kotası yok. Anahtar, Google planınızın yerine kullanılıyor. Başka bir model seçin ya da Google planınızı kullanmak için Ayarlar'da anahtarı kaldırın.\n{detail}",
+  "error.provider.geminiVariableKeyRefused":
+    "Gemini, GEMINI_API_KEY değişkenindeki API anahtarını reddetti. Ayarlar'da değişkeni değiştirin veya kaldırın, ardından yeniden bağlanın.",
+  "error.provider.geminiVariableKeyRateLimited":
+    "GEMINI_API_KEY değişkenindeki API anahtarı bir hız sınırına veya kotasına ulaştığı için Gemini isteği reddetti. Anahtar, Google planınızın yerine kullanılıyor. Birkaç dakika bekleyin ya da başka bir model seçin, sonra yeniden deneyin. Google planınızı kullanmak için Ayarlar'da değişkeni kaldırın.\n{detail}",
+  "error.provider.geminiVariableKeyQuotaZero":
+    "GEMINI_API_KEY değişkenindeki API anahtarının bu model için kotası yok. Anahtar, Google planınızın yerine kullanılıyor. Başka bir model seçin ya da Google planınızı kullanmak için Ayarlar'da değişkeni kaldırın.\n{detail}",
   "error.provider.geminiAccountSettingsUnreadable":
     "Gemini bu hesabın ayar dosyasını açamıyor, bu yüzden oturum açamıyor. Bu hesabı kaldırın ve yeniden ekleyin.",
   "error.provider.geminiSettingsUnreadable":

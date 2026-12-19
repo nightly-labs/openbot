@@ -1492,9 +1492,12 @@ The verification link comes only from the answer text or the CLI's own log (`ant
 The token file is read only for the account's email (`readAntigravityEmail`).
 A saved Gemini API key comes before the Google sign-in, so the provider
 status sets `apiKeyInUse`, and the API key section of the Gemini provider page says that the key,
-not the plan, serves the turns.
+not the plan, serves the turns. A key from a `GEMINI_API_KEY` provider variable does not set
+`apiKeyInUse`: the API key section shows the state of the API key field, and the variable shows in the
+Variables section.
 A rate limit or quota refusal on the saved key says that the key reached it and that removing the
-key gives back the plan (`savedKeyLimitMessage`, `geminiSavedKeyLimitFailure`). A quota of 0 for the
+key gives back the plan (`savedKeyLimitMessage`, `geminiKeyLimitFailure`). When a `GEMINI_API_KEY`
+variable gives the key, the message and the key refusal name the variable. A quota of 0 for the
 model, such as a free-tier key on Gemini 4 Argon (`limit: 0`), does not say to wait (#9517).
 
 A limit failure stays a turn error, because Gemini has no usage reading to explain it. `GEMINI_REQUEST_FAILURES` in
@@ -2104,7 +2107,11 @@ Each sends the key as `Authorization: Bearer`. The token of Claude Code comes be
 sign-in, and Claude Code then reports itself signed in, also on a server with no Claude login. With
 `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN` in the variables, OpenBot does not give the saved
 Anthropic key, which Claude Code would send as `x-api-key` next to the token. With
-`AGY_LLM_GATEWAY_URL` or `GEMINI_API_KEY`, it does not give the saved Gemini key. Without "Use my
+`AGY_LLM_GATEWAY_URL` or `GEMINI_API_KEY`, it does not give the saved Gemini key. Without
+`AGY_LLM_GATEWAY_URL`, a `GEMINI_API_KEY` that is not empty is the Gemini key of the first account:
+OpenBot sends the `gemini-api-key` `authenticate` with it, as for a saved key, and the usage ring shows
+no Google plan. Gemini does not use a key from its environment without that call (checked with
+Antigravity 1.5.30), and it keeps the method in `cache/acp-auth-state.json`. Without "Use my
 Claude Code setup", OpenBot copies the `env` of the user's Claude settings into the flag settings,
 which come before the process environment; when the variables name a gateway (`ANTHROPIC_BASE_URL`
 and `ANTHROPIC_AUTH_TOKEN`), the copy leaves out the variables that choose the API and its credential
