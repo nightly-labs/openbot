@@ -252,10 +252,17 @@ try {
   assert.equal(await page.evaluate(() => document.body.dataset.focused), undefined);
   assert.equal(await page.evaluate(() => document.body.dataset.received), "");
 
+  await page.locator(".xterm-helper-textarea").focus();
+  await assert.rejects(
+    command({ ...terminal, target: { css: ".xterm-rows" }, text: "alpha\nbeta" }),
+    /terminal.*submit: true/i,
+  );
+  assert.equal(await page.evaluate(() => document.body.dataset.received), "");
+
   await command({ ...terminal, text: "alpha" });
   report.terminal = await reportFrame.evaluate(() => document.body.dataset.received ?? "");
   assert.equal(report.terminal, "alpha\r");
-  await page.evaluate(() => (document.body.appendChild(document.createElement("textarea")).id = "notes"));
+  await page.locator(".xterm").evaluate((root) => (root.appendChild(document.createElement("textarea")).id = "notes"));
   await command({ kind: "type", tabId, target: { css: "#notes" }, text: "alpha\nbeta", submit: false });
   report.multiline = await page.locator("#notes").inputValue();
   assert.equal(report.multiline, "alpha\nbeta");

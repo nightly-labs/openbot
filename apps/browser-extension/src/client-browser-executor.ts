@@ -1740,7 +1740,11 @@ function pageLocate(input: { target: ClientBrowserTarget; focus: boolean; multil
     if (!inner) break;
     field = inner;
   }
-  if (input.multiline && field.matches("textarea.xterm-helper-textarea")) {
+  const terminalInput = "textarea.xterm-helper-textarea";
+  if (
+    input.multiline &&
+    (field.matches(terminalInput) || (!field.matches(fields) && field.closest(".xterm")?.querySelector(terminalInput)))
+  ) {
     return {
       found: false,
       reason:
