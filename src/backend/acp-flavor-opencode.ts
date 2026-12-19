@@ -114,6 +114,8 @@ export function isOpenCodeInternalFailure(error: unknown): boolean {
 }
 
 const OPENCODE_STORAGE_FAILURE = /\bFailed to execute statement\b|\bdatabase is locked\b/u;
+const OPENCODE_CREDENTIALS_REJECTED =
+  /invalid api key|api key not valid|unauthori[sz]ed|token refresh failed|authentication failed/i;
 
 function isOpenCodeStorageFailure(error: unknown, pattern = OPENCODE_STORAGE_FAILURE): boolean {
   if (!(error instanceof RequestError) || error.code !== -32603) return false;
@@ -366,7 +368,7 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
       savedKeyShadowed,
     );
     if (authRequired) return authRequired;
-    if (/invalid api key|api key not valid|unauthori[sz]ed|token refresh failed|authentication failed/i.test(detail))
+    if (OPENCODE_CREDENTIALS_REJECTED.test(detail))
       return sourceText("error.provider.opencodeCredentialsRejected", {
         detail: shownFailureDetail(detail.replace(/^RequestError:\s*Internal error:\s*/u, "")),
       });
@@ -390,7 +392,8 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
   textToolCallFailure: (answer) =>
     TEXT_TOOL_CALL_ENDING.test(answer) ? sourceText("error.provider.opencodeToolCallsAsText") : null,
   stillStarting: isOpenCodeStarting,
-  retryableSessionSetupFailure: (error) => {
+  retryableSessionSetupFailure: (error, detail) => {
+    if (OPENCODE_CREDENTIALS_REJECTED.test(detail)) return false;
     if (isOpenCodeStorageFailure(error, /\bdatabase is locked\b/u)) return true;
     if (!isOpenCodeInternalFailure(error)) return false;
     const cause = openCodeFailureCause(error, null);

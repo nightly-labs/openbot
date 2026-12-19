@@ -111,7 +111,7 @@ export interface AcpFlavor {
     method: "load" | "resume",
   ): "wait-for-start" | "list-sessions" | "confirm-missing" | null;
   stillStarting?(error: unknown): boolean;
-  retryableSessionSetupFailure?(error: RequestError): boolean;
+  retryableSessionSetupFailure?(error: RequestError, detail: string): boolean;
   lostTurns?: { refusal: RegExp; unsent: RegExp; discard(sessionId: string): readonly string[] };
   refusesUntilRestart?(error: unknown): boolean;
   lostServerUntilRestart?(error: unknown): boolean;

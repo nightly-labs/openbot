@@ -1014,7 +1014,8 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const error = failure.cause;
     if (
       !(error instanceof RequestError) ||
-      !this.#flavor.retryableSessionSetupFailure?.(error) ||
+      !this.#flavor.retryableSessionSetupFailure?.(error, failureText(error)) ||
+      dataHttpStatus(error.data) === 401 ||
       isAuthenticationError(error)
     )
       return failure;
@@ -2937,7 +2938,9 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     threadId: string,
     params: unknown,
   ): Effect.fn.Return<{ turn: { id: string; status: string }; turnId?: string }, ProviderClientOperationError> {
-    yield* this.#threads.wake(threadId).pipe(toProviderClientOperationError);
+    yield* this.#threads
+      .wake(threadId)
+      .pipe(toProviderClientOperationError, Effect.mapError(this.#sessionSetupFailure));
     for (;;) {
       const reading = this.#historyReplays.get(threadId);
       if (!reading) break;
@@ -2949,7 +2952,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     let thread = yield* providerSync(() => this.#requireThread(threadId));
     yield* this.#awaitBackgroundReplay(thread);
     if (thread.needsResume && !thread.activeTurn) {
-      yield* this.#reopenThread(thread);
+      yield* this.#reopenThread(thread).pipe(Effect.mapError(this.#sessionSetupFailure));
       thread = yield* providerSync(() => this.#requireThread(threadId));
     }
     if (thread.activeTurn) return yield* providerFailure(this.#turnActiveError(thread.activeTurn));

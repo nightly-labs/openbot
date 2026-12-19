@@ -147,6 +147,8 @@ serveFakeAcpAgent({
     if (mode && mode !== "prompt" && mode !== "settings") {
       logEntry({ event: "new-refused" });
       if (mode === "auth") return peer.fail(request, { code: -32000, message: "Authentication required" });
+      if (mode === "key") return peer.fail(request, { ...internalError, data: { details: "Invalid API key" } });
+      if (mode === "unauthorized") return peer.fail(request, { ...internalError, data: { status: 401 } });
       if (mode === "lock") return peer.fail(request, { code: -32603, message: "Internal error: database is locked" });
       return peer.fail(
         request,
@@ -218,6 +220,10 @@ serveFakeAcpAgent({
     peer.reply(request, {});
   },
   "session/resume": (request, peer) => {
+    if (failure() === "resume") {
+      logEntry({ event: "resume-refused", session: request.params.sessionId });
+      return peer.fail(request, internalError);
+    }
     logEntry({ event: HANG_RESUME ? "resume-held" : "resume", session: request.params.sessionId ?? "" });
     if (!HANG_RESUME) peer.reply(request, {});
   },

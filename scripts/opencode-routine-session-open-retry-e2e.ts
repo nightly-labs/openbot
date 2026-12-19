@@ -234,7 +234,7 @@ try {
       Date.parse(next.trigger.nextRunAt) - Date.parse(due.scheduledFor) === 3600000,
   );
 
-  const refused = async (mode: "lock" | "detail" | "auth" | "settings" | "prompt") => {
+  const refused = async (mode: "lock" | "detail" | "auth" | "key" | "unauthorized" | "settings" | "prompt") => {
     await writeFile(failureMode, mode);
     const run = await runCauseEffect(agents.testRoutine(ref));
     assert.ok(run.deliveryId);
@@ -279,6 +279,35 @@ try {
     "The same error after dispatch does not repeat the prompt",
     prompts() === before + 2 && status(sent.deliveryId) === "failed",
   );
+  await rm(failureMode);
+
+  await writeFile(failureMode, "resume");
+  const resumed = await runCauseEffect(agents.testRoutine({ agentId: agent.id, routineId: scheduled.id }));
+  assert.ok(resumed.deliveryId);
+  const resumedId = resumed.deliveryId;
+  await waitFor(
+    "the idle session to reopen",
+    () => fakeEntries().some((entry) => entry.event === "resume-refused") || ended(resumedId),
+    10_000,
+  );
+  await rm(failureMode);
+  await waitFor("the repeated run to finish", () => ended(resumedId), 15_000);
+  pass(
+    "An idle routine session retries before sending one prompt",
+    fakeEntries().some((entry) => entry.event === "resume-refused") &&
+      status(resumedId) === "completed" &&
+      prompts() === before + 3,
+  );
+
+  for (const mode of ["key", "unauthorized"] as const) {
+    const attempts = refusedOpens();
+    const denied = await refused(mode);
+    await waitFor("the credential failure", () => ended(denied.deliveryId), 20_000);
+    pass(
+      `A service error with ${mode} evidence is not retried`,
+      refusedOpens() === attempts + 1 && status(denied.deliveryId) === "failed",
+    );
+  }
   await rm(failureMode);
 
   const promptsBefore = prompts();
