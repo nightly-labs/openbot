@@ -2,6 +2,8 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/error/mcp";
 
 export const messages = {
+  "error.mcp.managementFailed": "OpenBot 无法更新 MCP 访问权限。请检查连接名称、权限和限制，然后重试。",
+  "error.mcp.linkUnavailable": "该服务器无法与其他服务器关联。请先将它发布到你的账户。",
   "error.mcp.redirectByName": "无法通过名称访问此地址。",
   "error.mcp.redirectNotSignIn": "此地址不属于任何登录流程。",
   "error.mcp.redirectRefused": "登录被拒绝。请回到 OpenBot 后重试。",

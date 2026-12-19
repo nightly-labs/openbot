@@ -106,6 +106,7 @@ export const messages = {
   "conversation.threads.branch.from": "分支自 {title}",
   "conversation.threads.branch.fromDeleted": "分支自已删除的话题",
   "conversation.threads.view.newPlaceholder": "与 {name} 的新话题",
+  "conversation.threads.view.restorePlaceholder": "发送一条消息以恢复该话题",
   "conversation.threads.view.placeholder": "在此话题中给 {name} 发消息",
   "conversation.threads.view.queued": "该话题中等待的消息",
   "conversation.threads.view.failed": "话题失败",

@@ -59,6 +59,7 @@ export const messages = {
   "app.rail.creditsBalanceAgentsOff": { other: "點數 · {amount} 點數 · 智慧體無法使用點數" },
   "app.rail.creditsBuy": "購買",
   "app.rail.creditsAgents": "允許智慧體使用點數",
+  "app.rail.creditsAgentsSaveFailed": "無法更改助手使用點數的設定。",
   "app.rail.creditsAsk": "需要點數時詢問",
   "app.rail.creditsAskSaveFailed": "無法更改點數詢問設定。",
   "app.rail.creditsHere": "此處 {amount}",

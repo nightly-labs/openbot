@@ -58,6 +58,7 @@ export const messages = {
   "app.rail.creditsBalanceAgentsOff": { other: "积分 · {amount} 积分 · 智能体无法使用积分" },
   "app.rail.creditsBuy": "购买",
   "app.rail.creditsAgents": "允许智能体使用积分",
+  "app.rail.creditsAgentsSaveFailed": "无法更改助手使用积分的设置。",
   "app.rail.creditsAsk": "需要积分时询问",
   "app.rail.creditsAskSaveFailed": "无法更改积分询问设置。",
   "app.rail.creditsHere": "此处 {amount}",
