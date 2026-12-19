@@ -1580,7 +1580,7 @@ export const messages = {
   "mobile.server.planLimits.window.minutes": "{minutes} min",
   "mobile.server.planLimits.window.group": "{group} · {window}",
   "mobile.server.planLimits.window.total": "Totaal",
-  "mobile.server.planLimits.window.cursorModels": "Cursor-modellen",
+  "mobile.server.planLimits.window.cursorModels": "Grok Build-modellen",
   "mobile.server.planLimits.window.otherModels": "Andere modellen",
   "mobile.server.settings.updates": "Updates",
   "mobile.server.settings.updateAvailable": "Update beschikbaar",

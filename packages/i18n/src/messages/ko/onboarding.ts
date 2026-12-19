@@ -45,7 +45,7 @@ export const messages = {
   "onboarding.provider.rowAction": "{name} — {action}",
   "onboarding.provider.freeModels": "계정 없이 쓰는 무료 모델",
   "onboarding.provider.googlePlan": "Google AI Pro 또는 Ultra 요금제",
-  "onboarding.provider.cursorPlan": "Cursor 요금제 또는 API 키",
+  "onboarding.provider.cursorPlan": "Grok Build 요금제 또는 API 키",
   "onboarding.provider.clineAccount": "Cline 계정으로 쓰는 무료 모델",
   "onboarding.provider.kimiAccount": "Kimi Code 계정으로 쓰는 Kimi 모델",
   "onboarding.provider.devinAccount": "Devin 계정으로 쓰는 다양한 모델",

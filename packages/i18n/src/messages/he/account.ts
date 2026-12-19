@@ -34,7 +34,7 @@ export const messages = {
   "account.usage.window.fiveHour": "5 שעות",
   "account.usage.window.hours": { one: "שעה", two: "שעתיים", other: "{count} שעות" },
   "account.usage.window.minutes": "{minutes} דקות",
-  "account.usage.window.cursorModels": "מודלים של Cursor",
+  "account.usage.window.cursorModels": "מודלים של Grok Build",
   "account.usage.window.otherModels": "מודלים אחרים",
   "account.usage.window.total": "סך הכול",
   "account.usage.window.group": "{group} · {window}",

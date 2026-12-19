@@ -51,7 +51,7 @@ try {
   assert.equal(report.quote.reply, QUOTED_ANSWER, "An answer that quotes the error keeps it.");
   assert.equal(report.quote.status, "completed", "The quoting turn completes.");
 
-  const connectionLost = sourceText("error.provider.acpServerLost", { provider: "Cursor" });
+  const connectionLost = sourceText("error.provider.acpServerLost", { provider: "Grok Build" });
   const runWithCause = async (text: string): Promise<CanceledTurn> => {
     let causeCode: string | null = null;
     const listener = (notification: AppServerNotification) => {

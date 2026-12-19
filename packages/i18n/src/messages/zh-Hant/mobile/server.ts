@@ -1501,7 +1501,7 @@ export const messages = {
   "mobile.server.planLimits.window.minutes": "{minutes} 分",
   "mobile.server.planLimits.window.group": "{group} · {window}",
   "mobile.server.planLimits.window.total": "總計",
-  "mobile.server.planLimits.window.cursorModels": "Cursor 模型",
+  "mobile.server.planLimits.window.cursorModels": "Grok Build 模型",
   "mobile.server.planLimits.window.otherModels": "其他模型",
   "mobile.server.settings.updates": "軟體更新",
   "mobile.server.settings.updateAvailable": "發現新版本",

@@ -44,7 +44,7 @@ export const messages = {
   "onboarding.provider.rowAction": "{action} — {name}",
   "onboarding.provider.freeModels": "โมเดลฟรี ไม่ต้องมีบัญชี",
   "onboarding.provider.googlePlan": "แพ็กเกจ Google AI Pro หรือ Ultra",
-  "onboarding.provider.cursorPlan": "แพ็กเกจ Cursor หรือคีย์ API",
+  "onboarding.provider.cursorPlan": "แพ็กเกจ Grok Build หรือคีย์ API",
   "onboarding.provider.clineAccount": "โมเดลฟรีด้วยบัญชี Cline",
   "onboarding.provider.kimiAccount": "โมเดล Kimi ด้วยบัญชี Kimi Code",
   "onboarding.provider.devinAccount": "หลายโมเดลด้วยบัญชี Devin",

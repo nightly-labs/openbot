@@ -90,7 +90,7 @@ const SETUP_PROVIDERS: Array<{ id: AgentProviderId; name: string; description: s
 const PROVIDER_DESCRIPTION_KEYS: Readonly<Record<string, AppTextKey>> = {
   "Free models, no account needed": "onboarding.provider.freeModels",
   "Google AI Pro or Ultra plan": "onboarding.provider.googlePlan",
-  "Cursor plan or API key": "onboarding.provider.cursorPlan",
+  "Grok Build plan or API key": "onboarding.provider.cursorPlan",
   "Free models with a Cline account": "onboarding.provider.clineAccount",
   "Kimi models with a Kimi Code account": "onboarding.provider.kimiAccount",
   "Many models with a Devin account": "onboarding.provider.devinAccount",

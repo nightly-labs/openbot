@@ -215,9 +215,9 @@ const AGENT_PROVIDER_DESCRIPTOR_TABLE = {
   },
   cursor: {
     id: "cursor",
-    displayName: "Cursor",
+    displayName: "Grok Build",
     cliName: "Cursor CLI",
-    onboardingDescription: "Cursor plan or API key",
+    onboardingDescription: "Grok Build plan or API key",
     signInMessage: "Sign in with Cursor or set CURSOR_API_KEY to use Cursor.",
     installGuideLink: null,
     defaultModel: "",

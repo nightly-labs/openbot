@@ -34,7 +34,7 @@ export const messages = {
   "account.usage.window.fiveHour": "5 時間",
   "account.usage.window.hours": { other: "{count} 時間" },
   "account.usage.window.minutes": "{minutes} 分",
-  "account.usage.window.cursorModels": "Cursor モデル",
+  "account.usage.window.cursorModels": "Grok Build モデル",
   "account.usage.window.otherModels": "その他のモデル",
   "account.usage.window.total": "合計",
   "account.usage.window.group": "{group} · {window}",

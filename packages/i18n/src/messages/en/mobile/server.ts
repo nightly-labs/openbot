@@ -2001,7 +2001,7 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.planLimits.window.minutes": "{minutes} min",
   "mobile.server.planLimits.window.group": "{group} · {window}",
   "mobile.server.planLimits.window.total": "Total",
-  "mobile.server.planLimits.window.cursorModels": "Cursor models",
+  "mobile.server.planLimits.window.cursorModels": "Grok Build models",
   "mobile.server.planLimits.window.otherModels": "Other models",
   "mobile.server.settings.updates": "Updates",
   "mobile.server.settings.updateAvailable": "Update available",
