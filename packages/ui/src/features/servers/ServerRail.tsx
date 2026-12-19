@@ -52,6 +52,13 @@ export function serverStatusLabels(
   ];
 }
 
+export function serverMarkedThisComputer(
+  server: Pick<ServerSummary, "kind" | "thisComputer">,
+  listedServers: number,
+): boolean {
+  return listedServers > 1 && (server.kind === "local" || server.thisComputer === true);
+}
+
 export function addServerLabel(props: {
   addCreatesServer?: boolean | undefined;
   onCreateLocal?: (() => void) | undefined;
@@ -344,6 +351,7 @@ export function ServerRail(props: ServerRailProps) {
               onSetMuted={props.onSetMuted}
               onOpenNotificationSettings={props.onOpenNotificationSettings}
               deleteAt={props.planDeletesAt?.(server().id) ?? null}
+              thisComputer={serverMarkedThisComputer(server(), props.servers.length)}
             />
           )}
         </For>
@@ -399,6 +407,7 @@ export function ServerRail(props: ServerRailProps) {
                     onSetMuted={props.onSetMuted}
                     onOpenNotificationSettings={props.onOpenNotificationSettings}
                     deleteAt={props.planDeletesAt?.(server().id) ?? null}
+                    thisComputer={serverMarkedThisComputer(server(), props.servers.length)}
                     onMove={(direction) => moveServer(server().id, direction)}
                   />
                 </li>
@@ -524,6 +533,7 @@ function ServerRailButton(
   props: ServerActionCallbacks & {
     server: ServerSummary;
     deleteAt: number | null;
+    thisComputer: boolean;
     onSelect: (serverId: string) => void;
     onMove?: (direction: -1 | 1) => void;
   },
@@ -534,6 +544,7 @@ function ServerRailButton(
   const buttonLabel = () =>
     [
       t("server.rail.buttonLabel", { name: props.server.name }),
+      ...(props.thisComputer ? [t("server.rail.thisComputer")] : []),
       ...serverStatusLabels(props.server, t),
       ...planLabels(),
     ].join(", ");
@@ -643,7 +654,7 @@ function ServerRailButton(
       <Tooltip.Portal>
         <Tooltip.Content class="server-rail-tooltip">
           {props.server.name}
-          {props.server.thisComputer ? ` · ${t("server.rail.thisComputer")}` : ""}
+          {props.thisComputer ? ` · ${t("server.rail.thisComputer")}` : ""}
           {sleepLabel() ? ` · ${sleepLabel()}` : ""}
           {props.server.notificationsMuted ? ` · ${muteDescription()}` : ""}
           {planLabels().length > 0 ? ` · ${planLabels().join(", ")}` : ""}
