@@ -61,9 +61,9 @@ import {
   type AgentCliInfo,
   ANTIGRAVITY_UPDATE_ENV,
   antigravityTakesStateFolders,
-  COPILOT_ENV,
   cliPathEnvironment,
   compareReleases,
+  copilotEnvironment,
   isVersion,
   kimiLoginArgs,
   resolveAntigravityCli,
@@ -1502,19 +1502,19 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
     id: "copilot",
     signIn: {
       kind: "cli-command",
-      command: { argv: ["login"], env: () => ({ ...COPILOT_ENV }), timeoutMs: CLI_LOGIN_TIMEOUT_MS },
+      command: { argv: ["login"], env: copilotEnvironment, timeoutMs: CLI_LOGIN_TIMEOUT_MS },
     },
     codeSignIn: {
       kind: "cli",
       flow: "device",
       command: {
         argv: ["login", "--device-code"],
-        env: () => ({ ...COPILOT_ENV }),
+        env: copilotEnvironment,
         timeoutMs: CLI_LOGIN_TIMEOUT_MS,
         closeInput: true,
       },
     },
-    signOut: { argv: COPILOT_ARGV, env: () => ({ ...COPILOT_ENV }), timeoutMs: 30_000, acpLogout: true },
+    signOut: { argv: COPILOT_ARGV, env: copilotEnvironment, timeoutMs: 30_000, acpLogout: true },
     signInFiles: () => [join(copilotHomeDirectory(), "config.json")],
     catalog: { relistWhileRunning: true },
     resolveCli: resolveCopilotCli,
@@ -1526,7 +1526,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         provider: "copilot",
         flavor: COPILOT_ACP_FLAVOR,
         argv: COPILOT_ARGV,
-        env: { ...COPILOT_ENV },
+        env: copilotEnvironment(cli),
         ...(confinement
           ? {
               confine: (target) =>
@@ -1552,7 +1552,7 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         flavor: COPILOT_ACP_FLAVOR,
         argv: COPILOT_ARGV,
         profileGeneration: true,
-        env: { ...COPILOT_ENV },
+        env: copilotEnvironment(cli),
         signInMessage: sourceText("error.provider.copilotSignIn"),
         noModelsWhenSignedOut: true,
         servesModel: context.servesModel,

@@ -24,6 +24,7 @@ import { promisify } from "node:util";
 import {
   type AgentProviderId,
   type AgentProviderRef,
+  type AgentProviderState,
   agentProviderDescriptor,
   type CustomProviderHarness,
   type InstallerProviderId,
@@ -51,6 +52,7 @@ import {
   type BundledProviderExecutables,
   compareReleases,
   configuredCliPath,
+  copilotPackageCache,
   isVersion,
   olderVersion,
   resolveOpencodeCli,
@@ -134,6 +136,7 @@ interface ProviderRuntimeManagerEvents {
 }
 
 export interface ProviderRuntimeManagerOptions {
+  copilotState?: () => AgentProviderState | undefined;
   isProviderOn?: (provider: AgentProviderId) => boolean;
   root: string;
   downloadRoot?: string;
@@ -161,6 +164,7 @@ export function providerRuntimeRoot(input: { appData: string; userDataOverride: 
 }
 
 export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerEvents> {
+  readonly #copilotState: () => AgentProviderState | undefined;
   readonly #isProviderOn: (provider: AgentProviderId) => boolean;
   readonly #root: string;
   readonly #downloads: string;
@@ -208,6 +212,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
 
   constructor(options: ProviderRuntimeManagerOptions) {
     super();
+    this.#copilotState = options.copilotState ?? (() => undefined);
     this.#isProviderOn = options.isProviderOn ?? (() => true);
     this.#root = options.root;
     this.#downloads = options.downloadRoot ?? join(options.root, ".downloads");
@@ -320,7 +325,10 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
       const old = yield* this.#oldVersionPathsEffect(target, Date.now() - this.#removalRetentionMs(), false);
       const downloads = yield* this.#removableDownloadsEffect(target);
       const paths = new Set([...old, ...downloads.flatMap((download) => download.paths)]);
-      return { bytes: yield* measurePaths([...paths]), providers: downloads.map((download) => download.provider) };
+      return {
+        bytes: yield* measurePaths(this.#withPackageCaches([...paths])),
+        providers: downloads.map((download) => download.provider),
+      };
     });
   }
 
@@ -361,7 +369,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
     return Effect.gen({ self: this }, function* () {
       if (!this.#target || this.#cliInUse(provider) || configuredCliPath(provider)) return { bytes: 0, versions: 0 };
       const paths = yield* this.#removableVersionPathsEffect(provider, this.#target);
-      return { bytes: yield* measurePaths(paths), versions: paths.length };
+      return { bytes: yield* measurePaths(this.#withPackageCaches(paths)), versions: paths.length };
     });
   }
 
@@ -422,7 +430,8 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
   }
 
   readonly #runsHere = (provider: ManagedProviderId): boolean =>
-    this.#isProviderOn(provider) || (provider === "pi" && this.#keyProviderOn());
+    (provider !== "copilot" || this.#copilotState() !== "sign-in-required") &&
+    (this.#isProviderOn(provider) || (provider === "pi" && this.#keyProviderOn()));
 
   #removalRetentionMs(): number {
     return this.#lastCheckAt !== null && Date.now() - this.#lastCheckAt < this.#checkIntervalMs
@@ -484,6 +493,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
       const repairs = PROVIDERS.filter(
         (provider) =>
           this.#rejected.has(provider) &&
+          (provider !== "copilot" || this.#copilotState() !== "sign-in-required") &&
           this.#statuses[provider].phase === "not-downloaded" &&
           this.#cliInUse(provider) &&
           !configuredCliPath(provider),
@@ -519,11 +529,18 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
     );
   }
 
+  #waitsForCopilotSignIn(provider: ManagedProviderId): boolean {
+    if (provider !== "copilot") return false;
+    const state = this.#copilotState();
+    return state === "sign-in-required" || state === "not-started" || state === "checking";
+  }
+
   #updatesAutomatically(provider: ManagedProviderId, target: RuntimeTarget): boolean {
     const { phase, version } = this.#statuses[provider];
     const offered = this.#automaticTargetSpec(provider, target).version;
     return (
       this.#checkTimer !== null &&
+      !this.#waitsForCopilotSignIn(provider) &&
       this.#declined.get(provider) !== offered &&
       (phase === "ready" || phase === "not-downloaded") &&
       version !== null &&
@@ -1611,15 +1628,36 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
     );
   }
 
+  #packageCache(path: string): string | null {
+    return this.#target &&
+      dirname(path) === join(this.#runtimeRoot("copilot"), this.#target) &&
+      isVersion(basename(path))
+      ? copilotPackageCache(path)
+      : null;
+  }
+
+  #withPackageCaches(paths: string[]): string[] {
+    return paths.flatMap((path) => {
+      const cache = this.#packageCache(path);
+      return cache ? [path, cache] : [path];
+    });
+  }
+
+  #removeVersionFiles(path: string): Effect.Effect<void> {
+    return Effect.gen({ self: this }, function* () {
+      yield* runtimeIO(() => rm(verificationRecordPath(path), { force: true })).pipe(Effect.ignore);
+      const cache = this.#packageCache(path);
+      if (cache) yield* runtimeIO(() => rm(cache, { recursive: true, force: true })).pipe(Effect.ignore);
+    });
+  }
+
   #removeOldVersionPathsEffect(paths: readonly string[], stale: number): Effect.Effect<void> {
     return Effect.forEach(
       paths,
       (path) =>
         removeStaleRuntimeDirectory(path, stale).pipe(
           Effect.andThen(pathExists(path)),
-          Effect.flatMap((kept) =>
-            kept ? Effect.void : runtimeIO(() => rm(verificationRecordPath(path), { force: true })).pipe(Effect.ignore),
-          ),
+          Effect.flatMap((kept) => (kept ? Effect.void : this.#removeVersionFiles(path))),
         ),
       { concurrency: "unbounded", discard: true },
     ).pipe(Effect.catch(() => Effect.void));
@@ -1661,6 +1699,13 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
           : [spec.version, ...versions.sort((a, b) => compareReleases(b, a)).slice(0, 1)],
       );
       const paths = versions.filter((version) => !keep.has(version)).map((version) => join(targetRoot, version));
+      if (spec.runtime === "copilot") {
+        for (const entry of entries) {
+          const version = /^\.(.+)\.copilot-pkg$/u.exec(entry.name)?.[1];
+          if (entry.isDirectory() && version && isVersion(version) && !versions.includes(version) && !keep.has(version))
+            paths.push(join(targetRoot, entry.name));
+        }
+      }
       const modified = yield* Effect.forEach(
         paths,
         (path) =>
@@ -1713,7 +1758,7 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
               return !(yield* pathExists(path));
             }
             this.#ownStamps.delete(path);
-            yield* runtimeIO(() => rm(verificationRecordPath(path), { force: true })).pipe(Effect.ignore);
+            yield* this.#removeVersionFiles(path);
             yield* runtimeIO(() => rm(aside, { recursive: true, force: true })).pipe(Effect.ignore);
             return true;
           }),
@@ -1770,13 +1815,14 @@ const verifyInstalledRuntime = Effect.fn("ProviderRuntime.verifyInstalledRuntime
   else yield* verifyInstallRecord(root, spec);
   if (!isManagedToolRuntime(spec.runtime) && !isProviderOn(spec.runtime)) return;
   const versionFile = descriptor.versionFile;
+  const env = { ...process.env, ...descriptor.versionEnvironment };
+  if (spec.runtime === "copilot") {
+    const installRoot = basename(root) === spec.version ? root : join(dirname(root), spec.target, spec.version);
+    env.COPILOT_PKG_CACHE_HOME = copilotPackageCache(installRoot);
+  }
   const output = versionFile
     ? yield* runtimeIO(() => readFile(join(root, versionFile), "utf8"))
-    : (yield* runtimeVersionOutput(
-        executable,
-        { ...process.env, ...descriptor.versionEnvironment },
-        launchProcess,
-      ).pipe(
+    : (yield* runtimeVersionOutput(executable, env, launchProcess).pipe(
         Effect.mapError((failure) =>
           windowsBlockedFailure(spec.runtime, unsupportedProcessorFailure(spec.runtime, failure)),
         ),

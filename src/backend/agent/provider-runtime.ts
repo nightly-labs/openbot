@@ -3468,9 +3468,12 @@ export class ProviderRuntime implements ProviderPort {
       discard: true,
     });
 
-    const providers = BUILT_IN_PROVIDER_DRIVERS.map((driver) => driver.id).filter(
-      (provider) => !this.#off.has(provider) && !(automatic && this.#startPaused(provider)),
-    );
+    const providers = BUILT_IN_PROVIDER_DRIVERS.map((driver) => driver.id).filter((provider) => {
+      if (this.#off.has(provider)) return false;
+      if (!automatic) return true;
+      if (provider === "copilot" && this.signInRequired(provider)) return false;
+      return !this.#startPaused(provider);
+    });
     const pendingStarts = () => providers.flatMap((provider) => this.#providerStarts.get(provider) ?? []);
     for (let pending = pendingStarts(); pending.length > 0; pending = pendingStarts()) {
       yield* Effect.forEach(pending, (start) => Deferred.await(start).pipe(Effect.ignore), {
@@ -4184,6 +4187,7 @@ export class ProviderRuntime implements ProviderPort {
             const message = this.#signInRequiredMessage(provider);
             this.#startFailures.delete(provider);
             yield* candidate.stop().pipe(Effect.catch(() => Effect.void));
+            if (provider === "copilot") this.#markSignInFilesSeen(provider);
             this.#setStatus({
               providers: updateProviderStatus(this.#status.providers, provider, {
                 state: "sign-in-required",
@@ -4269,6 +4273,7 @@ export class ProviderRuntime implements ProviderPort {
                     : error;
               const message = this.#redactMcp(failed instanceof Error ? failed.message : String(failed));
               const failure = providerFailureStatus(provider, failed, cli?.version);
+              if (provider === "copilot" && failure.state === "sign-in-required") this.#markSignInFilesSeen(provider);
               this.#setStatus({
                 providers: updateProviderStatus(this.#status.providers, provider, {
                   ...failure,
