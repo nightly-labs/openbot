@@ -36,6 +36,12 @@ export function createReadingPlaceStore(deps: ReadingPlaceStoreDeps) {
   }
   onCleanup(cancelRestore);
 
+  function forget(): void {
+    cancelRestore();
+    placeToRestore = undefined;
+    chatReadingPlaces.write(untrack(deps.identity), undefined);
+  }
+
   function remember(element: HTMLElement): void {
     const identity = shownIdentity;
     if (identity === undefined || identity !== untrack(deps.identity) || placeToRestore) return;
@@ -110,5 +116,5 @@ export function createReadingPlaceStore(deps: ReadingPlaceStoreDeps) {
     },
   );
 
-  return { remember };
+  return { remember, forget };
 }
