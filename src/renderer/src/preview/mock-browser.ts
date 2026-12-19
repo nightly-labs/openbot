@@ -65,6 +65,7 @@ export function createMockBrowser(
           viewport: { mode: "fill", width: 1200, height: 800, deviceScaleFactor: 1, preset: null },
           colorScheme: "system",
           reducedMotion: false,
+          userAgent: null,
         },
         recording: false,
         diagnosticErrorCount: 0,

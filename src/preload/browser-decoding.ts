@@ -27,6 +27,7 @@ import {
   type BrowserWindowTabDetails,
   isAvatarColor,
   isBrowserElementNote,
+  isBrowserUserAgent,
 } from "@openbot/contracts/ipc";
 import {
   decodeList,
@@ -313,7 +314,14 @@ function browserEnvironment(value: unknown): BrowserEnvironment {
     viewport: browserViewport(environment.viewport),
     colorScheme: environment.colorScheme,
     reducedMotion: requiredBoolean(environment, "reducedMotion"),
+    userAgent: browserUserAgent(environment.userAgent),
   };
+}
+
+function browserUserAgent(value: unknown): string | null {
+  if (value === undefined || value === null) return null;
+  if (!isBrowserUserAgent(value)) throw new Error("Invalid userAgent.");
+  return value;
 }
 
 function browserViewport(value: unknown): BrowserViewport {

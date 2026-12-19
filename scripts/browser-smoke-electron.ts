@@ -4634,12 +4634,55 @@ async function runIdentityScenario(browser: BrowserHost, origin: string): Promis
   const second = await checkBrowserIdentity(browser, secondTab.id);
   await runIdentityFrameProbe(browser, origin);
   const requestedHints = await runRequestedHintsProbe(browser, origin);
+  const tabUserAgent = await runTabUserAgentProbe(browser, origin);
   await mkdir(".openbot-build", { recursive: true });
   await writeFile(
     ".openbot-build/browser-identity.json",
-    JSON.stringify({ initial, reloaded, navigated, second, requestedHints, requests: recordedIdentityAgents }, null, 2),
+    JSON.stringify(
+      { initial, reloaded, navigated, second, requestedHints, tabUserAgent, requests: recordedIdentityAgents },
+      null,
+      2,
+    ),
   );
-  process.stdout.write("BrowserHost: matching page, reload, navigation, and second-tab identity passed.\n");
+  process.stdout.write(
+    "BrowserHost: matching page, reload, navigation, second-tab, and tab User-Agent identity passed.\n",
+  );
+}
+
+const TAB_USER_AGENT =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
+
+async function runTabUserAgentProbe(browser: BrowserHost, origin: string): Promise<DynamicRecord> {
+  const tab = await runCauseEffect(
+    browser.open(`${origin}/headers?source=tab-user-agent`, "smoke-thread", "smoke-bot"),
+  );
+  const rejected = await callBrowserTool(browser, "set_environment", {
+    tabId: tab.id,
+    userAgent: "Mozilla/5.0\r\nX-Injected: 1",
+  });
+  if (rejected.success) throw new Error("set_environment accepted a userAgent with a line break.");
+  const set = await callBrowserTool(browser, "set_environment", { tabId: tab.id, userAgent: TAB_USER_AGENT });
+  if (!set.success) throw new Error(`Tab User-Agent setup failed: ${toolError(set)}`);
+  await runCauseEffect(browser.loadUrl(tab.id, `${origin}/headers?source=tab-user-agent-set`));
+  const snapshot = await runCauseEffect(browser.snapshot(tab.id));
+  const custom = JSON.parse(snapshot.text);
+  if (!isDynamicRecord(custom) || !isDynamicRecord(custom.requestHeaders)) {
+    throw new Error("Tab User-Agent payload is invalid.");
+  }
+  if (
+    getString(custom.requestHeaders, "user-agent") !== TAB_USER_AGENT ||
+    getString(custom, "navigatorUserAgent") !== TAB_USER_AGENT ||
+    Object.keys(custom.requestHeaders).some((name) => name.startsWith("sec-ch-ua"))
+  ) {
+    throw new Error(`Tab User-Agent headers are invalid: ${snapshot.text}`);
+  }
+  const otherTab = await runCauseEffect(browser.open(`${origin}/headers?source=tab-user-agent-other`, "smoke-thread"));
+  const other = await checkBrowserIdentity(browser, otherTab.id);
+  const cleared = await callBrowserTool(browser, "set_environment", { tabId: tab.id, userAgent: null });
+  if (!cleared.success) throw new Error(`Tab User-Agent reset failed: ${toolError(cleared)}`);
+  await runCauseEffect(browser.loadUrl(tab.id, `${origin}/headers?source=tab-user-agent-cleared`));
+  const restored = await checkBrowserIdentity(browser, tab.id);
+  return { custom, other, restored };
 }
 
 const REQUESTED_HINTS = [

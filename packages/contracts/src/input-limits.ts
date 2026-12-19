@@ -82,6 +82,7 @@ export const INPUT_LIMITS = {
   browserTabs: 25,
   browserCoordinate: 100_000,
   browserDimension: 16_384,
+  browserUserAgent: 512,
   mcpServers: 100,
   mcpServerName: 80,
   mcpCommand: 4_096,

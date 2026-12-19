@@ -1,6 +1,11 @@
 import { createHash } from "node:crypto";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
-import { type BrowserBounds, type BrowserEnvironment, isBrowserProfileId } from "@openbot/contracts/ipc";
+import {
+  type BrowserBounds,
+  type BrowserEnvironment,
+  isBrowserProfileId,
+  isBrowserUserAgent,
+} from "@openbot/contracts/ipc";
 import { type DynamicRecord, isBoolean, isNumber, isString } from "@openbot/contracts/runtime-values";
 import { legacyAgentId } from "@openbot/contracts/validation";
 import { Effect } from "effect";
@@ -65,6 +70,7 @@ export function defaultBrowserEnvironment(): BrowserEnvironment {
     viewport: { mode: "fill", width: 1200, height: 800, deviceScaleFactor: 1, preset: null },
     colorScheme: "system",
     reducedMotion: false,
+    userAgent: null,
   };
 }
 
@@ -108,6 +114,7 @@ function browserEnvironment(value: unknown): BrowserEnvironment | null {
     },
     colorScheme: value.colorScheme,
     reducedMotion: value.reducedMotion,
+    userAgent: isBrowserUserAgent(value.userAgent) ? value.userAgent : null,
   };
 }
 
@@ -316,6 +323,7 @@ export function resolveEnvironment(
     },
     colorScheme: value.colorScheme ?? current.colorScheme,
     reducedMotion: value.reducedMotion ?? current.reducedMotion,
+    userAgent: value.userAgent === undefined ? current.userAgent : value.userAgent,
   };
 }
 
