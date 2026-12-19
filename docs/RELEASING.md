@@ -218,7 +218,10 @@ bun run verify:remote-desktop-runtime
 ```
 
 The command writes binaries, the static Moonlight viewer, GPL-3.0 licenses, corresponding-source
-metadata, and SHA-256 checksums under `build/remote-desktop-runtime/<platform>/<arch>`. Publish the
+metadata, and SHA-256 checksums under `build/remote-desktop-runtime/<platform>/<arch>`. The build
+bundles `stream.js`, `styles/index.js` and `stream/pipeline/worker.js` of the viewer into one file
+each, because a phone or a joined desktop loads each viewer file through the server connection. Only
+the host-written `config.js` and the optional OpenH264 decoder stay separate files. Publish the
 exact corresponding source for both GPL components with every binary release. A release must stop if
 a binary, license, source manifest, checksum, platform signature, or notarization result is missing.
 

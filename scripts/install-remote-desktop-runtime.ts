@@ -148,7 +148,8 @@ export async function verifyRuntimeTree(
   const required = [
     ...lock.remoteDesktop.targets[target],
     "static/stream.html",
-    "static/stream/index.js",
+    "static/stream.js",
+    "static/stream/pipeline/worker.js",
     "SHA256SUMS.txt",
   ];
   for (const name of required) await readFile(join(root, platform, architecture, ...name.split("/")));
