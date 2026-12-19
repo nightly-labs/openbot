@@ -34,6 +34,31 @@ export function sendUiBlockResponse(
   return true;
 }
 
+const UI_BLOCK_EARLY_POINTER_MS = 500;
+
+export function ignoreEarlyPointerAnswers(element: HTMLElement, pending: () => boolean): void {
+  const shownAt = performance.now();
+  const early = (event: Event): boolean => pending() && event.timeStamp - shownAt < UI_BLOCK_EARLY_POINTER_MS;
+  const ignore = (event: Event): void => {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
+  element.addEventListener(
+    "pointerdown",
+    (event) => {
+      if (early(event)) ignore(event);
+    },
+    { capture: true },
+  );
+  element.addEventListener(
+    "click",
+    (event) => {
+      if (event.detail > 0 && early(event)) ignore(event);
+    },
+    { capture: true },
+  );
+}
+
 export function optionLetter(index: number): string {
   return String.fromCharCode(65 + index);
 }
