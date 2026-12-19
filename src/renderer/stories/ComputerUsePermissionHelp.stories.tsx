@@ -8,6 +8,7 @@ import { createMockOpenBot } from "./mock-openbot";
 
 function state(granted: readonly MacPermissionId[]): ComputerUseState {
   return {
+    browserProfileAccess: true,
     status: granted.length === 2 ? "ready" : "permissions-required",
     permissions: (["screen-recording", "accessibility"] as const).map((id) => ({ id, granted: granted.includes(id) })),
     message: null,

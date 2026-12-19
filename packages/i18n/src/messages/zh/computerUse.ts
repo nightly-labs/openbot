@@ -20,6 +20,9 @@ export const messages = {
   "computerUse.unavailable.title": "Computer Use 还不能使用",
   "computerUse.permissions.title": "系统权限",
   "computerUse.permissions.description": "权限交由 macOS 管理。",
+  "computerUse.browserProfileAccess.title": "使用已登录的浏览器个人资料",
+  "computerUse.browserProfileAccess.description":
+    "获准使用这台电脑的所有智能体均可通过远程调试访问你在 Chrome 和其他受支持浏览器中的账号。更改此设置会重启电脑使用功能。",
   "computerUse.ready.title": "Computer Use 已准备好",
   "computerUse.ready.description": "OpenBot 可以查看这台电脑上的应用并与之交互。此系统无需额外权限。",
   "computerUse.limited.title": "Computer Use 在此桌面上受限",

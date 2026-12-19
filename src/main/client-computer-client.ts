@@ -594,7 +594,7 @@ export class ClientComputerClient {
         if (refused !== null) return yield* refused;
         yield* self.#approve(serverId, event, deadline);
         if (self.#servers.access(serverId) === null) return yield* failed("not-shared", "");
-        return yield* computerUse.call(agent, command.tool, command.arguments);
+        return yield* computerUse.call(agent, command.tool, command.arguments, deadline);
       }
       yield* self.#approve(serverId, event, deadline);
       if (self.#servers.access(serverId) === null) return yield* failed("not-shared", "");

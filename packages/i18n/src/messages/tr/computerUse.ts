@@ -20,6 +20,9 @@ export const messages = {
   "computerUse.unavailable.title": "Bilgisayar Kullanımı henüz kullanılamıyor",
   "computerUse.permissions.title": "Sistem izinleri",
   "computerUse.permissions.description": "İzinleri macOS yönetir.",
+  "computerUse.browserProfileAccess.title": "Oturum açılmış tarayıcı profillerini kullan",
+  "computerUse.browserProfileAccess.description":
+    "Bu bilgisayarı kullanma izni olan tüm ajanlar, uzaktan hata ayıklama yoluyla Chrome ve desteklenen diğer tarayıcılardaki hesaplarınıza erişebilir. Bu ayarı değiştirmek bilgisayar kullanımı özelliğini yeniden başlatır.",
   "computerUse.ready.title": "Bilgisayar Kullanımı kullanıma hazır",
   "computerUse.ready.description":
     "OpenBot bu bilgisayardaki uygulamaları görebilir ve onlarla etkileşebilir. Bu sistem ek izin istemez.",

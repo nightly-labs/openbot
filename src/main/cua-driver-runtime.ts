@@ -16,6 +16,7 @@ import {
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import { sourceText } from "@openbot/i18n/source";
 import { Deferred, Effect, Exit, Result, Semaphore } from "effect";
+import { isMissingFileError } from "../backend/file-errors";
 import { agentDisplayEnvironment } from "./agent-display";
 import {
   type ComputerUseAgentSession,
@@ -26,6 +27,7 @@ import {
 import { CUA_DRIVER_VENDOR_CALLS_OFF } from "./cua-driver-artifact";
 import { CuaDriverFailure, cuaIO, cuaSync, toCuaDriverFailure } from "./cua-driver-effects";
 import { LifecycleGate } from "./lifecycle-gate";
+import { readPreferenceFile, writePreferenceFile } from "./preference-file";
 import { forwardDiagnosticLines, stopRemoteProcess } from "./remote-diagnostics";
 
 const SOCKET_FILE = "driver.sock";
@@ -160,7 +162,7 @@ export class CuaDriverRuntime {
   readonly #spawn: SpawnDriverProcess;
   readonly #listeners = new Set<(state: ComputerUseState) => void>();
   readonly #mcpListeners = new Set<() => void>();
-  #announcedMcpServer = "";
+  #announcedMcpServer: ChildProcess | null = null;
   #quiet = false;
   #command: string | null = null;
   #child: ChildProcess | null = null;
@@ -174,6 +176,7 @@ export class CuaDriverRuntime {
   #recheckAttempt = 0;
   #readySince: number | null = null;
   #permissionsRead = false;
+  #browserProfileAccess: boolean | undefined;
 
   constructor(options: CuaDriverRuntimeOptions) {
     this.#options = options;
@@ -181,7 +184,7 @@ export class CuaDriverRuntime {
     this.#executable = options.executable;
     this.#tap = options.actionTap ?? new CuaDriverActionTap();
     this.#tap.onAccessibilityRefused(() => this.#requireRestart());
-    this.#state = initialState(options.platform, options.supported, options.executable);
+    this.#state = { ...this.#initialState(), browserProfileAccess: true };
   }
 
   get lastState(): ComputerUseState {
@@ -295,6 +298,7 @@ export class CuaDriverRuntime {
     return this.#lifecycle.start(() =>
       Effect.gen({ self: this }, function* () {
         if (this.running()) return;
+        yield* this.#loadBrowserProfileAccess();
         yield* this.#start();
         this.#announceMcpServer();
       }),
@@ -312,9 +316,40 @@ export class CuaDriverRuntime {
     return this.#checks.withPermit(this.#check());
   }
 
+  get #browserProfileFile(): string {
+    return join(this.#options.stateDirectory, "openbot-browser-profile-access.json");
+  }
+
+  readonly #loadBrowserProfileAccess = Effect.fn("CuaDriver.loadBrowserProfileAccess")(function* (
+    this: CuaDriverRuntime,
+  ) {
+    if (this.#browserProfileAccess !== undefined) return;
+    this.#browserProfileAccess = yield* readPreferenceFile(
+      this.#browserProfileFile,
+      (value) => isDynamicRecord(value) && value.version === 1 && value.enabled === true,
+    ).pipe(Effect.catch(({ cause }) => Effect.succeed(isMissingFileError(cause))));
+  });
+
+  setBrowserProfileAccess(enabled: boolean): Effect.Effect<ComputerUseState, CuaDriverFailure> {
+    return this.#checks.withPermit(
+      Effect.gen({ self: this }, function* () {
+        yield* this.#loadBrowserProfileAccess();
+        if (enabled !== this.#browserProfileAccess) {
+          yield* writePreferenceFile(this.#browserProfileFile, { version: 1, enabled }, { createDirectory: true }).pipe(
+            toCuaDriverFailure,
+          );
+          this.#browserProfileAccess = enabled;
+          yield* this.stop();
+        }
+        return yield* this.#check();
+      }).pipe(Effect.uninterruptible),
+    );
+  }
+
   readonly #check = Effect.fn("CuaDriver.state")(function* (
     this: CuaDriverRuntime,
   ): Effect.fn.Return<ComputerUseState, CuaDriverFailure> {
+    yield* this.#loadBrowserProfileAccess();
     if (!this.#options.supported) return this.#publish(this.#initialState());
     if (!this.#executable) {
       const resolve = this.#options.resolveExecutable;
@@ -392,7 +427,6 @@ export class CuaDriverRuntime {
     yield* this.#tap.close();
     if (child) yield* stopRemoteProcess(child).pipe(toCuaDriverFailure);
     yield* this.#removeSocket();
-    this.#announcedMcpServer = "";
   });
 
   #start = Effect.fn("CuaDriver.start")(function* (this: CuaDriverRuntime): Effect.fn.Return<void, CuaDriverFailure> {
@@ -417,7 +451,13 @@ export class CuaDriverRuntime {
     yield* cuaIO(() => mkdir(this.#options.stateDirectory, { recursive: true, mode: 0o700 }));
     this.#command = yield* this.#linkCommandAlias(executable);
     const tapListening = yield* this.#startTap(socketPath);
-    const serveArguments = ["serve", "--socket", socketPath, ...(this.#options.drawsCursor ? [] : ["--no-overlay"])];
+    const serveArguments = [
+      "serve",
+      "--socket",
+      socketPath,
+      ...(this.#browserProfileAccess ? ["--grant", "existing-profile"] : []),
+      ...(this.#options.drawsCursor ? [] : ["--no-overlay"]),
+    ];
     const child = yield* cuaSync(() =>
       this.#spawn(executable, serveArguments, {
         cwd: dirname(executable),
@@ -579,19 +619,19 @@ export class CuaDriverRuntime {
   }
 
   #announceMcpServer(): void {
-    const config = this.mcpServerForProviders();
-    const announced = config ? [config.command, ...config.args].join(" ") : "";
+    const announced = this.mcpServerForProviders() ? this.#child : null;
     if (announced === this.#announcedMcpServer) return;
     this.#announcedMcpServer = announced;
     if (this.#quiet || this.#options.quitting?.()) return;
     for (const listener of this.#mcpListeners) listener();
   }
 
-  #initialState(): ComputerUseState {
+  #initialState(): DriverState {
     return initialState(this.#options.platform, this.#options.supported, this.#executable);
   }
 
-  #publish(state: ComputerUseState): ComputerUseState {
+  #publish(driver: DriverState): ComputerUseState {
+    const state = { ...driver, browserProfileAccess: this.#browserProfileAccess === true };
     if (sameState(this.#state, state)) return this.#state;
     this.#state = state;
     if (state.status === "ready") this.#readySince = Date.now();
@@ -601,9 +641,12 @@ export class CuaDriverRuntime {
   }
 }
 
+type DriverState = Omit<ComputerUseState, "browserProfileAccess">;
+
 function sameState(left: ComputerUseState, right: ComputerUseState): boolean {
   return (
     left.status === right.status &&
+    left.browserProfileAccess === right.browserProfileAccess &&
     left.message === right.message &&
     left.permissions.length === right.permissions.length &&
     left.permissions.every((permission, index) => {
@@ -613,7 +656,7 @@ function sameState(left: ComputerUseState, right: ComputerUseState): boolean {
   );
 }
 
-function initialState(platform: NodeJS.Platform, supported: boolean, executable: string | null): ComputerUseState {
+function initialState(platform: NodeJS.Platform, supported: boolean, executable: string | null): DriverState {
   if (!supported) {
     return {
       status: "unsupported",
@@ -631,7 +674,7 @@ function initialState(platform: NodeJS.Platform, supported: boolean, executable:
   return { status: "permissions-required", permissions: ungranted(platform), message: null };
 }
 
-function restartRequiredState(permissions: readonly ComputerUsePermission[]): ComputerUseState {
+function restartRequiredState(permissions: readonly ComputerUsePermission[]): DriverState {
   return { status: "restart-required", permissions, message: null };
 }
 

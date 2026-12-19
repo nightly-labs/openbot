@@ -369,6 +369,7 @@ export interface ComputerUsePermission {
 }
 
 export interface ComputerUseState {
+  browserProfileAccess: boolean;
   status: ComputerUseStatus;
   permissions: readonly ComputerUsePermission[];
   message: string | null;

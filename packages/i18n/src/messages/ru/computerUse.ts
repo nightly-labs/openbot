@@ -20,6 +20,9 @@ export const messages = {
   "computerUse.unavailable.title": "Управление компьютером ещё недоступно",
   "computerUse.permissions.title": "Разрешения системы",
   "computerUse.permissions.description": "Разрешения настраиваются в macOS.",
+  "computerUse.browserProfileAccess.title": "Использовать профили браузера с активным входом",
+  "computerUse.browserProfileAccess.description":
+    "Все агенты, которым разрешено управлять этим компьютером, могут через удалённую отладку получить доступ к вашим аккаунтам в Chrome и других поддерживаемых браузерах. При изменении настройки управление компьютером перезапускается.",
   "computerUse.ready.title": "Управление компьютером настроено",
   "computerUse.ready.description":
     "OpenBot видит приложения на этом компьютере и может с ними работать. Эта система не требует дополнительных разрешений.",

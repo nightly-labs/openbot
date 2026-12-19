@@ -3714,8 +3714,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     this.#providers.setComputerUseCapability(state);
   }
 
-  notifyComputerUseChanged(): Effect.Effect<void, AgentLifecycleFailed> {
-    return this.#mcp.changed("now", [COMPUTER_USE_MCP_SERVER_NAME]).pipe(
+  notifyComputerUseChanged(timing: RuntimeRefreshTiming): Effect.Effect<void, AgentLifecycleFailed> {
+    return this.#mcp.changed(timing, [COMPUTER_USE_MCP_SERVER_NAME]).pipe(
       Effect.asVoid,
       Effect.mapError(
         (failure) => new AgentLifecycleFailed({ operation: "refresh computer use", cause: failure.cause }),

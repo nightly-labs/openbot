@@ -9,6 +9,7 @@ function permissions(granted: readonly MacPermissionId[]): ComputerUseState["per
 }
 
 const permissionsRequired: ComputerUseState = {
+  browserProfileAccess: true,
   status: "permissions-required",
   permissions: permissions([]),
   message: null,
@@ -56,7 +57,12 @@ export const PartlyGranted: Story = {
 export const Ready: Story = {
   render: () => (
     <MockedSetup
-      state={{ status: "ready", permissions: permissions(["screen-recording", "accessibility"]), message: null }}
+      state={{
+        browserProfileAccess: true,
+        status: "ready",
+        permissions: permissions(["screen-recording", "accessibility"]),
+        message: null,
+      }}
     />
   ),
 };
@@ -65,6 +71,7 @@ export const RestartRequired: Story = {
   render: () => (
     <MockedSetup
       state={{
+        browserProfileAccess: true,
         status: "restart-required",
         permissions: permissions(["screen-recording", "accessibility"]),
         message: null,
@@ -81,6 +88,7 @@ export const DriverMissing: Story = {
   render: () => (
     <MockedSetup
       state={{
+        browserProfileAccess: true,
         status: "driver-missing",
         permissions: permissions([]),
         message: "This build of OpenBot carries no Computer Use driver.",
@@ -90,13 +98,14 @@ export const DriverMissing: Story = {
 };
 
 export const ReadyWithoutPermissions: Story = {
-  render: () => <MockedSetup state={{ status: "ready", permissions: [], message: null }} />,
+  render: () => <MockedSetup state={{ browserProfileAccess: true, status: "ready", permissions: [], message: null }} />,
 };
 
 export const ReadyWithoutInput: Story = {
   render: () => (
     <MockedSetup
       state={{
+        browserProfileAccess: true,
         status: "ready",
         permissions: [],
         message:

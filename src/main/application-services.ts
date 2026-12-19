@@ -3638,7 +3638,8 @@ export async function createApplicationServices({
   service.setComputerUseCapability(computerUseCapability(cuaDriver.lastState));
   cuaDriver.onStateChanged((state) => service.setComputerUseCapability(computerUseCapability(state)));
   cuaDriver.onMcpServerChanged(() => {
-    void runCauseEffect(service.notifyComputerUseChanged()).catch((error) =>
+    const timing = cuaDriver.mcpServerForProviders() ? "after-background-work" : "now";
+    void runCauseEffect(service.notifyComputerUseChanged(timing)).catch((error) =>
       logger.warn("Provider tools did not refresh.", toLogValue(error)),
     );
   });

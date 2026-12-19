@@ -21,6 +21,9 @@ export const messages = {
   "computerUse.unavailable.title": "Computer Use 還不能使用",
   "computerUse.permissions.title": "系統權限",
   "computerUse.permissions.description": "權限交由 macOS 管理。",
+  "computerUse.browserProfileAccess.title": "使用已登入的瀏覽器個人資料",
+  "computerUse.browserProfileAccess.description":
+    "獲准使用這台電腦的所有智慧體均可透過遠端除錯訪問你在 Chrome 和其他受支援瀏覽器中的帳號。更改此設定會重新啟動電腦使用功能。",
   "computerUse.ready.title": "Computer Use 已準備好",
   "computerUse.ready.description": "OpenBot 可以檢視這台電腦上的應用並與之互動。此係統無需額外權限。",
   "computerUse.limited.title": "Computer Use 在此桌面上受限",

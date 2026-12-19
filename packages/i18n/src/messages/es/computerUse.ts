@@ -20,6 +20,9 @@ export const messages = {
   "computerUse.unavailable.title": "El uso del equipo aún no está disponible",
   "computerUse.permissions.title": "Permisos del sistema",
   "computerUse.permissions.description": "macOS gestiona los permisos.",
+  "computerUse.browserProfileAccess.title": "Usar perfiles del navegador con sesión iniciada",
+  "computerUse.browserProfileAccess.description":
+    "Todos los agentes con acceso al uso de este ordenador pueden usar la depuración remota para acceder a tus cuentas en Chrome y otros navegadores compatibles. Cambiar este ajuste reinicia el uso del ordenador.",
   "computerUse.ready.title": "El uso del equipo está listo",
   "computerUse.ready.description":
     "OpenBot puede ver las aplicaciones de este equipo e interactuar con ellas. Este sistema no solicita permisos adicionales.",
