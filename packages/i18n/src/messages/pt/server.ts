@@ -412,7 +412,7 @@ export const messages = {
   "server.settings.appearanceReset": "Redefinir forma e cor",
   "server.settings.access": "Acesso",
   "server.companySignIn.desktopOnly": "Configure o login único no app OpenBot para computador.",
-  "server.settings.publish": "Tornar este servidor público",
+  "server.settings.publish": "Publicar este servidor",
   "server.settings.published": "O servidor está publicado",
   "server.settings.setUpDesktopTitle": "Configurar o desktop remoto",
   "server.settings.setUpDesktopDescription": "Veja e controle este Mac a partir de outro computador.",

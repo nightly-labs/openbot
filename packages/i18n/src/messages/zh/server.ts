@@ -402,7 +402,7 @@ export const messages = {
   "server.settings.appearanceReset": "重置形状和颜色",
   "server.settings.access": "访问权限",
   "server.companySignIn.desktopOnly": "请在 OpenBot 桌面应用中设置单点登录。",
-  "server.settings.publish": "发布此服务器",
+  "server.settings.publish": "发布该服务器",
   "server.settings.published": "服务器已对外发布",
   "server.settings.setUpDesktopTitle": "配置远程桌面",
   "server.settings.setUpDesktopDescription": "从另一台电脑查看和控制这台 Mac。",

@@ -411,7 +411,7 @@ export const messages = {
   "server.settings.appearanceReset": "Şekli ve rengi sıfırla",
   "server.settings.access": "Erişim izinleri",
   "server.companySignIn.desktopOnly": "Çoklu oturum açmayı OpenBot masaüstü uygulamasında ayarlayın.",
-  "server.settings.publish": "Bu sunucuyu yayınla",
+  "server.settings.publish": "Bu sunucuyu yayımla",
   "server.settings.published": "Sunucu yayınlandı",
   "server.settings.setUpDesktopTitle": "Uzak masaüstünü kur",
   "server.settings.setUpDesktopDescription": "Bu Mac'i başka bir bilgisayardan görüntüleyin ve denetleyin.",

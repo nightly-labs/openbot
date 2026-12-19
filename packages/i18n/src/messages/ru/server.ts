@@ -419,7 +419,7 @@ export const messages = {
   "server.settings.appearanceReset": "Сбросить форму и цвет",
   "server.settings.access": "Права доступа",
   "server.companySignIn.desktopOnly": "Настройте единый вход в настольном приложении OpenBot.",
-  "server.settings.publish": "Сделать этот сервер публичным",
+  "server.settings.publish": "Опубликовать этот сервер",
   "server.settings.published": "Сервер уже опубликован",
   "server.settings.setUpDesktopTitle": "Настроить удалённый рабочий стол",
   "server.settings.setUpDesktopDescription": "Просматривайте и контролируйте этот Mac с другого компьютера.",

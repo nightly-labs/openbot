@@ -403,7 +403,7 @@ export const messages = {
   "server.settings.appearanceReset": "重置形狀和顏色",
   "server.settings.access": "存取權限",
   "server.companySignIn.desktopOnly": "請在 OpenBot 桌面應用中設定單點登入。",
-  "server.settings.publish": "發布此伺服器",
+  "server.settings.publish": "發布該伺服器",
   "server.settings.published": "伺服器已對外發布",
   "server.settings.setUpDesktopTitle": "配置遠端桌面",
   "server.settings.setUpDesktopDescription": "從另一台電腦檢視和控制這台 Mac。",
