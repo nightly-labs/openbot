@@ -20,6 +20,7 @@ import {
   draftResourceIds,
   draftValid,
   MCP_CONNECTION_NAME,
+  missingResourceAgents,
   nameTaken,
   needsAgent,
   needsResourceIds,
@@ -217,7 +218,7 @@ export function ServerOpenBotMcpAgentsScreen() {
 }
 
 export function ServerOpenBotMcpPermissionsScreen() {
-  const { t, errorMessage } = useText();
+  const { t, format, errorMessage } = useText();
   const { theme } = useUniwind();
   const dark = theme === "dark";
   const { serverId } = useLocalSearchParams<{ serverId: string }>();
@@ -238,6 +239,15 @@ export function ServerOpenBotMcpPermissionsScreen() {
   const toggleResource = (id: string, on: boolean) =>
     update({ selected: on ? [...draft.selected, id] : draft.selected.filter((value) => value !== id) });
   const redirectUri = draft.redirectUri.trim();
+  const missingAgentsHint = (missing: readonly string[]) => {
+    if (!missing.length) return undefined;
+    const names = missing.flatMap((agentId) => {
+      const name = state.agents.find((agent) => agent.id === agentId)?.name;
+      return name ? [name] : [];
+    });
+    if (names.length < missing.length) return t("mobile.server.incomingMcp.channelUnavailable");
+    return t("mobile.server.incomingMcp.channelNeedsAgents", { names: format.list(names) });
+  };
 
   function create() {
     if (!draft || !draftValid(draft, state)) return;
@@ -301,17 +311,20 @@ export function ServerOpenBotMcpPermissionsScreen() {
         if (choices.length === 0) return null;
         return (
           <SettingsSection key={item} title={summary.actionLabel(item)}>
-            {choices.map((resource) => (
-              <SettingsRow key={resource.id} disclosure={false}>
-                <SettingsSwitch
-                  value={draft.selected.includes(resource.id)}
-                  disabled={action.busy}
-                  label={resource.name}
-                  dark={dark}
-                  onValueChange={(on) => toggleResource(resource.id, on)}
-                />
-              </SettingsRow>
-            ))}
+            {choices.map((resource) => {
+              const missing = missingResourceAgents(draft, state, resource.id);
+              return (
+                <SettingsRow key={resource.id} disclosure={false} description={missingAgentsHint(missing)}>
+                  <SettingsSwitch
+                    value={draft.selected.includes(resource.id) && !missing.length}
+                    disabled={action.busy || missing.length > 0}
+                    label={resource.name}
+                    dark={dark}
+                    onValueChange={(on) => toggleResource(resource.id, on)}
+                  />
+                </SettingsRow>
+              );
+            })}
           </SettingsSection>
         );
       })}

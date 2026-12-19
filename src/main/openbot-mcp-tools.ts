@@ -78,7 +78,7 @@ export interface OpenBotMcpOptions {
   files?: (agentId: string, turnId: string) => AttachmentSummary[];
   cost?: (agentId: string, turnId: string, since: string) => number | null;
   actions?: () => McpActionHost;
-  resources?: () => { id: string; name: string; action: string }[];
+  resources?: () => { id: string; name: string; action: string; agentIds?: string[] }[];
   cli?: string;
   publicOrigin?: string | undefined;
   savePeer?: AgentService["saveMcpServer"];

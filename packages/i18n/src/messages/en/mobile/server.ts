@@ -64,6 +64,8 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.incomingMcp.resourceIds": "Resource IDs",
   "mobile.server.incomingMcp.resourceIdsPlaceholder": "orders, leads",
   "mobile.server.incomingMcp.resourceIdsHint": "Separate the IDs with commas.",
+  "mobile.server.incomingMcp.channelNeedsAgents": "Select {names} under Agents to use this channel.",
+  "mobile.server.incomingMcp.channelUnavailable": "This channel has an agent that apps cannot use.",
   "mobile.server.incomingMcp.address": "Address",
   "mobile.server.incomingMcp.publicKey": "Use the public HTTPS address for this key",
   "mobile.server.incomingMcp.redirect": "OAuth redirect URI",

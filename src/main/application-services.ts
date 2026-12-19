@@ -3226,7 +3226,12 @@ export async function createApplicationServices({
       ...service.channels.store
         .list("")
         .filter((item) => !item.archived)
-        .map(({ id, name }) => ({ id, name, action: "channels" })),
+        .map(({ id, name, members }) => ({
+          id,
+          name,
+          action: "channels",
+          agentIds: members.map((member) => member.agentId),
+        })),
       ...dashboardService.snapshot().cards.map(({ id, title }) => ({ id, name: title, action: "dashboard" })),
       ...service
         .listMcpServers()
