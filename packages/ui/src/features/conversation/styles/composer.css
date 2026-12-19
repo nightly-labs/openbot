@@ -775,14 +775,18 @@
   font: inherit;
   font-size: var(--openbot-text-sm);
   line-height: 1;
-  cursor: pointer;
+  cursor: text;
   pointer-events: auto;
   transition:
     background-color var(--openbot-duration-hover) var(--openbot-ease-out),
     color var(--openbot-duration-hover) var(--openbot-ease-out);
 }
 
-.composer-editor-suggestion-key:hover {
+.composer-editor-root:focus-within .composer-editor-suggestion-key {
+  cursor: pointer;
+}
+
+.composer-editor-root:focus-within .composer-editor-suggestion-key:hover {
   background: var(--openbot-hover);
   color: var(--openbot-text-primary);
 }

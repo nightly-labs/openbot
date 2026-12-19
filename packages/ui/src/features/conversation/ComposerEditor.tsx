@@ -232,6 +232,7 @@ export function ComposerEditor(props: ComposerEditorProps) {
   const attachmentTooltipId = `composer-file-tooltip-${createUniqueId()}`;
   const pickerListId = `composer-picker-${createUniqueId()}`;
   const suggestionId = `composer-suggestion-${createUniqueId()}`;
+  let suggestionKeyPressOnlyFocuses = false;
   const pickerOptionId = (option: PickerOption) =>
     `${pickerListId}-${encodeURIComponent(JSON.stringify(pickerOptionKey(option)))}`;
   const [pickerFrame, setPickerFrame] = createSignal<PickerFrame>(
@@ -972,6 +973,25 @@ export function ComposerEditor(props: ComposerEditorProps) {
     if (suggestion) acceptSuggestion(suggestion);
   }
 
+  function editorHasFocus(): boolean {
+    const ownerDocument = editor?.ownerDocument;
+    return Boolean(ownerDocument?.hasFocus() && ownerDocument.activeElement === editor);
+  }
+
+  function pressSuggestionKey(event: MouseEvent) {
+    event.preventDefault();
+    suggestionKeyPressOnlyFocuses = event.button === 0 && !editorHasFocus();
+    if (!suggestionKeyPressOnlyFocuses || !editor) return;
+    editor.focus({ preventScroll: true });
+    placeCaretAtEnd(editor);
+  }
+
+  function clickSuggestionKey(event: MouseEvent) {
+    const onlyFocuses = suggestionKeyPressOnlyFocuses && event.detail !== 0;
+    suggestionKeyPressOnlyFocuses = false;
+    if (!onlyFocuses) acceptShownSuggestion();
+  }
+
   function handleSuggestionKeyDown(event: KeyboardEvent): boolean {
     const suggestion = shownSuggestion();
     if (!suggestion || mention() || event.shiftKey || event.altKey || event.metaKey || event.ctrlKey) return false;
@@ -1185,8 +1205,8 @@ export function ComposerEditor(props: ComposerEditorProps) {
               class="composer-editor-suggestion-key"
               tabindex={-1}
               aria-label={t("composer.suggestion.use")}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={acceptShownSuggestion}
+              onMouseDown={pressSuggestionKey}
+              onClick={clickSuggestionKey}
             >
               <ArrowRightToLine aria-hidden="true" />
               <span aria-hidden="true">{t("composer.suggestion.key")}</span>
