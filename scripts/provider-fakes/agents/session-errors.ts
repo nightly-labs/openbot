@@ -44,6 +44,17 @@ const LOAD_ERRORS: Readonly<Partial<Record<string, (sessionId: string) => AcpErr
   }),
   "unknown-id": (sessionId) => ({ code: -32602, message: `Session not found: ${sessionId}` }),
   "unknown-id-other": () => ({ code: -32602, message: "Session not found: another-session" }),
+  "history-only": () => HISTORY_ONLY,
+};
+
+const HISTORY_ONLY: AcpError = {
+  code: -32603,
+  message: "Internal error: Execution could not be confirmed stopped. This session is history-only.",
+};
+
+const PROMPT_ERRORS: Readonly<Partial<Record<string, AcpError>>> = {
+  "history-only": HISTORY_ONLY,
+  internal: { code: -32603, message: "Internal error", data: { details: "database is locked" } },
 };
 
 function invalidSessionIdentifier(sessionId: string): string {
@@ -51,6 +62,7 @@ function invalidSessionIdentifier(sessionId: string): string {
 }
 
 const mode = process.env.FAKE_LOAD_ERROR ?? "";
+const promptError = PROMPT_ERRORS[process.env.FAKE_PROMPT_ERROR ?? ""];
 let sessions = 0;
 serveFakeAcpAgent(
   {
@@ -68,6 +80,10 @@ serveFakeAcpAgent(
       const error = LOAD_ERRORS[mode];
       if (error) peer.fail(request, error(request.params.sessionId ?? ""));
       else peer.reply(request, {});
+    },
+    "session/prompt": (request, peer) => {
+      if (promptError) peer.fail(request, promptError);
+      else peer.reply(request, { stopReason: "end_turn" });
     },
   },
   { onRequest: (request) => logEntry({ method: request.method, sessionId: request.params.sessionId ?? null }) },
