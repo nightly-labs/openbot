@@ -3,6 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
+import { parse } from "yaml";
 
 type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 type JsonObject = { [key: string]: JsonValue };
@@ -18,7 +19,7 @@ type AgyResponse = {
   stdout?: string;
   stderr?: string;
   nextHead?: string;
-  cancel?: "parent" | "child" | "timeout";
+  cancel?: "parent" | "child" | "timeout" | "head-read";
 };
 
 type StubState = {
@@ -35,6 +36,7 @@ type StubState = {
 const REPO_ROOT = resolve(import.meta.dirname, "..");
 const RUNNER_SOURCE = join(REPO_ROOT, "scripts", "norbiai-review.ts");
 const PROMPT_SOURCE = join(REPO_ROOT, ".github", "norbiai-review-prompt.md");
+const ENGLISH = "packages/i18n/src/messages/en/common.ts";
 const FRENCH = "packages/i18n/src/messages/fr/common.ts";
 const CHINESE = "packages/i18n/src/messages/zh-Hant/mobile/app.ts";
 
@@ -89,6 +91,8 @@ function readStateSnapshot(stateFile: string) {
     cwd: typeof call.cwd === "string" ? call.cwd : "",
     hasGhToken: call.hasGhToken === true,
     effort: call.effort,
+    pid: call.pid,
+    fallbackExit: call.fallbackExit,
   }));
   return {
     agyCalls,
@@ -131,6 +135,8 @@ for (let i = 0; i < args.length; i += 1) {
   const arg = args[i];
   if (arg === "--method") {
     method = args[++i];
+  } else if (arg === "--jq") {
+    i += 1;
   } else if (arg === "--input") {
     useStdin = args[++i] === "-";
   } else if (arg === "-f") {
@@ -146,6 +152,14 @@ for (let i = 0; i < args.length; i += 1) {
 
 const stdinText = useStdin ? readFileSync(0, "utf8") : "";
 if (endpoint.endsWith("/pulls/42") && method === "GET") {
+  if (args.includes("--jq")) {
+    process.stdout.write(state.pr.baseSha);
+    process.exit(0);
+  }
+  if (state.agyCalls.length && state.agyResponses[0].cancel === "head-read") {
+    process.kill(process.ppid, "SIGTERM");
+    process.exit(1);
+  }
   process.stdout.write(JSON.stringify({
     title: state.pr.title,
     body: state.pr.body,
@@ -216,6 +230,7 @@ const envelope = rawInput ? JSON.parse(rawInput) : {};
 const prompt = envelope?.message?.content ?? "";
 const callIndex = state.agyCalls.length;
 state.agyCalls.push({
+  pid: process.pid,
   effort: arg("--effort"),
   prompt,
   cwd: process.cwd(),
@@ -233,9 +248,16 @@ if (response.nextHead) {
   writeFileSync(stateFile, JSON.stringify(state));
 }
 if (response.cancel === "child") process.kill(process.pid, "SIGINT");
-if (response.cancel === "parent") process.kill(process.ppid, "SIGTERM");
-if (response.cancel) {
-  setTimeout(() => process.exit(1), 5000);
+if (response.cancel === "parent") {
+  assert.equal(process.ppid, Number(process.env.REVIEW_STEP_PID));
+  process.kill(process.ppid, "SIGTERM");
+}
+if (response.cancel && response.cancel !== "head-read") {
+  setTimeout(() => {
+    state.agyCalls[callIndex].fallbackExit = true;
+    writeFileSync(stateFile, JSON.stringify(state));
+    process.exit(1);
+  }, 5000);
 } else {
   if (response.stderr) process.stderr.write(response.stderr);
   if (response.stdout) process.stdout.write(response.stdout);
@@ -296,7 +318,7 @@ function setupRepo(rootDir: string) {
   git(repoDir, ["init", "-b", "main"]);
   copyFileSync(PROMPT_SOURCE, join(repoDir, ".github", "norbiai-review-prompt.md"));
   copyFileSync(RUNNER_SOURCE, join(repoDir, "scripts", "norbiai-review.ts"));
-  for (const file of [FRENCH, CHINESE]) {
+  for (const file of [ENGLISH, FRENCH, CHINESE]) {
     mkdirSync(dirname(join(repoDir, file)), { recursive: true });
     writeFileSync(join(repoDir, file), "export const messages = {\n} as const;\n");
   }
@@ -329,13 +351,24 @@ function setupRepo(rootDir: string) {
   return { repoDir, baseSha, advancedBaseSha, commit1Sha, commit2Sha };
 }
 
-function runRunner(repoDir: string, binDir: string, bunfigPath: string, envOverrides: { [key: string]: string }) {
-  const result = spawnSync("bun", [`--config=${bunfigPath}`, "--no-env-file", "--no-install", RUNNER_SOURCE], {
+function writeReviewStep(sandbox: string) {
+  const workflow = toJsonValue(parse(readFileSync(join(REPO_ROOT, ".github/workflows/norbiai-review.yml"), "utf8")));
+  assert(isJsonObject(workflow) && isJsonObject(workflow.jobs) && isJsonObject(workflow.jobs.review));
+  const step = readObjectArray(workflow.jobs.review.steps).find((item) => item.name === "Run NorbiAI review");
+  assert(typeof step?.run === "string");
+  const path = join(sandbox, "review.sh");
+  writeFileSync(path, `export REVIEW_STEP_PID=$$\n${step.run}`);
+  return path;
+}
+
+function runRunner(repoDir: string, binDir: string, stepPath: string, envOverrides: { [key: string]: string }) {
+  const result = spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", stepPath], {
     cwd: repoDir,
     encoding: "utf8",
     env: {
       ...process.env,
       PATH: `${binDir}:${process.env.PATH ?? ""}`,
+      RUNNER_TEMP: dirname(stepPath),
       GITHUB_REPOSITORY: "openbot-hub/openbot",
       GITHUB_SERVER_URL: "https://github.com",
       GITHUB_RUN_ID: "555",
@@ -374,8 +407,7 @@ function main(): void {
     const binDir = join(sandbox, "bin");
     mkdirSync(binDir, { recursive: true });
     const stateFile = join(sandbox, "state.json");
-    const bunfigPath = join(sandbox, "empty-bunfig.toml");
-    writeFileSync(bunfigPath, "", "utf8");
+    const stepPath = writeReviewStep(sandbox);
     writeStubBinaries(binDir, stateFile);
 
     const { repoDir, baseSha, advancedBaseSha, commit1Sha, commit2Sha } = setupRepo(sandbox);
@@ -413,7 +445,7 @@ function main(): void {
         statuses: [],
       };
       writeFileSync(stateFile, JSON.stringify(state));
-      const result = runRunner(repoDir, binDir, bunfigPath, {
+      const result = runRunner(repoDir, binDir, stepPath, {
         EVENT_BASE_SHA: state.pr.baseSha,
         EVENT_HEAD_SHA: headSha,
         ...options.env,
@@ -574,8 +606,13 @@ function main(): void {
     }
     check("keep-open-findings", "Kept a blocker after a change to skipped files without a rebuttal.");
 
+    const corrected = run(notes, { comments: [previous(commit2Sha, [{ ...blocker, file: FRENCH }])] });
+    assert(corrected.agyCalls[0]?.prompt.includes("Enregistrer"));
+    assert.equal(corrected.posted().data.status, "pass");
+    check("resolve-skipped-file", "Showed the text correction for an open finding in a translation.");
+
     const mixed = commit({
-      "packages/i18n/src/messages/en/common.ts": '  "common.save": "Save",\n',
+      [ENGLISH]: 'export const messages = {\n  "common.save": "Save",\n} as const;\n',
       "packages/i18n/src/messages/de/app.ts": "export const messages = loadMessages();\n",
       "src/feature/[name].ts": "export const enabled = true;\n",
     });
@@ -601,7 +638,10 @@ function main(): void {
       "src/feature/big-a.txt": "a".repeat(120_000),
       "src/feature/big-b.txt": "b".repeat(120_000),
     });
-    const partial = run(large, { base: sensitive, responses: [accepted, { stdout: makeAgyStream(pass, 2) }] });
+    const partial = run(large, {
+      base: sensitive,
+      responses: [{ stdout: makeAgyStream({}, 0) }, { stdout: makeAgyStream(pass, 2) }],
+    });
     assert.equal(partial.agyCalls.length, 2);
     assert.equal(partial.agyCalls[0]?.effort, "high");
     assert(partial.agyCalls[0]?.prompt.includes("Omitted files:\nsrc/feature/big-a.txt\nsrc/feature/big-b.txt"));
@@ -609,6 +649,9 @@ function main(): void {
     assert.equal(retried.meta.tokens, 2600);
     assert.equal(retried.meta.toolCalls, 2);
     assert.equal(retried.data.status, "pass");
+    const blind = run(large, { base: sensitive, responses: [accepted], exitCode: 1 });
+    assert.equal(blind.agyCalls.length, 2);
+    assert.equal(blind.posted().data.status, "error");
     check("partial-diff-blind-retry", "Retried once and reported tokens for both attempts.");
 
     const quotaError = { exitCode: 1, stdout: makeAgyErrorStream("Model quota exceeded"), stderr: "token=testvalue" };
@@ -632,12 +675,19 @@ function main(): void {
     for (const options of [
       { responses: [{ cancel: "parent" as const }] },
       { responses: [{ cancel: "child" as const }] },
+      { responses: [{ ...accepted, cancel: "head-read" as const }] },
       { responses: [{ ...quotaError, nextHead: sensitive }] },
       { responses: [{ ...accepted, nextHead: sensitive }] },
       { env: { EVENT_HEAD_SHA: commit1Sha } },
     ]) {
       const stopped = run(mixed, { ...options, comments: [previous(notes, []), priorFailure] });
       assert.equal(stopped.agyCalls.length, options.env ? 0 : 1);
+      for (const stoppedCall of stopped.agyCalls) {
+        assert(!stoppedCall.fallbackExit);
+        const pid = stoppedCall.pid;
+        assert(typeof pid === "number");
+        assert.throws(() => process.kill(pid, 0), { code: "ESRCH" });
+      }
       assert.deepEqual(stopped.postedComments, []);
       assert.deepEqual(stopped.deletedCommentIds, []);
       assert.deepEqual(stopped.statuses, []);

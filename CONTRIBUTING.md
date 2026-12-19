@@ -147,6 +147,7 @@ the full pull request diff. A cancelled review or a review for an old head stops
 
 The runner skips release notes, lockfiles, generated files, binary assets and changes to text alone
 in existing non-English catalogs. It reviews English text and code changes in all catalogs.
+A changed file with an open finding stays in the review.
 If there are no files to review and no open findings, it posts a pass without starting `agy`.
 The JSON `meta` object records the effort, seconds, tokens and successful tool calls (`toolCalls`).
 

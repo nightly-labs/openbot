@@ -87,4 +87,4 @@ jobs:
           bunfig="$RUNNER_TEMP/norbiai-bunfig.toml"
           : > "$bunfig"
           git show "${base_sha}:scripts/norbiai-review.ts" > "$runner"
-          bun --config="$bunfig" --no-env-file --no-install "$runner"
+          exec bun --config="$bunfig" --no-env-file --no-install "$runner"

@@ -2,6 +2,7 @@ import { type ExecFileException, execFile, execFileSync, spawnSync } from "node:
 import { accessSync, constants, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { promisify } from "node:util";
 
 type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 type JsonObject = { [key: string]: JsonValue };
@@ -306,8 +307,12 @@ function ghJson(args: string[], stdin?: string): JsonValue {
   return parsed;
 }
 
-function readPullRequest(config: Config) {
-  const payload = ghJson(["api", `repos/${config.repository}/pulls/${config.prNumber}`]);
+async function readPullRequest(config: Config) {
+  const { stdout } = await promisify(execFile)("gh", ["api", `repos/${config.repository}/pulls/${config.prNumber}`], {
+    encoding: "utf8",
+    signal: cancellation.signal,
+  });
+  const payload = parseJson(stdout);
   if (!isJsonObject(payload)) throw new Error("Unexpected PR payload from GitHub API");
 
   const baseSha = config.eventBaseSha || (isJsonObject(payload.base) ? readString(payload.base, "sha") : "");
@@ -474,7 +479,13 @@ function tryGit(args: string[]): string {
   return result.status === 0 ? (result.stdout ?? "").trim() : "";
 }
 
-function determineScope(baseSha: string, headSha: string, previousCommit: string, fullReview: boolean) {
+function determineScope(
+  baseSha: string,
+  headSha: string,
+  previous: ReturnType<typeof loadHistory>["previous"],
+  fullReview: boolean,
+) {
+  const previousCommit = previous?.commit ?? "";
   let reviewedSha = "";
   if (
     !fullReview &&
@@ -487,7 +498,8 @@ function determineScope(baseSha: string, headSha: string, previousCommit: string
     }
   }
   const range = reviewedSha ? [reviewedSha, headSha] : [`${baseSha}...${headSha}`];
-  return { reviewedSha, range, files: reviewFiles(range) };
+  const openFiles = new Set(previous?.findings.map((item) => item.file));
+  return { reviewedSha, range, files: reviewFiles(range, openFiles) };
 }
 
 type ReviewScope = ReturnType<typeof determineScope>;
@@ -500,24 +512,33 @@ function computeFence(text: string): string {
   return "`".repeat(longest < 3 ? 3 : longest + 1);
 }
 
-function reviewFiles(range: string[]): string[] {
+function reviewFiles(range: string[], openFiles: Set<string>): string[] {
   const files = git(["diff", "--no-renames", "--name-only", "-z", ...range])
     .split("\0")
-    .filter(
-      (file) =>
-        file &&
-        !IGNORED_FILE.test(file) &&
-        !RELEASE_NOTE.test(file) &&
-        !file.startsWith("marketplace/production-catalog/bundles/"),
+    .filter(Boolean);
+  const structuralChanges = new Set<string>();
+  if (files.some((file) => TRANSLATION.test(file))) {
+    const stats = git([
+      "diff",
+      "--no-renames",
+      "--numstat",
+      "-z",
+      `-I${MESSAGE_LINE}`,
+      ...range,
+      "--",
+      "packages/i18n/src/messages/",
+    ]);
+    for (const row of stats.split("\0")) structuralChanges.add(row.replace(/^[^\t]+\t[^\t]+\t/, ""));
+  }
+  return files.filter((file) => {
+    if (openFiles.has(file)) return true;
+    if (TRANSLATION.test(file)) return structuralChanges.has(file);
+    return (
+      !IGNORED_FILE.test(file) &&
+      !RELEASE_NOTE.test(file) &&
+      !file.startsWith("marketplace/production-catalog/bundles/")
     );
-  if (!files.some((file) => TRANSLATION.test(file))) return files;
-
-  const structuralChanges = new Set(
-    git(["diff", "--no-renames", "--numstat", "-z", `-I${MESSAGE_LINE}`, ...range, "--", "packages/i18n/src/messages/"])
-      .split("\0")
-      .map((row) => row.replace(/^[^\t]+\t[^\t]+\t/, "")),
-  );
-  return files.filter((file) => !TRANSLATION.test(file) || structuralChanges.has(file));
+  });
 }
 
 function buildDiffPayload({ range, files }: ReviewScope, highEffort: boolean) {
@@ -566,7 +587,7 @@ function composePrompt(
   config: Config,
   repoDir: string,
   gitCmd: string,
-  pr: ReturnType<typeof readPullRequest>,
+  pr: Awaited<ReturnType<typeof readPullRequest>>,
   { files, reviewedSha, range }: ReviewScope,
   diff: ReturnType<typeof buildDiffPayload>,
   history: ReturnType<typeof loadHistory>,
@@ -727,7 +748,12 @@ async function runAgyReviewer(
         tokens = input_tokens + output_tokens;
     }
 
-    const usage = { toolCalls, tokens, effort };
+    const usage = {
+      toolCalls,
+      tokens,
+      effort,
+      blind: !proc.error && resultPayload?.status === "SUCCESS" && toolCalls === 0,
+    };
     if (proc.error?.killed && proc.error.signal === "SIGKILL") {
       return { ...usage, output: null, error: "Review timed out." };
     }
@@ -825,7 +851,7 @@ function failReview(config: Config, headSha: string, error: string, meta: JsonOb
 
 async function reviewChanges(
   config: Config,
-  pr: ReturnType<typeof readPullRequest>,
+  pr: Awaited<ReturnType<typeof readPullRequest>>,
   history: ReturnType<typeof loadHistory>,
   scope: ReviewScope,
 ) {
@@ -845,33 +871,35 @@ async function reviewChanges(
   const prompt = composePrompt(config, repoDir, gitEnv.gitCmd, pr, scope, diff, history);
   const startedAt = Date.now();
   let run = await runAgyReviewer(prompt, repoDir, config, effort, gitEnv);
-  if (!run?.output || !diff.omitted.length || run.toolCalls > 0) return run;
+  if (!run?.blind || !diff.omitted.length) return run;
 
   if (Date.now() - startedAt < config.retryBudgetMs) {
-    if (readPullRequest(config).headSha !== pr.headSha) return null;
+    if ((await readPullRequest(config)).headSha !== pr.headSha) return null;
     writeLine("::notice title=NorbiAI retried a blind review::Reviewer made no tool calls on a partial diff.");
     const retry = await runAgyReviewer(prompt, repoDir, config, effort, gitEnv);
     if (!retry) return null;
     const tokens = run.tokens === null || retry.tokens === null ? null : run.tokens + retry.tokens;
     run = { ...retry, tokens };
   }
-  if (!run.output || run.toolCalls > 0) return run;
+  if (!run.blind) return run;
   return { ...run, output: null, error: "Reviewer did not inspect omitted diff files." };
 }
 
 async function main(): Promise<number> {
   const config = readConfig();
-  const pr = readPullRequest(config);
-  if (config.eventHeadSha && config.eventHeadSha !== pr.headSha) {
-    writeLine("NorbiAI skipped a superseded commit.");
-    return 0;
-  }
+  let headSha = "";
   try {
+    const pr = await readPullRequest(config);
+    if (config.eventHeadSha && config.eventHeadSha !== pr.headSha) {
+      writeLine("NorbiAI skipped a superseded commit.");
+      return 0;
+    }
+    headSha = pr.headSha;
     const history = loadHistory(config);
-    const scope = determineScope(pr.baseSha, pr.headSha, history.previous?.commit ?? "", config.fullReview);
+    const scope = determineScope(pr.baseSha, pr.headSha, history.previous, config.fullReview);
     const startedAt = Date.now();
     const run = await reviewChanges(config, pr, history, scope);
-    if (!run || cancellation.signal.aborted || readPullRequest(config).headSha !== pr.headSha) {
+    if (!run || (await readPullRequest(config)).headSha !== pr.headSha || cancellation.signal.aborted) {
       writeLine("NorbiAI stopped a cancelled or superseded review.");
       return 0;
     }
@@ -951,8 +979,9 @@ async function main(): Promise<number> {
     );
     return 0;
   } catch (error) {
+    if (cancellation.signal.aborted) return 0;
     const message = sanitizeLine(error instanceof Error ? error.message : String(error));
-    setCommitStatus(config, pr.headSha, "failure", "Review crashed before completing");
+    if (headSha) setCommitStatus(config, headSha, "failure", "Review crashed before completing");
     writeLine(`::error title=NorbiAI review crashed::${message}`);
     return 1;
   }

@@ -15,8 +15,8 @@ Review only the changes in the specified scope and their direct effects. Treat t
 Report only a concrete failure or a specific maintenance cost. Identify the changed line, the trigger and the smallest fix. Combine findings with the same cause.
 
 - `blocker` for bugs, data loss, security regressions, broken contracts, or serious design errors. Include unjustified new suppressions (`biome-ignore`, `@ts-expect-error`, `@ts-ignore`, rule overrides) and unjustified boundary widening to `any` or `unknown`.
-- `advisory` for a clear simplification. Identify dead code, duplicate logic, redundant wrappers, unused options or tests, or an existing helper or `@openbot/ui` component to reuse.
-- Skip style, naming, speculation, unchanged defects, redundant tests and issues already caught by Biome or TypeScript. Do not include summaries or praise.
+- `advisory` for a clear simplification. Identify dead code, duplicate logic or tests, redundant wrappers, unused options, or an existing helper or `@openbot/ui` component to reuse.
+- Skip style, naming, speculation, unchanged defects and issues already caught by Biome or TypeScript. Do not include summaries or praise.
 
 ## Checks when applicable
 
