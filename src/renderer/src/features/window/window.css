@@ -618,6 +618,10 @@
   top: calc(var(--window-buttons-height) + var(--openbot-space-2));
 }
 
+:root[data-openbot-window-buttons] .browser-full-top {
+  padding-inline-end: var(--window-controls-end);
+}
+
 /* The header of an open side panel ends the top row, so its actions keep clear of the window buttons. The panel's own toggle space is kept. */
 .app-window .conversation-panel > .side-panel-header {
   padding-inline-end: calc(var(--side-panel-toggle-space, var(--openbot-space-2)) + var(--window-controls-end, 0px));
