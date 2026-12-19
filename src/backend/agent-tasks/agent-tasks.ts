@@ -483,14 +483,14 @@ export class AgentTasks implements TaskLanes {
     yield* branchStep("source-busy", () => {
       if (source.running) throw new Error(sourceText("error.backend.branchSourceBusy"));
     });
-    yield* branchStep("thread-limit", () => {
-      this.#archiveOldestToFreeAPlace(input.agentId);
-      this.#requireRoom(input.agentId);
-    });
     const messages = yield* branchStep("message-not-found", () => {
       const rows = this.#store.branchSource(source.threadId, input.messageId);
       if (!rows) throw new Error(sourceText("error.backend.branchMessageNotFound"));
       return rows;
+    });
+    yield* branchStep("thread-limit", () => {
+      this.#archiveOldestToFreeAPlace(input.agentId, source.threadId);
+      this.#requireRoom(input.agentId);
     });
     const title =
       source.title === null
@@ -576,9 +576,11 @@ export class AgentTasks implements TaskLanes {
       );
   }
 
-  #archiveOldestToFreeAPlace(agentId: string): void {
+  #archiveOldestToFreeAPlace(agentId: string, keptThreadId: string | null = null): void {
     const placesToFree = this.#store.openTaskIds(agentId, "ordinary").length + 1 - INPUT_LIMITS.agentTasks;
-    if (placesToFree > 0) this.#archiveIdle(agentId, this.#idleOrdinaryThreads(agentId).slice(0, placesToFree));
+    if (placesToFree <= 0) return;
+    const idle = this.#idleOrdinaryThreads(agentId).filter((task) => task.threadId !== keptThreadId);
+    this.#archiveIdle(agentId, idle.slice(0, placesToFree));
   }
 
   #idleOrdinaryThreads(agentId: string): AgentThreadRecord[] {
@@ -589,6 +591,8 @@ export class AgentTasks implements TaskLanes {
         (task) =>
           !this.#hooks.sideSessionActive?.(task.taskId) &&
           this.#finished(task) &&
+          !this.#hooks.backgroundWork(task.agentId, task.threadId) &&
+          !this.#mailbox.taskAwaitsTeammate(task.agentId, task.taskId) &&
           this.#mailbox.openRequestsHeldByTask(task.agentId, task.taskId).length === 0 &&
           !this.#hooks.waitsForUser(task.agentId, task.threadId),
       )

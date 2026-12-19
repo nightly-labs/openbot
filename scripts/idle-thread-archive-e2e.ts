@@ -49,6 +49,7 @@ const conversation = new ConversationRuntime(
 );
 const threads = new AgentThreadStore(database);
 const busyThreads = new Set<string>();
+const backgroundThreads = new Set<string>();
 const threadsWaitingForUser = new Set<string>();
 const archivedByHook: string[] = [];
 const tasks = new AgentTasks({
@@ -64,7 +65,7 @@ const tasks = new AgentTasks({
     messagedTask: () => {},
     reportShown: () => Effect.void,
     turnActive: (_agentId, threadId) => busyThreads.has(threadId),
-    backgroundWork: () => false,
+    backgroundWork: (_agentId, threadId) => backgroundThreads.has(threadId),
     waitsForUser: (_agentId, threadId) => threadsWaitingForUser.has(threadId),
     activeRoutineIds: () => new Set(),
     archived: (_agentId, archived) =>
@@ -113,12 +114,15 @@ try {
     const almostOld = tasks.create(agent.id, "Thirteen days quiet", "user");
     const oldWaiting = tasks.create(agent.id, "Old question waiting for me", "user");
     const oldRunning = tasks.create(agent.id, "Old long job", "user");
+    const oldBackground = tasks.create(agent.id, "Old job with a background shell", "user");
     const routine = tasks.routineThread(agent.id, "daily-report", "Daily report");
     assert.ok(routine);
-    for (const task of [oldIdle, oldAgentStarted, oldWaiting, oldRunning, routine]) lastActivity(task, longAgo);
+    for (const task of [oldIdle, oldAgentStarted, oldWaiting, oldRunning, oldBackground, routine])
+      lastActivity(task, longAgo);
     lastActivity(almostOld, now - IDLE_THREAD_ARCHIVE_MS + DAY_MS);
     threadsWaitingForUser.add(oldWaiting.threadId);
     busyThreads.add(oldRunning.threadId);
+    backgroundThreads.add(oldBackground.threadId);
 
     tasks.archiveIdleThreads([agent.id], now);
 
@@ -128,6 +132,7 @@ try {
     assert.equal(isOpen(almostOld), true, "A thread quiet for 13 days stays open.");
     assert.equal(isOpen(oldWaiting), true, "A thread that waits for the user stays open.");
     assert.equal(isOpen(oldRunning), true, "A running thread stays open.");
+    assert.equal(isOpen(oldBackground), true, "A thread with background work stays open.");
     assert.equal(isOpen(routine), true, "A routine thread is not part of the sweep.");
     assert.deepEqual(archivedByHook.sort(), [oldIdle.taskId, oldAgentStarted.taskId].sort());
     const snapshot = tasks.snapshot(agent.id);
@@ -139,6 +144,7 @@ try {
     assert.equal(isOpen(oldIdle), true, "A restored thread counts as new activity.");
     threadsWaitingForUser.clear();
     busyThreads.clear();
+    backgroundThreads.clear();
     return { archived: archivedByHook.length };
   });
 

@@ -1080,12 +1080,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         reportShown: (report) => this.#reportShown(report),
         turnActive: (agentId, threadId) => this.#store.database.readActiveTurnId(agentId, threadId) !== null,
         backgroundWork: (agentId, threadId) => this.#turn.hasThreadBackgroundWork(agentId, threadId),
-        waitsForUser: (agentId, threadId) => {
-          const { prompts, approvals, takeovers } = this.#attention.pendingAttention();
-          return [...prompts, ...approvals, ...takeovers].some(
-            (pending) => pending.agentId === agentId && pending.threadId === threadId,
-          );
-        },
+        waitsForUser: (agentId, threadId) => this.#attention.waitsForUser(agentId, threadId),
         activeRoutineIds: (agentId) => this.#routines.activeRoutineIds(agentId),
         sideProgress: (taskId) => this.#meet?.taskProgress(taskId),
         sideSessionActive: (taskId) => this.#meet?.hasWorkThread(taskId) ?? false,
@@ -6860,8 +6855,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     }).pipe(
       Effect.tapError((cause) => Effect.sync(() => logger.warn("Idle threads were not archived.", toLogValue(cause)))),
       Effect.ignore,
-      Effect.delay(IDLE_THREAD_SWEEP_INTERVAL_MS),
-      Effect.forever,
+      Effect.repeat(Schedule.spaced(IDLE_THREAD_SWEEP_INTERVAL_MS)),
       Effect.forkIn(this.#scope),
     );
   }).bind(this);
