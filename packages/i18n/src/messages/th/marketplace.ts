@@ -176,6 +176,8 @@ export const messages = {
   "marketplace.app.setup.key": "ต้องใช้คีย์ API จากบัญชี {name} ของคุณ",
   "marketplace.app.setup.keySaved": "บันทึก {field} บน {host} แล้ว",
   "marketplace.app.account.removeDescription": "OpenBot จะลบการลงชื่อเข้าใช้ของบัญชีนี้บน {host}",
+  "marketplace.app.account.nameTaken": "มีบัญชีอื่นใช้ชื่อ {name} อยู่แล้ว เลือกชื่ออื่น",
+  "marketplace.app.account.nameWithApp": "{name} ({app})",
   "marketplace.app.setup.desktop": "ทำงานในแอปเดสก์ท็อป {name} ที่ {address}",
   "marketplace.app.setup.desktopConnected": "เชื่อมต่อกับ {address} แล้ว",
   "marketplace.app.setup.open": "ไม่ต้องลงชื่อเข้าใช้หรือใช้คีย์",

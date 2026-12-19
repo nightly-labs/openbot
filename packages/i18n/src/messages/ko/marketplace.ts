@@ -167,6 +167,8 @@ export const messages = {
   "marketplace.app.setup.key": "{name} 계정의 API 키가 필요해요.",
   "marketplace.app.setup.keySaved": "{field}: {host}에 저장돼 있어요.",
   "marketplace.app.account.removeDescription": "OpenBot이 {host}에 있는 이 계정의 로그인 정보를 삭제해요.",
+  "marketplace.app.account.nameTaken": "다른 계정이 이미 {name} 이름을 쓰고 있어요. 다른 이름을 골라 주세요.",
+  "marketplace.app.account.nameWithApp": "{name} ({app})",
   "marketplace.app.setup.desktop": "{name} 데스크톱 앱의 {address}에서 실행돼요.",
   "marketplace.app.setup.desktopConnected": "{address}에 연결됐어요.",
   "marketplace.app.setup.open": "로그인이나 키가 필요 없어요.",

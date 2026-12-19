@@ -171,6 +171,8 @@ export const messages = {
   "marketplace.app.setup.key": "需要你的 {name} 账号中的 API 密钥。",
   "marketplace.app.setup.keySaved": "{field} 已保存在 {host} 上。",
   "marketplace.app.account.removeDescription": "OpenBot 会删除 {host} 上该账号的登录凭据。",
+  "marketplace.app.account.nameTaken": "已有其他账号使用名称 {name}。换一个名称。",
+  "marketplace.app.account.nameWithApp": "{name}（{app}）",
   "marketplace.app.setup.desktop": "在 {name} 桌面应用中运行，地址为 {address}。",
   "marketplace.app.setup.desktopConnected": "已连接到 {address}。",
   "marketplace.app.setup.open": "无需登录或密钥。",
