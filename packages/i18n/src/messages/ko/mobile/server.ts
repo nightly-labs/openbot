@@ -373,7 +373,7 @@ export const messages = {
   "mobile.server.settings.leave": "서버 나가기",
   "mobile.server.settings.removeTitle": "{name}을(를) 삭제할까요?",
   "mobile.server.settings.removeBody":
-    "모든 멤버의 계정 서비스에서 이 서버가 삭제돼요. 해당 컴퓨터의 파일과 채팅은 그대로 유지돼요. 다시 사용하려면 그 컴퓨터에서 서버를 등록하세요.",
+    "모든 멤버의 계정 서비스에서 이 서버가 삭제돼요. 해당 컴퓨터의 파일과 채팅은 그대로 유지돼요. 다시 사용하려면 그 컴퓨터의 서버 설정 > 멤버에서 이 서버 게시를 켜세요. 다른 멤버는 새 초대가 필요해요.",
   "mobile.server.settings.remove": "서버 삭제",
   "mobile.server.settings.hide": "서버 숨기기",
   "mobile.server.settings.show": "서버 표시",

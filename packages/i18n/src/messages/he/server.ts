@@ -251,7 +251,6 @@ export const messages = {
   "server.rail.mute": "השתקת השרת",
   "server.rail.notificationSettings": "הגדרות התראות",
   "server.rail.settings": "הגדרות השרת",
-  "server.rail.remove": "הסרת השרת",
   "server.rail.restart": "הפעלת השרת מחדש",
   "server.rail.leave": "עזיבת השרת",
   "server.rail.delete": "מחיקת השרת",
@@ -568,9 +567,11 @@ export const messages = {
   "server.settings.removeDescription": "הסרת השרת הזה משירות החשבונות עבור כל החברים. מתאים כשהמחשב שלו כבר אינו זמין.",
   "server.settings.removeConfirmTitle": "להסיר את {name}?",
   "server.settings.removeConfirmDescription":
-    "הפעולה מסירה את השרת משירות החשבונות עבור כל החברים ומסיימת את הגישה מרחוק. הקבצים והצ'אטים במחשב שלו נשארים שלמים. כדי להשתמש בו שוב, יש לרשום אותו מהמחשב הזה.",
+    "הפעולה מסירה את השרת משירות החשבונות עבור כל החברים ומסיימת את הגישה מרחוק. הקבצים והצ'אטים במחשב שלו נשארים שלמים. כדי להשתמש בו שוב, יש להפעיל את פרסום השרת הזה בהגדרות השרת > חברים באותו מחשב. חברים אחרים יצטרכו הזמנה חדשה.",
   "server.settings.removing": "מסיר…",
   "server.settings.removedTitle": "{name} הוסר",
+  "server.settings.removedDescription":
+    "כדי להשתמש בו שוב, יש להפעיל את פרסום השרת הזה בהגדרות השרת > חברים במחשב שלו.",
   "server.settings.leaveTitle": "עזיבת השרת",
   "server.settings.leaveDescription": "הסרת השרת הזה מרשימת השרתים שלך. השרת והחברים האחרים בו נשארים.",
   "server.settings.leaveConfirmTitle": "לעזוב את {name}?",

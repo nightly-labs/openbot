@@ -245,7 +245,6 @@ export const messages = {
   "server.rail.mute": "Server stummschalten",
   "server.rail.notificationSettings": "Benachrichtigungseinstellungen",
   "server.rail.settings": "Servereinstellungen",
-  "server.rail.remove": "Server entfernen",
   "server.rail.restart": "Server neu starten",
   "server.rail.leave": "Server verlassen",
   "server.rail.delete": "Server löschen",
@@ -533,9 +532,11 @@ export const messages = {
     "Entferne diesen Server für alle Mitglieder aus dem Kontodienst. Nutze dies, wenn sein Computer nicht mehr verfügbar ist.",
   "server.settings.removeConfirmTitle": "{name} entfernen?",
   "server.settings.removeConfirmDescription":
-    "Dadurch wird der Server für alle Mitglieder aus dem Kontodienst entfernt und der Fernzugriff beendet. Dateien und Chats auf seinem Computer bleiben erhalten. Um ihn wieder zu nutzen, registriere ihn auf diesem Computer.",
+    "Dadurch wird der Server für alle Mitglieder aus dem Kontodienst entfernt und der Fernzugriff beendet. Dateien und Chats auf seinem Computer bleiben erhalten. Um ihn wieder zu nutzen, aktiviere auf diesem Computer Server veröffentlichen unter Servereinstellungen > Mitglieder. Andere Mitglieder brauchen eine neue Einladung.",
   "server.settings.removing": "Wird entfernt…",
   "server.settings.removedTitle": "{name} entfernt",
+  "server.settings.removedDescription":
+    "Um ihn wieder zu nutzen, aktiviere auf seinem Computer Server veröffentlichen unter Servereinstellungen > Mitglieder.",
   "server.settings.leaveTitle": "Server verlassen",
   "server.settings.leaveDescription":
     "Entferne diesen Server aus deiner Serverliste. Der Server und seine anderen Mitglieder bleiben erhalten.",

@@ -29,7 +29,6 @@ export function useServerActions() {
     setInstallServerOpen,
     hostedServersAvailable,
     hostedServerIds,
-    hostedServersLoaded,
     planDeletesAt,
     refreshHostedServersAvailable,
     localServerHidden,
@@ -170,8 +169,6 @@ export function useServerActions() {
     onOpenNotificationSettings: openNotificationLevels,
     onOpenSettings: openServerSettings,
     onLeave: requestLeaveServer,
-    onRemove: requestLeaveServer,
-    canRemove: (serverId) => hostedServersLoaded() && !hostedServerIds().has(serverId) && !onThisComputer(serverId),
     onDelete: (serverId, trigger) =>
       onThisComputer(serverId) ? requestLeaveServer(serverId, trigger) : openHostedServerDelete(serverId, trigger),
     canDelete: (serverId) => hostedServerIds().has(serverId) || onThisComputer(serverId),

@@ -380,7 +380,7 @@ export const messages = {
   "mobile.server.settings.leave": "Deixar servidor",
   "mobile.server.settings.removeTitle": "Remover {name}?",
   "mobile.server.settings.removeBody":
-    "Isto remove o servidor do serviço de contas para todos os membros. Os arquivos e chats no computador dele continuam. Para usá-lo de novo, registre-o naquele computador.",
+    "Isto remove o servidor do serviço de contas para todos os membros. Os arquivos e chats no computador dele continuam. Para usá-lo de novo, ative “Tornar este servidor público” em Configurações do servidor > Membros naquele computador. Os outros membros precisam de um novo convite.",
   "mobile.server.settings.remove": "Remover servidor",
   "mobile.server.settings.hide": "Ocultar servidor",
   "mobile.server.settings.show": "Mostrar servidor",

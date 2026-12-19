@@ -247,7 +247,6 @@ export const messages = {
   "server.rail.mute": "Wycisz serwer",
   "server.rail.notificationSettings": "Ustawienia powiadomień",
   "server.rail.settings": "Ustawienia serwera",
-  "server.rail.remove": "Usuń serwer",
   "server.rail.restart": "Uruchom ponownie serwer",
   "server.rail.leave": "Opuść serwer",
   "server.rail.delete": "Skasuj serwer",
@@ -542,9 +541,11 @@ export const messages = {
     "Usuń ten serwer z usługi kont dla wszystkich członków. Użyj tej opcji, gdy jego komputer nie jest już dostępny.",
   "server.settings.removeConfirmTitle": "Usunąć: {name}?",
   "server.settings.removeConfirmDescription":
-    "Serwer zostanie usunięty z usługi kont dla wszystkich członków, a zdalny dostęp się zakończy. Pliki i czaty na jego komputerze pozostaną nienaruszone. Aby użyć go ponownie, zarejestruj go z tamtego komputera.",
+    "Serwer zostanie usunięty z usługi kont dla wszystkich członków, a zdalny dostęp się zakończy. Pliki i czaty na jego komputerze pozostaną nienaruszone. Aby użyć go ponownie, włącz Opublikuj ten serwer w Ustawienia serwera > Członkowie na tamtym komputerze. Pozostali członkowie potrzebują nowego zaproszenia.",
   "server.settings.removing": "Usuwanie…",
   "server.settings.removedTitle": "Usunięto: {name}",
+  "server.settings.removedDescription":
+    "Aby użyć go ponownie, włącz Opublikuj ten serwer w Ustawienia serwera > Członkowie na jego komputerze.",
   "server.settings.leaveTitle": "Opuść serwer",
   "server.settings.leaveDescription":
     "Usuń ten serwer ze swojej listy serwerów. Serwer i jego pozostali członkowie pozostaną.",

@@ -379,7 +379,7 @@ export const messages = {
   "mobile.server.settings.leave": "サーバーから退出",
   "mobile.server.settings.removeTitle": "{name} を削除しますか？",
   "mobile.server.settings.removeBody":
-    "すべてのメンバーについてサーバーをアカウントサービスから削除します。そのコンピューター上のファイルとチャットは残ります。再び使うには、そのコンピューターから登録してください。",
+    "すべてのメンバーについてサーバーをアカウントサービスから削除します。そのコンピューター上のファイルとチャットは残ります。再び使うには、そのコンピューターの「サーバーの設定」>「メンバー」で「このサーバーを公開」をオンにしてください。ほかのメンバーには新しい招待が必要です。",
   "mobile.server.settings.remove": "サーバーを削除",
   "mobile.server.settings.hide": "サーバーを非表示",
   "mobile.server.settings.show": "サーバーを表示",

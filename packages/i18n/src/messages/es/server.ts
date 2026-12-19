@@ -242,7 +242,6 @@ export const messages = {
   "server.rail.mute": "Silenciar",
   "server.rail.notificationSettings": "Ajustes de notificaciones",
   "server.rail.settings": "Ajustes del servidor",
-  "server.rail.remove": "Eliminar servidor",
   "server.rail.restart": "Reiniciar servidor",
   "server.rail.leave": "Abandonar servidor",
   "server.rail.delete": "Eliminar servidor",
@@ -529,9 +528,11 @@ export const messages = {
     "Elimina este servidor del servicio de cuentas para todos los miembros. Úsalo cuando su equipo ya no esté disponible.",
   "server.settings.removeConfirmTitle": "¿Eliminar {name}?",
   "server.settings.removeConfirmDescription":
-    "Esto elimina el servidor del servicio de cuentas para todos los miembros y termina el acceso remoto. Los archivos y chats de su equipo se conservan. Para volver a usarlo, regístralo desde ese equipo.",
+    "Esto elimina el servidor del servicio de cuentas para todos los miembros y termina el acceso remoto. Los archivos y chats de su equipo se conservan. Para volver a usarlo, activa Publicar este servidor en Ajustes del servidor > Miembros en ese equipo. Los demás miembros necesitan una nueva invitación.",
   "server.settings.removing": "Eliminando…",
   "server.settings.removedTitle": "{name} eliminado",
+  "server.settings.removedDescription":
+    "Para volver a usarlo, activa Publicar este servidor en Ajustes del servidor > Miembros en su equipo.",
   "server.settings.leaveTitle": "Abandonar servidor",
   "server.settings.leaveDescription":
     "Elimina este servidor de tu lista de servidores. El servidor y sus otros miembros se conservan.",

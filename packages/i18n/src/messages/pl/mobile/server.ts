@@ -437,7 +437,7 @@ export const messages = {
   "mobile.server.settings.leave": "Opuść serwer",
   "mobile.server.settings.removeTitle": "Usunąć serwer {name}?",
   "mobile.server.settings.removeBody":
-    "Serwer zostanie usunięty z usługi kont dla wszystkich członków. Pliki i czaty na jego komputerze zostaną. Aby znowu go używać, zarejestruj go z tamtego komputera.",
+    "Serwer zostanie usunięty z usługi kont dla wszystkich członków. Pliki i czaty na jego komputerze zostaną. Aby znowu go używać, włącz Opublikuj ten serwer w Ustawienia serwera > Członkowie na tamtym komputerze. Pozostali członkowie potrzebują nowego zaproszenia.",
   "mobile.server.settings.remove": "Usuń serwer",
   "mobile.server.settings.hide": "Ukryj serwer",
   "mobile.server.settings.show": "Pokaż serwer",

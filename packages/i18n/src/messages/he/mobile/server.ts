@@ -398,7 +398,7 @@ export const messages = {
   "mobile.server.settings.leave": "עזיבת השרת",
   "mobile.server.settings.removeTitle": "להסיר את {name}?",
   "mobile.server.settings.removeBody":
-    "הפעולה מסירה את השרת משירות החשבונות עבור כל החברים. הקבצים והצ'אטים במחשב שלו נשמרים. כדי להשתמש בו שוב, יש לרשום אותו מאותו מחשב.",
+    "הפעולה מסירה את השרת משירות החשבונות עבור כל החברים. הקבצים והצ'אטים במחשב שלו נשמרים. כדי להשתמש בו שוב, יש להפעיל את פרסום השרת הזה בהגדרות השרת > חברים באותו מחשב. חברים אחרים יצטרכו הזמנה חדשה.",
   "mobile.server.settings.remove": "הסרת השרת",
   "mobile.server.settings.hide": "הסתרת השרת",
   "mobile.server.settings.show": "הצגת השרת",

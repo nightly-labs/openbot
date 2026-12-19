@@ -379,7 +379,7 @@ export const messages = {
   "mobile.server.settings.leave": "Server verlaten",
   "mobile.server.settings.removeTitle": "{name} verwijderen?",
   "mobile.server.settings.removeBody":
-    "Hiermee verwijder je de server uit de accountdienst voor alle leden. Bestanden en chats op de computer blijven bewaard. Registreer de server vanaf die computer om hem weer te gebruiken.",
+    "Hiermee verwijder je de server uit de accountdienst voor alle leden. Bestanden en chats op de computer blijven bewaard. Zet Publiceer deze server aan in Serverinstellingen > Leden op die computer om hem weer te gebruiken. Andere leden hebben een nieuwe uitnodiging nodig.",
   "mobile.server.settings.remove": "Server verwijderen",
   "mobile.server.settings.hide": "Server verbergen",
   "mobile.server.settings.show": "Server tonen",

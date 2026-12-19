@@ -243,7 +243,6 @@ export const messages = {
   "server.rail.mute": "Mettre en sourdine",
   "server.rail.notificationSettings": "Réglages des notifications",
   "server.rail.settings": "Réglages du serveur",
-  "server.rail.remove": "Supprimer le serveur",
   "server.rail.restart": "Redémarrer le serveur",
   "server.rail.leave": "Quitter le serveur",
   "server.rail.delete": "Supprimer le serveur",
@@ -530,9 +529,11 @@ export const messages = {
     "Supprimez ce serveur du service de comptes pour tous les membres. Utilisez cette action quand son ordinateur n’est plus disponible.",
   "server.settings.removeConfirmTitle": "Supprimer {name} ?",
   "server.settings.removeConfirmDescription":
-    "Le serveur est supprimé du service de comptes pour tous les membres et l’accès à distance prend fin. Les fichiers et les discussions sur son ordinateur restent intacts. Pour le réutiliser, enregistrez-le depuis cet ordinateur.",
+    "Le serveur est supprimé du service de comptes pour tous les membres et l’accès à distance prend fin. Les fichiers et les discussions sur son ordinateur restent intacts. Pour le réutiliser, activez Publier ce serveur dans Réglages du serveur > Membres sur cet ordinateur. Les autres membres ont besoin d’une nouvelle invitation.",
   "server.settings.removing": "Suppression…",
   "server.settings.removedTitle": "{name} supprimé",
+  "server.settings.removedDescription":
+    "Pour le réutiliser, activez Publier ce serveur dans Réglages du serveur > Membres sur son ordinateur.",
   "server.settings.leaveTitle": "Quitter le serveur",
   "server.settings.leaveDescription":
     "Retirez ce serveur de votre liste de serveurs. Le serveur et ses autres membres restent.",

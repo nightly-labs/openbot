@@ -391,7 +391,7 @@ export const messages = {
   "mobile.server.settings.leave": "Lascia il server",
   "mobile.server.settings.removeTitle": "Vuoi rimuovere {name}?",
   "mobile.server.settings.removeBody":
-    "Questo rimuove il server dal servizio account per tutti i membri. File e chat sul suo computer restano. Per usarlo di nuovo, registralo da quel computer.",
+    "Questo rimuove il server dal servizio account per tutti i membri. File e chat sul suo computer restano. Per usarlo di nuovo, attiva Pubblica il server in Impostazioni server > Membri su quel computer. Gli altri membri hanno bisogno di un nuovo invito.",
   "mobile.server.settings.remove": "Rimuovi il server",
   "mobile.server.settings.hide": "Nascondi il server",
   "mobile.server.settings.show": "Mostra il server",

@@ -67,6 +67,7 @@ export function LeaveServerDialog(props: {
         const name = props.server?.name ?? "";
         const restarting = props.deleteLocal && props.server?.kind === "local";
         const done = LEAVE_TEXT[mode()].done;
+        const removed = mode() === "remove";
         setError(null);
         try {
           await props.onLeave();
@@ -75,7 +76,8 @@ export function LeaveServerDialog(props: {
           return;
         }
         close();
-        if (!restarting) toast.success(t(done, { name }));
+        if (!restarting)
+          toast.success(t(done, { name }), removed ? { description: t("server.settings.removedDescription") } : {});
       }}
     />
   );

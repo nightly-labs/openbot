@@ -251,7 +251,6 @@ export const messages = {
   "server.rail.mute": "Server dempen",
   "server.rail.notificationSettings": "Meldingsinstellingen",
   "server.rail.settings": "Serverinstellingen",
-  "server.rail.remove": "Server verwijderen",
   "server.rail.restart": "Server herstarten",
   "server.rail.leave": "Server verlaten",
   "server.rail.delete": "Server wissen",
@@ -542,9 +541,11 @@ export const messages = {
     "Verwijder deze server uit de accountservice voor alle leden. Gebruik dit als de computer ervan niet meer beschikbaar is.",
   "server.settings.removeConfirmTitle": "{name} verwijderen?",
   "server.settings.removeConfirmDescription":
-    "Hiermee verwijder je de server uit de accountservice voor alle leden en stopt de externe toegang. Bestanden en chats op de computer ervan blijven intact. Registreer hem vanaf die computer om hem weer te gebruiken.",
+    "Hiermee verwijder je de server uit de accountservice voor alle leden en stopt de externe toegang. Bestanden en chats op de computer ervan blijven intact. Zet Publiceer deze server aan in Serverinstellingen > Leden op die computer om hem weer te gebruiken. Andere leden hebben een nieuwe uitnodiging nodig.",
   "server.settings.removing": "Verwijderen…",
   "server.settings.removedTitle": "{name} verwijderd",
+  "server.settings.removedDescription":
+    "Zet Publiceer deze server aan in Serverinstellingen > Leden op de computer ervan om hem weer te gebruiken.",
   "server.settings.leaveTitle": "Server verlaten",
   "server.settings.leaveDescription":
     "Verwijder deze server uit je serverlijst. De server en zijn andere leden blijven.",

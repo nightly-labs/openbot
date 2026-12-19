@@ -241,7 +241,6 @@ export const messages = {
   "server.rail.mute": "Colocar servidor em silêncio",
   "server.rail.notificationSettings": "Configurações de notificação",
   "server.rail.settings": "Configurações de servidor",
-  "server.rail.remove": "Remover servidor",
   "server.rail.restart": "Reiniciar servidor",
   "server.rail.leave": "Sair do servidor",
   "server.rail.delete": "Excluir servidor",
@@ -525,9 +524,11 @@ export const messages = {
     "Remova este servidor do serviço de contas para todos os membros. Use quando o computador dele não estiver mais disponível.",
   "server.settings.removeConfirmTitle": "Remover {name}?",
   "server.settings.removeConfirmDescription":
-    "Isto remove o servidor do serviço de contas para todos os membros e encerra o acesso remoto. Os arquivos e chats no computador dele continuam intactos. Para usá-lo de novo, registre-o naquele computador.",
+    "Isto remove o servidor do serviço de contas para todos os membros e encerra o acesso remoto. Os arquivos e chats no computador dele continuam intactos. Para usá-lo de novo, ative “Tornar este servidor público” em Configurações do servidor > Membros naquele computador. Os outros membros precisam de um novo convite.",
   "server.settings.removing": "Removendo…",
   "server.settings.removedTitle": "{name} removido",
+  "server.settings.removedDescription":
+    "Para usá-lo de novo, ative “Tornar este servidor público” em Configurações do servidor > Membros no computador dele.",
   "server.settings.leaveTitle": "Deixar o servidor",
   "server.settings.leaveDescription":
     "Remove este servidor da sua lista de servidores. O servidor e os outros membros continuam.",

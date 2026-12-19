@@ -483,7 +483,7 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.settings.leave": "Leave server",
   "mobile.server.settings.removeTitle": "Remove {name}?",
   "mobile.server.settings.removeBody":
-    "This removes the server from the account service for all members. Files and chats on its computer stay. To use it again, register it from that computer.",
+    "This removes the server from the account service for all members. Files and chats on its computer stay. To use it again, turn on Publish this server in Server settings > Members on that computer. Other members need a new invitation.",
   "mobile.server.settings.remove": "Remove server",
   "mobile.server.settings.hide": "Hide server",
   "mobile.server.settings.show": "Show server",

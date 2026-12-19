@@ -376,7 +376,7 @@ export const messages = {
   "mobile.server.settings.leave": "退出该服务器",
   "mobile.server.settings.removeTitle": "要移除 {name} 吗？",
   "mobile.server.settings.removeBody":
-    "这会把该服务器从账户服务中为所有成员移除。其所在电脑上的文件和聊天会保留。如需再次使用，请在那台电脑上重新注册。",
+    "这会把该服务器从账户服务中为所有成员移除。其所在电脑上的文件和聊天会保留。如需再次使用，在那台电脑上的服务器设置 > 成员中打开发布此服务器。其他成员需要新的邀请。",
   "mobile.server.settings.remove": "移除该服务器",
   "mobile.server.settings.hide": "隐藏服务器",
   "mobile.server.settings.show": "显示服务器",

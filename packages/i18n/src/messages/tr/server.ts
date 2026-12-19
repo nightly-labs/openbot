@@ -242,7 +242,6 @@ export const messages = {
   "server.rail.mute": "Sunucuyu sessize çevir",
   "server.rail.notificationSettings": "Bildirim tercihleri",
   "server.rail.settings": "Sunucunun ayarları",
-  "server.rail.remove": "Sunucuyu kaldır",
   "server.rail.restart": "Sunucuyu yeniden başlat",
   "server.rail.leave": "Sunucudan ayrıl",
   "server.rail.delete": "Sunucuyu sil",
@@ -523,9 +522,11 @@ export const messages = {
     "Bu sunucuyu tüm üyeler için hesap hizmetinden kaldırın. Bilgisayarı artık kullanılamadığında bunu kullanın.",
   "server.settings.removeConfirmTitle": "{name} kaldırılsın mı?",
   "server.settings.removeConfirmDescription":
-    "Bu işlem sunucuyu tüm üyeler için hesap hizmetinden kaldırır ve uzaktan erişimi sonlandırır. Bilgisayarındaki dosyalar ve sohbetler olduğu gibi kalır. Yeniden kullanmak için o bilgisayardan kaydedin.",
+    "Bu işlem sunucuyu tüm üyeler için hesap hizmetinden kaldırır ve uzaktan erişimi sonlandırır. Bilgisayarındaki dosyalar ve sohbetler olduğu gibi kalır. Yeniden kullanmak için o bilgisayarda Sunucu ayarları > Üyeler bölümünde Bu sunucuyu yayınla seçeneğini açın. Diğer üyelerin yeni bir davete ihtiyacı olur.",
   "server.settings.removing": "Kaldırılıyor…",
   "server.settings.removedTitle": "{name} kaldırıldı",
+  "server.settings.removedDescription":
+    "Yeniden kullanmak için sunucunun bilgisayarında Sunucu ayarları > Üyeler bölümünde Bu sunucuyu yayınla seçeneğini açın.",
   "server.settings.leaveTitle": "Sunucudan çık",
   "server.settings.leaveDescription": "Bu sunucuyu sunucu listenizden kaldırır. Sunucu ve diğer üyeleri kalır.",
   "server.settings.leaveConfirmTitle": "{name} sunucusundan ayrılınsın mı?",

@@ -267,7 +267,6 @@ export const messages = {
   "server.rail.mute": "كتم الخادم",
   "server.rail.notificationSettings": "إعدادات الإشعارات",
   "server.rail.settings": "إعدادات الخادم",
-  "server.rail.remove": "إزالة الخادم",
   "server.rail.restart": "إعادة تشغيل الخادم",
   "server.rail.leave": "مغادرة الخادم",
   "server.rail.delete": "حذف الخادم",
@@ -606,9 +605,11 @@ export const messages = {
     "أزل هذا الخادم من خدمة الحساب لكل الأعضاء. استخدم هذا عندما لا يعود حاسوبه متاحًا.",
   "server.settings.removeConfirmTitle": "هل تريد إزالة {name}؟",
   "server.settings.removeConfirmDescription":
-    "يزيل هذا الخادم من خدمة الحساب لكل الأعضاء وينهي الوصول البعيد. تبقى الملفات والدردشات على حاسوبه سليمة. لاستخدامه مرة أخرى، سجّله من ذلك الحاسوب.",
+    "يزيل هذا الخادم من خدمة الحساب لكل الأعضاء وينهي الوصول البعيد. تبقى الملفات والدردشات على حاسوبه سليمة. لاستخدامه مرة أخرى، فعّل نشر هذا الخادم في إعدادات الخادم > الأعضاء على ذلك الحاسوب. يحتاج الأعضاء الآخرون إلى دعوة جديدة.",
   "server.settings.removing": "جارٍ الإزالة…",
   "server.settings.removedTitle": "تمت إزالة {name}",
+  "server.settings.removedDescription":
+    "لاستخدامه مرة أخرى، فعّل نشر هذا الخادم في إعدادات الخادم > الأعضاء على حاسوبه.",
   "server.settings.leaveTitle": "مغادرة الخادم",
   "server.settings.leaveDescription": "أزل هذا الخادم من قائمة خوادمك. يبقى الخادم وأعضاؤه الآخرون.",
   "server.settings.leaveConfirmTitle": "هل تريد مغادرة {name}؟",

@@ -384,7 +384,7 @@ export const messages = {
   "mobile.server.settings.leave": "Quitter le serveur",
   "mobile.server.settings.removeTitle": "Supprimer {name} ?",
   "mobile.server.settings.removeBody":
-    "Le serveur est supprimé du service de comptes pour tous les membres. Les fichiers et les discussions sur son ordinateur restent. Pour le réutiliser, enregistrez-le depuis cet ordinateur.",
+    "Le serveur est supprimé du service de comptes pour tous les membres. Les fichiers et les discussions sur son ordinateur restent. Pour le réutiliser, activez Publier ce serveur dans Réglages du serveur > Membres sur cet ordinateur. Les autres membres ont besoin d’une nouvelle invitation.",
   "mobile.server.settings.remove": "Supprimer le serveur",
   "mobile.server.settings.hide": "Masquer le serveur",
   "mobile.server.settings.show": "Afficher le serveur",

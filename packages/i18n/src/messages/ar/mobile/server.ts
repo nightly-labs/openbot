@@ -467,7 +467,7 @@ export const messages = {
   "mobile.server.settings.leave": "مغادرة الخادم",
   "mobile.server.settings.removeTitle": "هل تريد إزالة {name}؟",
   "mobile.server.settings.removeBody":
-    "يزيل هذا الخادم من خدمة الحسابات لكل الأعضاء. تبقى الملفات والدردشات على حاسوبه. لاستخدامه مجددًا، سجّله من ذلك الحاسوب.",
+    "يزيل هذا الخادم من خدمة الحسابات لكل الأعضاء. تبقى الملفات والدردشات على حاسوبه. لاستخدامه مجددًا، فعّل نشر هذا الخادم في إعدادات الخادم > الأعضاء على ذلك الحاسوب. يحتاج الأعضاء الآخرون إلى دعوة جديدة.",
   "mobile.server.settings.remove": "إزالة الخادم",
   "mobile.server.settings.hide": "إخفاء الخادم",
   "mobile.server.settings.show": "إظهار الخادم",
