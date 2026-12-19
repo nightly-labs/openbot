@@ -388,6 +388,7 @@ export function WorkspaceSidebar(props: { peopleEnabled: boolean }) {
         duplicatingSectionIds={duplicatingSectionIds()}
         onDuplicateSection={duplicateSection}
         onToggleSection={toggleSidebarSection}
+        pinScope={activeServerId()}
         pinnedItems={pinnedSidebarItems()}
         peopleOrder={sidebarPeopleOrder()}
         onPin={pinSidebarItem}

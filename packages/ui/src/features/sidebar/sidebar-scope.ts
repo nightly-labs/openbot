@@ -1,5 +1,7 @@
+import type { SidebarLayoutAction } from "@openbot/contracts/ipc";
 import { createContext, createEffect, createSignal, onCleanup, onSettled, useContext } from "solid-js";
 import { createScrollFades } from "../../components/createScrollFades";
+import { currentText } from "../../text";
 import { prefersReducedMotion } from "../../utils";
 import { createSidebarDragEngine } from "./createSidebarDragEngine";
 import { SIDEBAR_DRAG_SELECTORS } from "./sidebar-drag-dom";
@@ -75,6 +77,25 @@ export function createSidebarScope(props: SidebarProps) {
   });
   const layoutDraggable = () => layoutMutable() && !listFiltered();
   const chatsDraggable = () => layoutDraggable() && !sidebarChatOrderSortsSections(props.chatOrder);
+
+  async function saveSection(action: SidebarLayoutAction): Promise<void> {
+    let section: string;
+    if (action.type === "create" && action.agentId) section = action.name;
+    else if (action.type === "assign" && action.sectionId) section = sectionLabel(action.sectionId);
+    else return props.onMutateLayout(action);
+    const pin = resolvedPinnedItems().find((item) => item.chat.id === action.agentId)?.ref;
+    if (!pin) return props.onMutateLayout(action);
+    const scope = props.pinScope;
+    await props.onMutateLayout(action);
+    if (scope !== props.pinScope) return;
+    setMenuPin(pin, false);
+    announce(currentText().t("sidebar.announce.movedTo", { name: chatName(pin.id), section }));
+  }
+
+  function assignChatSection(chatId: string, sectionId: string | null): void {
+    void saveSection({ type: "assign", agentId: chatId, sectionId }).catch(announceError);
+  }
+
   const {
     cancelSectionEditor,
     closeDelete,
@@ -93,7 +114,7 @@ export function createSidebarScope(props: SidebarProps) {
     startCreateSection: startCreateSectionEditor,
     startRenameSection,
     updateSectionEditorName,
-  } = createSidebarPendingStore({ customSectionById, props });
+  } = createSidebarPendingStore({ customSectionById, props, saveSection });
   const startCreateSection = (agentId?: string, parentId?: string) => {
     setListFilter(SIDEBAR_NO_LIST_FILTER);
     startCreateSectionEditor(agentId, parentId);
@@ -106,7 +127,6 @@ export function createSidebarScope(props: SidebarProps) {
   const dragState = createSidebarDragStateStore({ chatKind, sectionAcceptsChat });
   dragActive = () => dragState.draggingKind() !== undefined;
   const {
-    assignChatSection,
     commitSidebarDrop,
     duplicateSection,
     moveFolderTo,
