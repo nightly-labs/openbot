@@ -39,7 +39,8 @@ export function providerConnectRoute(
   const hostPage = hostSignInProviders(place.server).includes(provider);
   const relay = relaySignInProviders(place.server).includes(provider);
   if (place.kind === "app-server") {
-    const connect = relay ? "relay" : hostPage ? "host-page" : code ? "code" : null;
+    const googlePageOnlyOnHost = code && provider === "antigravity";
+    const connect = googlePageOnlyOnHost ? "code" : relay ? "relay" : hostPage ? "host-page" : code ? "code" : null;
     return { connect, alternative: connect !== "code" && code ? "code" : null };
   }
   const connect = code
