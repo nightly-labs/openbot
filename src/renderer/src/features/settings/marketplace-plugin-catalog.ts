@@ -2356,6 +2356,67 @@ const BULKPUBLISH: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/bulkpublish",
 };
 
+const POSTEY: MarketplacePluginDetail = {
+  id: "plugin-postey",
+  slug: "postey",
+  name: "Postey",
+  tagline: "Social posts, auto DMs and a Store",
+  description:
+    "Postey lets agents draft, schedule and publish social posts on Instagram, LinkedIn, X, TikTok, YouTube Shorts, Threads, Bluesky, Facebook and Pinterest, with its own caption for each network. Agents can also repurpose videos, set up comment-to-DM automations on Instagram and X, reply to comments, run a Store page that sells digital products and bookings, read post and Store analytics, and work in teams. Sign in to your Postey account through the browser, or paste an MCP key from Settings › AI & Agents › Advanced in Postey. Connecting an agent needs a paid plan or the 7-day trial. Posts stay drafts until you approve them, but agents can publish, so review each post before you approve it.",
+  category: "automation",
+  creatorName: "Postey",
+  iconUrl: "https://postey.ai/apple-touch-icon.png",
+  version: "1.0.0",
+  prompts: [
+    { id: "prompt-accounts", text: "Which social accounts are connected to Postey?" },
+    { id: "prompt-week", text: "What is scheduled for next week?" },
+    {
+      id: "prompt-draft",
+      text: "Draft a LinkedIn and an X post about our launch, each with its own caption, but do not schedule them.",
+    },
+  ],
+  apps: [
+    {
+      id: "app-postey-mcp",
+      name: "Postey",
+      description:
+        "Accounts, drafts, scheduled posts, comment automations, the Store and analytics, over Postey's MCP server with browser sign-in or an MCP key.",
+      iconUrl: "https://postey.ai/apple-touch-icon.png",
+      server: {
+        name: "postey",
+        transport: "http",
+        url: "https://mcp.postey.ai/mcp",
+        auth: [
+          { id: "postey-oauth", kind: "link", label: "Sign in" },
+          {
+            id: "postey-key",
+            kind: "key",
+            label: "MCP key",
+            fields: [
+              {
+                id: "api-key",
+                label: "MCP key",
+                header: "X-API-Key",
+                hint: "Postey Settings › AI & Agents › Advanced › MCP key",
+              },
+            ],
+            docsUrl: "https://postey.ai/mcp",
+            docsLabel: "Get a key",
+          },
+        ],
+      },
+    },
+  ],
+  websiteUrl: "https://postey.ai",
+  privacyPolicyUrl: "https://postey.ai/policies/privacy",
+  termsUrl: "https://postey.ai/policies/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/postey",
+};
+
 const COMPOSIO: MarketplacePluginDetail = {
   id: "plugin-composio",
   slug: "composio",
@@ -11282,6 +11343,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   POSTIZ,
   TRYPOST,
   BULKPUBLISH,
+  POSTEY,
   COMPOSIO,
   CLICKUP,
   COINBASE,

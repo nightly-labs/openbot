@@ -466,6 +466,15 @@ export const messages = {
   "marketplace.plugin.postiz.prompt.channels": "Postiz에 연결된 소셜 미디어 채널은 무엇인가요?",
   "marketplace.plugin.postiz.prompt.week": "다음 주에 예약된 게시물은 무엇인가요?",
   "marketplace.plugin.postiz.prompt.draft": "새 릴리스에 대한 LinkedIn 게시물 초안을 작성해 줘. 단, 예약하지는 마.",
+  "marketplace.plugin.postey.tagline": "소셜 게시물, 자동 DM, 스토어",
+  "marketplace.plugin.postey.description":
+    "Postey를 사용하면 에이전트가 Instagram, LinkedIn, X, TikTok, YouTube Shorts, Threads, Bluesky, Facebook, Pinterest에서 네트워크마다 다른 캡션으로 게시물 초안 작성, 예약, 게시를 할 수 있습니다. 동영상 재활용, Instagram과 X에서 댓글을 단 사람에게 DM을 보내는 자동화 설정, 댓글 답장, 디지털 상품과 예약을 판매하는 스토어 페이지 운영, 게시물과 스토어 분석 확인, 팀 작업도 할 수 있습니다. 브라우저에서 Postey 계정에 로그인하거나 Postey의 Settings › AI & Agents › Advanced에서 MCP 키를 붙여 넣으세요. 에이전트를 연결하려면 유료 요금제나 7일 체험판이 필요합니다. 게시물은 승인할 때까지 초안으로 남지만 에이전트가 게시할 수 있으므로 승인하기 전에 각 게시물을 검토하세요.",
+  "marketplace.plugin.postey.app":
+    "브라우저 로그인 또는 MCP 키로 Postey의 MCP 서버를 통해 계정, 초안, 예약 게시물, 댓글 자동화, 스토어, 분석을 다룹니다.",
+  "marketplace.plugin.postey.prompt.accounts": "Postey에 연결된 소셜 계정은 무엇인가요?",
+  "marketplace.plugin.postey.prompt.week": "다음 주에 예약된 것은 무엇인가요?",
+  "marketplace.plugin.postey.prompt.draft":
+    "출시에 대한 LinkedIn 게시물과 X 게시물 초안을 각각 다른 캡션으로 작성해 줘. 단, 예약하지는 마.",
   "marketplace.plugin.trypost.tagline": "소셜 미디어 게시 예약",
   "marketplace.plugin.trypost.description":
     "TryPost를 사용하면 에이전트가 연결된 채널을 나열하고, X, LinkedIn, Instagram, Facebook, TikTok, YouTube, Threads, Bluesky, Mastodon, Pinterest 등에 게시물의 초안을 작성하고, 예약하고, 대기열에 넣고, 게시할 수 있어요. 분석을 읽고, 아이디어와 승인을 관리하고, 게시 시간을 정할 수도 있어요. 브라우저에서 TryPost 계정에 로그인하고 워크스페이스를 선택하세요. 에이전트가 게시물을 바로 게시할 수 있으니, 승인하기 전에 각 게시물을 검토하세요.",

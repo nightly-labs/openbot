@@ -409,6 +409,18 @@ const PLUGIN_TEXT = {
       "prompt-analytics": "marketplace.plugin.trypost.prompt.analytics",
     },
   },
+  postey: {
+    tagline: "marketplace.plugin.postey.tagline",
+    description: "marketplace.plugin.postey.description",
+    apps: {
+      "app-postey-mcp": "marketplace.plugin.postey.app",
+    },
+    prompts: {
+      "prompt-accounts": "marketplace.plugin.postey.prompt.accounts",
+      "prompt-week": "marketplace.plugin.postey.prompt.week",
+      "prompt-draft": "marketplace.plugin.postey.prompt.draft",
+    },
+  },
   composio: {
     tagline: "marketplace.plugin.composio.tagline",
     description: "marketplace.plugin.composio.description",

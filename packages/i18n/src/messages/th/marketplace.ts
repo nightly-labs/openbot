@@ -463,6 +463,15 @@ export const messages = {
   "marketplace.plugin.postiz.prompt.channels": "ช่องทางโซเชียลมีเดียใดบ้างที่เชื่อมต่อกับ Postiz",
   "marketplace.plugin.postiz.prompt.week": "โพสต์ใดบ้างที่ตั้งเวลาไว้สำหรับสัปดาห์หน้า",
   "marketplace.plugin.postiz.prompt.draft": "ร่างโพสต์ LinkedIn เกี่ยวกับรุ่นใหม่ของเรา แต่ยังไม่ต้องตั้งเวลา",
+  "marketplace.plugin.postey.tagline": "โพสต์โซเชียล DM อัตโนมัติ และร้านค้า",
+  "marketplace.plugin.postey.description":
+    "Postey ให้เอเจนต์ร่าง ตั้งเวลา และเผยแพร่โพสต์บน Instagram, LinkedIn, X, TikTok, YouTube Shorts, Threads, Bluesky, Facebook และ Pinterest โดยมีแคปชันแยกสำหรับแต่ละเครือข่าย เอเจนต์ยังนำวิดีโอมาใช้ซ้ำ ตั้งระบบอัตโนมัติที่ส่ง DM ถึงคนที่แสดงความคิดเห็นบน Instagram และ X ตอบกลับความคิดเห็น ดูแลหน้าร้านค้าที่ขายสินค้าดิจิทัลและการจอง อ่านสถิติของโพสต์และร้านค้า และทำงานเป็นทีมได้ ลงชื่อเข้าใช้บัญชี Postey ผ่านเบราว์เซอร์ หรือวางคีย์ MCP จาก Settings › AI & Agents › Advanced ใน Postey การเชื่อมต่อเอเจนต์ต้องใช้แพ็กเกจแบบชำระเงินหรือช่วงทดลองใช้ 7 วัน โพสต์จะเป็นฉบับร่างจนกว่าคุณจะอนุมัติ แต่เอเจนต์เผยแพร่ได้ จึงควรตรวจทุกโพสต์ก่อนอนุมัติ",
+  "marketplace.plugin.postey.app":
+    "บัญชี ฉบับร่าง โพสต์ที่ตั้งเวลาไว้ ระบบอัตโนมัติสำหรับความคิดเห็น ร้านค้า และสถิติ ผ่านเซิร์ฟเวอร์ MCP ของ Postey ด้วยการลงชื่อเข้าใช้ในเบราว์เซอร์หรือคีย์ MCP",
+  "marketplace.plugin.postey.prompt.accounts": "บัญชีโซเชียลใดบ้างที่เชื่อมต่อกับ Postey",
+  "marketplace.plugin.postey.prompt.week": "สัปดาห์หน้ามีอะไรตั้งเวลาไว้บ้าง",
+  "marketplace.plugin.postey.prompt.draft":
+    "ร่างโพสต์ LinkedIn และโพสต์ X เกี่ยวกับการเปิดตัวของเรา โดยแต่ละโพสต์มีแคปชันของตัวเอง แต่ยังไม่ต้องตั้งเวลา",
   "marketplace.plugin.trypost.tagline": "การตั้งเวลาโพสต์โซเชียลมีเดีย",
   "marketplace.plugin.trypost.description":
     "TryPost ช่วยให้เอเจนต์ดูช่องทางที่คุณเชื่อมต่อไว้ และร่าง ตั้งเวลา จัดคิว และเผยแพร่โพสต์บน X, LinkedIn, Instagram, Facebook, TikTok, YouTube, Threads, Bluesky, Mastodon, Pinterest และอื่น ๆ เอเจนต์ยังอ่านข้อมูลวิเคราะห์ จัดการไอเดียและการอนุมัติ และกำหนดเวลาโพสต์ได้ด้วย ลงชื่อเข้าใช้บัญชี TryPost ของคุณผ่านเบราว์เซอร์และเลือกเวิร์กสเปซ เอเจนต์เผยแพร่โพสต์ได้ทันที ดังนั้นให้ตรวจสอบแต่ละโพสต์ก่อนอนุมัติ",

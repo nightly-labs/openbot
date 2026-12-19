@@ -500,6 +500,15 @@ export const messages = {
   "marketplace.plugin.postiz.prompt.week": "Welke berichten zijn voor volgende week ingepland?",
   "marketplace.plugin.postiz.prompt.draft":
     "Stel een LinkedIn-bericht op over onze nieuwe release, maar plan het niet in.",
+  "marketplace.plugin.postey.tagline": "Socialeberichten, auto-DM's en een Store",
+  "marketplace.plugin.postey.description":
+    "Met Postey kunnen agents berichten opstellen, inplannen en publiceren op Instagram, LinkedIn, X, TikTok, YouTube Shorts, Threads, Bluesky, Facebook en Pinterest, met een eigen bijschrift voor elk netwerk. Agents kunnen ook video's hergebruiken, automatiseringen instellen die een DM sturen naar mensen die reageren op Instagram en X, op reacties antwoorden, een Store-pagina beheren die digitale producten en boekingen verkoopt, statistieken van berichten en de Store lezen, en in teams werken. Log in bij je Postey-account in de browser, of plak een MCP-sleutel uit Settings › AI & Agents › Advanced in Postey. Voor het koppelen van een agent heb je een betaald abonnement of de proefperiode van 7 dagen nodig. Berichten blijven concepten tot je ze goedkeurt, maar agents kunnen publiceren, dus controleer elk bericht voordat je het goedkeurt.",
+  "marketplace.plugin.postey.app":
+    "Accounts, concepten, ingeplande berichten, reactie-automatiseringen, de Store en statistieken, via de MCP-server van Postey met inloggen in de browser of een MCP-sleutel.",
+  "marketplace.plugin.postey.prompt.accounts": "Welke socialemedia-accounts zijn gekoppeld aan Postey?",
+  "marketplace.plugin.postey.prompt.week": "Wat staat er ingepland voor volgende week?",
+  "marketplace.plugin.postey.prompt.draft":
+    "Schrijf een concept voor een LinkedIn-bericht en een X-bericht over onze lancering, elk met een eigen bijschrift, maar plan ze niet in.",
   "marketplace.plugin.trypost.tagline": "Social media inplannen",
   "marketplace.plugin.trypost.description":
     "Met TryPost kunnen agents je gekoppelde kanalen tonen en berichten opstellen, inplannen, in de wachtrij zetten en publiceren op X, LinkedIn, Instagram, Facebook, TikTok, YouTube, Threads, Bluesky, Mastodon, Pinterest en meer. Agents kunnen ook analyses lezen, ideeën en goedkeuringen beheren en publicatietijden instellen. Log via de browser in op je TryPost-account en kies een werkruimte. Agents kunnen een bericht direct publiceren, dus controleer elk bericht voordat je het goedkeurt.",

@@ -508,6 +508,15 @@ export const messages = {
   "marketplace.plugin.postiz.prompt.channels": "Quais canais de redes sociais estão conectados ao Postiz?",
   "marketplace.plugin.postiz.prompt.week": "Quais posts estão agendados para a próxima semana?",
   "marketplace.plugin.postiz.prompt.draft": "Redija um post no LinkedIn sobre a nossa nova versão, mas não o agende.",
+  "marketplace.plugin.postey.tagline": "Posts sociais, DMs automáticas e uma loja",
+  "marketplace.plugin.postey.description":
+    "O Postey permite que agentes escrevam rascunhos, agendem e publiquem posts no Instagram, LinkedIn, X, TikTok, YouTube Shorts, Threads, Bluesky, Facebook e Pinterest, com uma legenda própria para cada rede. Os agentes também podem reaproveitar vídeos, configurar automações que enviam uma DM para quem comenta no Instagram e no X, responder a comentários, gerir uma página de loja que vende produtos digitais e reservas, ler as estatísticas dos posts e da loja e trabalhar em equipe. Entre na sua conta do Postey pelo navegador ou cole uma chave MCP de Settings › AI & Agents › Advanced no Postey. Para conectar um agente, é preciso um plano pago ou o teste de 7 dias. Os posts ficam como rascunhos até você aprová-los, mas os agentes podem publicar, então revise cada post antes de aprová-lo.",
+  "marketplace.plugin.postey.app":
+    "Contas, rascunhos, posts agendados, automações de comentários, a loja e estatísticas, pelo servidor MCP do Postey com login no navegador ou uma chave MCP.",
+  "marketplace.plugin.postey.prompt.accounts": "Quais contas de redes sociais estão conectadas ao Postey?",
+  "marketplace.plugin.postey.prompt.week": "O que está agendado para a próxima semana?",
+  "marketplace.plugin.postey.prompt.draft":
+    "Escreva um rascunho de post para o LinkedIn e outro para o X sobre o nosso lançamento, cada um com sua própria legenda, mas não os agende.",
   "marketplace.plugin.trypost.tagline": "Programação de redes sociais",
   "marketplace.plugin.trypost.description":
     "O TryPost permite que os agentes listem seus canais conectados e criem rascunhos, agendem, enfileirem e publiquem posts no X, LinkedIn, Instagram, Facebook, TikTok, YouTube, Threads, Bluesky, Mastodon, Pinterest e mais. Os agentes também podem ler análises, gerenciar ideias e aprovações e definir horários de publicação. Entre na sua conta do TryPost pelo navegador e escolha um espaço de trabalho. Os agentes podem publicar um post na hora, então revise cada post antes de aprová-lo.",

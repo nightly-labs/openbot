@@ -30,6 +30,7 @@ import { NOTION_PLUGIN_GUIDE } from "./notion";
 import { OMNISEND_PLUGIN_GUIDE } from "./omnisend";
 import { PAPER_PLUGIN_GUIDE } from "./paper";
 import type { PluginGuide } from "./plugin-guide";
+import { POSTEY_PLUGIN_GUIDE } from "./postey";
 import { POSTHOG_PLUGIN_GUIDE } from "./posthog";
 import { POSTIZ_PLUGIN_GUIDE } from "./postiz";
 import { PRISMA_PLUGIN_GUIDE } from "./prisma";
@@ -71,6 +72,7 @@ const PLUGIN_GUIDES: Readonly<Record<string, PluginGuide>> = {
   postiz: POSTIZ_PLUGIN_GUIDE,
   trypost: TRYPOST_PLUGIN_GUIDE,
   bulkpublish: BULKPUBLISH_PLUGIN_GUIDE,
+  postey: POSTEY_PLUGIN_GUIDE,
   sentry: SENTRY_PLUGIN_GUIDE,
   gitlab: GITLAB_PLUGIN_GUIDE,
   stripe: STRIPE_PLUGIN_GUIDE,

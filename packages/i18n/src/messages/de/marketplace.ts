@@ -528,6 +528,15 @@ export const messages = {
   "marketplace.plugin.postiz.prompt.week": "Welche Beiträge sind für nächste Woche geplant?",
   "marketplace.plugin.postiz.prompt.draft":
     "Entwirf einen LinkedIn-Beitrag zu unserem neuen Release, aber plane ihn nicht ein.",
+  "marketplace.plugin.postey.tagline": "Social-Posts, Auto-DMs und ein Store",
+  "marketplace.plugin.postey.description":
+    "Mit Postey können Agenten Social-Media-Beiträge auf Instagram, LinkedIn, X, TikTok, YouTube Shorts, Threads, Bluesky, Facebook und Pinterest entwerfen, planen und veröffentlichen, mit einer eigenen Caption für jedes Netzwerk. Agenten können auch Videos wiederverwenden, Kommentar-zu-DM-Automationen auf Instagram und X einrichten, auf Kommentare antworten, eine Store-Seite für digitale Produkte und Buchungen betreiben, Beitrags- und Store-Statistiken lesen und im Team arbeiten. Melde dich im Browser bei deinem Postey-Konto an oder füge einen MCP-Schlüssel aus Settings › AI & Agents › Advanced in Postey ein. Um einen Agenten zu verbinden, brauchst du einen kostenpflichtigen Tarif oder die 7-tägige Testphase. Beiträge bleiben Entwürfe, bis du sie genehmigst, aber Agenten können veröffentlichen, also prüfe jeden Beitrag, bevor du ihn genehmigst.",
+  "marketplace.plugin.postey.app":
+    "Konten, Entwürfe, geplante Beiträge, Kommentar-Automationen, der Store und Statistiken über den MCP-Server von Postey mit Anmeldung im Browser oder einem MCP-Schlüssel.",
+  "marketplace.plugin.postey.prompt.accounts": "Welche Social-Media-Konten sind mit Postey verbunden?",
+  "marketplace.plugin.postey.prompt.week": "Was ist für nächste Woche geplant?",
+  "marketplace.plugin.postey.prompt.draft":
+    "Entwirf einen LinkedIn- und einen X-Beitrag zu unserem Launch, jeweils mit eigener Caption, aber plane sie nicht ein.",
   "marketplace.plugin.trypost.tagline": "Planung für Social Media",
   "marketplace.plugin.trypost.description":
     "Mit TryPost listen Agenten deine verbundenen Kanäle auf und entwerfen, planen, reihen ein und veröffentlichen Beiträge auf X, LinkedIn, Instagram, Facebook, TikTok, YouTube, Threads, Bluesky, Mastodon, Pinterest und mehr. Agenten können außerdem Analysen lesen, Ideen und Freigaben verwalten und Veröffentlichungszeiten festlegen. Melde dich im Browser bei deinem TryPost-Konto an und wähle einen Arbeitsbereich. Agenten können einen Beitrag sofort veröffentlichen, prüfe deshalb jeden Beitrag, bevor du ihn freigibst.",

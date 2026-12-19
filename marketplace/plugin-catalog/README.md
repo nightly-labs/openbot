@@ -243,6 +243,32 @@ Troubleshooting:
   instance (`NEXT_PUBLIC_BACKEND_URL`) followed by `/mcp`, and the same
   `Authorization` header, in the MCP servers settings.
 
+## Postey
+
+The listing connects to Postey's own MCP server at `https://mcp.postey.ai/mcp`
+(<https://postey.ai/mcp>). It answers 401 with a `Bearer` challenge. The
+protected-resource metadata names `https://srvr.postey.ai/`, which has dynamic
+client registration with S256 and a `refresh_token` grant, so the user signs in
+through the browser and types no key.
+
+The same address also takes an MCP key from Settings › AI & Agents › Advanced in
+Postey, in the `X-API-Key` header with no prefix. The protected-resource metadata
+names this header (`x-postey-api-key`), so the listing keeps a key flow as a
+second way in, for a host with no browser. The Free plan does not connect to AI
+apps; a paid plan or the 7-day trial does.
+
+Posts stay drafts until the user approves them. `publish_draft` and
+`schedule_post` publish or schedule a post, and `reply_comment` answers a comment
+at once.
+
+Troubleshooting:
+
+- "Invalid API key": the key is wrong or was revoked. Make a new one in Settings ›
+  AI & Agents › Advanced, or sign in instead.
+- A social account is missing from the agent's answers: connect it in Postey, or
+  ask the agent to connect it (`connect_account` gives a link to open in the
+  browser).
+
 ## TryPost
 
 The listing connects to TryPost's own MCP server at `https://app.trypost.it/mcp/trypost`

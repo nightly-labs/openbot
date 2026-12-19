@@ -315,6 +315,12 @@
       "detailSha256": "36585a592a36d0cf39eaad48eb5f297dbaed2d54cfa62e08af0c47e998dafb54"
     },
     {
+      "slug": "postey",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "4b41b99306a55cdb93521a555ae4ea56beb99742351a3665ee2ff5e3609ff8de"
+    },
+    {
       "slug": "composio",
       "version": "1.2.1",
       "featured": false,

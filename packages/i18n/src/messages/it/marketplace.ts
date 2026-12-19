@@ -527,6 +527,15 @@ export const messages = {
   "marketplace.plugin.postiz.prompt.week": "Quali post sono programmati per la prossima settimana?",
   "marketplace.plugin.postiz.prompt.draft":
     "Scrivi una bozza di post LinkedIn sulla nostra nuova versione, ma non programmarla.",
+  "marketplace.plugin.postey.tagline": "Post social, DM automatici e uno Store",
+  "marketplace.plugin.postey.description":
+    "Postey consente agli agenti di scrivere, programmare e pubblicare post su Instagram, LinkedIn, X, TikTok, YouTube Shorts, Threads, Bluesky, Facebook e Pinterest, con una didascalia diversa per ogni rete. Gli agenti possono anche riutilizzare i video, impostare automazioni che inviano un DM a chi commenta su Instagram e X, rispondere ai commenti, gestire una pagina Store che vende prodotti digitali e prenotazioni, leggere le statistiche dei post e dello Store e lavorare in team. Accedi al tuo account Postey dal browser, oppure incolla una chiave MCP da Settings › AI & Agents › Advanced in Postey. Per collegare un agente serve un piano a pagamento o la prova di 7 giorni. I post restano bozze finché non li approvi, ma gli agenti possono pubblicare, quindi controlla ogni post prima di approvarlo.",
+  "marketplace.plugin.postey.app":
+    "Account, bozze, post programmati, automazioni dei commenti, lo Store e le statistiche, tramite il server MCP di Postey con accesso dal browser o una chiave MCP.",
+  "marketplace.plugin.postey.prompt.accounts": "Quali account social sono collegati a Postey?",
+  "marketplace.plugin.postey.prompt.week": "Cosa è programmato per la prossima settimana?",
+  "marketplace.plugin.postey.prompt.draft":
+    "Scrivi una bozza di post per LinkedIn e una per X sul nostro lancio, ognuna con la sua didascalia, ma non programmarle.",
   "marketplace.plugin.trypost.tagline": "Pianificazione dei social media",
   "marketplace.plugin.trypost.description":
     "TryPost permette agli agenti di elencare i tuoi canali connessi, e di scrivere bozze, pianificare, mettere in coda e pubblicare post su X, LinkedIn, Instagram, Facebook, TikTok, YouTube, Threads, Bluesky, Mastodon, Pinterest e altri. Gli agenti possono anche leggere le analisi, gestire idee e approvazioni e impostare gli orari di pubblicazione. Accedi al tuo account TryPost tramite il browser e scegli un workspace. Gli agenti possono pubblicare un post subito, quindi controlla ogni post prima di approvarlo.",

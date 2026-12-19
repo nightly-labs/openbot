@@ -508,6 +508,15 @@ export const messages = {
   "marketplace.plugin.postiz.prompt.week": "Gelecek hafta için hangi gönderiler planlandı?",
   "marketplace.plugin.postiz.prompt.draft":
     "Yeni sürümümüz hakkında bir LinkedIn gönderisi taslağı hazırla, ama planlama.",
+  "marketplace.plugin.postey.tagline": "Sosyal gönderiler, otomatik DM'ler ve bir Mağaza",
+  "marketplace.plugin.postey.description":
+    "Postey, ajanların Instagram, LinkedIn, X, TikTok, YouTube Shorts, Threads, Bluesky, Facebook ve Pinterest'te her ağ için ayrı açıklamayla gönderi taslağı hazırlamasını, gönderi planlamasını ve yayımlamasını sağlar. Ajanlar ayrıca videoları yeniden kullanabilir, Instagram ve X'te yorum yapanlara DM gönderen otomasyonlar kurabilir, yorumlara yanıt verebilir, dijital ürünler ve rezervasyonlar satan bir Mağaza sayfası yönetebilir, gönderi ve Mağaza analizlerini okuyabilir ve ekiplerle çalışabilir. Tarayıcıda Postey hesabınıza giriş yapın veya Postey'de Settings › AI & Agents › Advanced bölümündeki MCP anahtarını yapıştırın. Bir ajanı bağlamak için ücretli bir plan veya 7 günlük deneme gerekir. Gönderiler siz onaylayana kadar taslak olarak kalır, ancak ajanlar yayımlayabilir; bu yüzden her gönderiyi onaylamadan önce gözden geçirin.",
+  "marketplace.plugin.postey.app":
+    "Hesaplar, taslaklar, planlanmış gönderiler, yorum otomasyonları, Mağaza ve analizler; tarayıcıda giriş veya bir MCP anahtarıyla Postey'nin MCP sunucusu üzerinden.",
+  "marketplace.plugin.postey.prompt.accounts": "Postey'ye hangi sosyal medya hesapları bağlı?",
+  "marketplace.plugin.postey.prompt.week": "Gelecek hafta için ne planlanmış?",
+  "marketplace.plugin.postey.prompt.draft":
+    "Lansmanımız hakkında, her birinin kendi açıklaması olan bir LinkedIn ve bir X gönderisi taslağı hazırla, ama planlama.",
   "marketplace.plugin.trypost.tagline": "Sosyal medya zamanlaması",
   "marketplace.plugin.trypost.description":
     "TryPost, ajanların bağlı kanallarınızı listelemesini; X, LinkedIn, Instagram, Facebook, TikTok, YouTube, Threads, Bluesky, Mastodon, Pinterest ve daha fazlasında gönderi taslağı hazırlamasını, zamanlamasını, kuyruğa almasını ve yayımlamasını sağlar. Ajanlar ayrıca analitikleri okuyabilir, fikirleri ve onayları yönetebilir, paylaşım saatlerini ayarlayabilir. TryPost hesabınızda tarayıcı üzerinden oturum açın ve bir çalışma alanı seçin. Ajanlar bir gönderiyi hemen yayımlayabilir; bu yüzden her gönderiyi onaylamadan önce inceleyin.",
