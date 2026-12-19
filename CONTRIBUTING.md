@@ -119,21 +119,27 @@ comment `/norbiai review`. A draft gets no review on push either; the same comme
 
 Two ways past a finding:
 
-1. Fix it and push. The next review drops the resolved finding from `findings`.
+1. Fix it and push. For each resolved blocker, the reviewer gives the original ID, the file, the
+   line and the reason in `fixed`. The runner checks the line against the changes since the last
+   review, including changes that restore another file to its base version. For a deletion with no
+   replacement, it checks the old line. Neon checks how the cited change corrects the problem.
 2. Show it is wrong. Comment the finding `id` and the concrete code reason (the guard or contract
    with `file:line`), and include `/norbiai review` in the same comment when no push follows. The
    reviewer verifies the reason against the code and moves the finding to `withdrawn` so later
    pushes do not raise it again.
 
 A rebuttal needs checkable evidence. "Intended", "out of scope", or a promise to fix it later
-leaves the finding active. Only comments from someone with `write` or `admin` access are read, and
+leaves the finding active. Put the finding ID and the exact `file:line` in the same comment.
+The runner checks that the cited line exists at the PR head. Neon checks the explanation.
+The runner reads only comments from someone with `write` or `admin` access, and
 only those written after the last review plus the triggering comment. A review command alone
-starts a review and supplies no evidence for a withdrawal.
+starts a review and supplies no evidence for a withdrawal. If evidence for a blocker is missing,
+the check fails and the last completed report stays on the PR.
 
 ### The reviewer
 
 NorbiAI uses `gemini-4-neon` through Antigravity CLI (`agy`) on the runner Mac. Routine reviews use
-`medium` effort. Sensitive paths, partial diffs, open blockers and `/norbiai full review` use `high`.
+`medium` effort. Sensitive paths, large diffs, open blockers and `/norbiai full review` use `high`.
 The [runner](scripts/norbiai-review.ts) lists the sensitive paths in `HIGH_EFFORT_PATHS`.
 
 The [workflow](.github/workflows/norbiai-review.yml) loads the runner, the
@@ -146,6 +152,9 @@ A review after a push inspects only the changes since the last completed review 
 previous active findings against the full current code. A rebuttal on an unchanged commit inspects
 no new diff. The first review, a rebase or base-branch merge, and `/norbiai full review` inspect
 the full pull request diff. A cancelled review or a review for an old head stops before publication.
+If a rebase removes the previous commit from the checkout and findings remain open, the runner
+tries to fetch that commit from `origin`. If it cannot, a maintainer can still give code evidence
+in a rebuttal. The runner keeps the previous report if it cannot verify a fix.
 
 The runner skips release notes, lockfiles, generated files, binary assets and changes to text alone
 in existing non-English catalogs. It reviews English text and code changes in all catalogs.
@@ -153,9 +162,15 @@ A changed file with an open finding stays in the review.
 If there are no files to review and no open findings, it posts a pass without starting `agy`.
 
 The runner supplies six lines of context on each side of a change and numbers added lines when
-they fit. If the diff exceeds 200,000 bytes even with three lines of context, the runner includes
-the smallest complete file changes first. The reviewer must inspect the omitted changes and
-recheck all open findings. For other checks, it reads only the missing lines for a specific risk.
+they fit. Each prompt has a limit of 180,000 bytes, including rules, PR details and review history.
+This leaves space for the CLI to add its own text. The runner masks known keys, bearer tokens and
+quoted credential values before it divides a diff. If three lines of context still do not fit, the
+runner reviews the changes in sections, one at a time. It keeps file changes together when possible.
+The first section also checks open findings. All sections share a 15-minute limit. Each must return
+a valid result with the unique code at the end of its prompt. A missing code or a failed section
+leaves the previous report in place.
+For a review with multiple sections, `meta.sections` gives the total and `meta.completed` gives the
+number completed. Usage includes all attempts.
 For PRs that use the template, the runner skips the verification, screenshot and council vote
 sections. It keeps the change summary, risks, exceptions and maintainer evidence.
 
@@ -170,6 +185,30 @@ replaces the general coding instructions and requests only `read_file`, `run_com
 has read-only access to the checkout. The runner denies file writes, URL access and MCP tools.
 Its own workspace hook blocks web searches, browser tools, subagents and workflows. It does
 not load the pull request's rules, skills, hooks, plugins or MCP servers.
+
+### Check NorbiAI review quality
+
+Run `bun scripts/norbiai-review-e2e.ts` to check the workflow. Run
+`bun scripts/norbiai-review-bench.ts` to verify the [20 benchmark cases](scripts/norbiai-review-cases.ts)
+and the scoring rules with scripted replies. Neither command needs a model or writes to GitHub.
+Use a checkout with the recorded Git history.
+
+The [benchmark](scripts/norbiai-review-bench.ts) reads the affected source files from each fix and
+its first parent. It adds each version of the target file to the same set of related files.
+This keeps the defect in the review scope. Each run has a separate temporary repository
+with a neutral title and no original commit messages, prior findings or expected answers.
+
+- Add `--case=34502` for one pair. By default, the benchmark reads the local runner, profile and
+  directory rules once at the start. To compare the same cases across the input reduction,
+  run with `--reviewer=bf21c48fad` and then with `--reviewer=937dc880fc`.
+- Add `--live` to use the signed-in local Neon CLI at high effort. A full benchmark uses 40
+  reviews in sequence. GitHub stays local to the test. The benchmark does not run in CI.
+- Read `.openbot-build/norbiai-review-bench-*.json`. Only a complete live run gives a score.
+  A match needs a blocker in the expected file and line range. Its text must match patterns for
+  both the trigger and the failure. The PR title alone cannot give a match.
+  `missed` lists cases without a match. `blockedAfterFix` lists fixes with any blocker.
+  `repeatedAfterFix` lists fixes that still match the original issue. Check the recorded findings
+  before you classify an alert as false. A different bug can remain, and the wording can vary.
 
 ## Security-sensitive changes
 
