@@ -34,7 +34,11 @@ function isCount(value: unknown, max: number): value is number {
 
 function isReportableDay(day: string, now: number): boolean {
   if (!DAY_PATTERN.test(day)) return false;
-  return day <= accountActivityDay(now) && day >= accountActivityDay(now - MAX_SERVER_USAGE_AGE_DAYS * DAY_MS);
+  const today = accountActivityDay(now);
+  const oldest = new Date(Date.parse(`${today}T00:00:00Z`) - MAX_SERVER_USAGE_AGE_DAYS * DAY_MS)
+    .toISOString()
+    .slice(0, 10);
+  return day <= today && day >= oldest;
 }
 
 function readClients(value: unknown): ServerUsageClients | null {

@@ -198,6 +198,20 @@ async function main() {
       readServerUsageReport({ ...valid, aiTasks: 1.5 }, NOON_25TH) === null &&
       readServerUsageReport({ ...valid, activeMembers: "2" }, NOON_25TH) === null,
   );
+  const dstBoundaries = [
+    { now: "2026-11-01T22:30:00Z", oldest: "2026-10-17", expired: "2026-10-16" },
+    { now: "2026-03-31T22:30:00Z", oldest: "2026-03-17", expired: "2026-03-16" },
+  ];
+  for (const { now, oldest, expired } of dstBoundaries) {
+    const at = Date.parse(now);
+    const retained = readServerUsageReport({ ...valid, day: oldest }, at);
+    const tooOld = readServerUsageReport({ ...valid, day: expired }, at);
+    check(
+      `the 15-day report window follows Warsaw dates across the clock change at ${now}`,
+      retained !== null && tooOld === null,
+      { retained, tooOld },
+    );
+  }
   check(
     "the app counts are optional, an unknown app is ignored, and a bad count refuses the report",
     JSON.stringify(readServerUsageReport(valid, NOON_25TH)?.clients) === "{}" &&

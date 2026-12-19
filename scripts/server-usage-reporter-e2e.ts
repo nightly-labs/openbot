@@ -191,6 +191,32 @@ async function main() {
     );
     await run(old.reporter.stop());
 
+    const dstBoundaries = [
+      { now: "2026-11-01T22:30:00Z", oldest: "2026-10-18", expired: "2026-10-17" },
+      { now: "2026-03-31T22:30:00Z", oldest: "2026-03-18", expired: "2026-03-17" },
+    ];
+    for (const { now, oldest, expired } of dstBoundaries) {
+      const path = join(directory, `retention-${oldest}.json`);
+      await writeFile(
+        path,
+        JSON.stringify({
+          version: 1,
+          days: {
+            [expired]: { aiTasks: 1, members: [] },
+            [oldest]: { aiTasks: 2, members: [] },
+          },
+        }),
+      );
+      const backlog = harness(path, Date.parse(now));
+      await run(backlog.reporter.start());
+      check(
+        `the oldest retained Warsaw day is sent across the clock change at ${now}`,
+        JSON.stringify(backlog.sent.map(({ day }) => day)) === JSON.stringify([oldest]),
+        backlog.sent,
+      );
+      await run(backlog.reporter.stop());
+    }
+
     const broken = join(directory, "broken.json");
     await writeFile(broken, "{");
     const recovered = harness(broken, NOON_23RD);
