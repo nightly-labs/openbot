@@ -153,7 +153,7 @@ function toolDefinitions(catalog: typeof BUILTIN_TOOL_CATALOG) {
     },
     {
       name: "tool_describe",
-      description: "Load missing schemas and guidance together. Pass up to ten qualified names or one name.",
+      description: "Load schemas and guidance for up to ten qualified names or one name. Repeat for remainingNames.",
       shape: describeShape,
     },
     {
@@ -631,11 +631,40 @@ export function namesInSearch(params: DynamicToolCallParams, names: readonly str
   });
 }
 
-function toolGuidanceFor(entries: readonly (typeof BUILTIN_TOOL_CATALOG)[number][]): string[] {
+type CatalogEntry = (typeof BUILTIN_TOOL_CATALOG)[number];
+
+function toolGuidanceFor(entries: readonly CatalogEntry[]): string[] {
   return [...new Set(entries.flatMap((entry) => toolGuidance(entry.namespace, entry.tool)))];
 }
 
-export function discoverTools(params: DynamicToolCallParams, provider: AgentProviderId) {
+const CODEX_DISCOVERY_BYTES = 40_000;
+
+type DiscoveryPage<T> = T & { remainingNames?: string[]; next?: string };
+
+function discoveryBatch<T extends object>(
+  provider: AgentProviderId,
+  entries: readonly CatalogEntry[],
+  build: (batch: readonly CatalogEntry[]) => T,
+): DiscoveryPage<T> {
+  let result: DiscoveryPage<T> = build(entries);
+  if (provider !== "codex") return result;
+  let count = entries.length;
+  while (count > 1 && Buffer.byteLength(JSON.stringify(result)) > CODEX_DISCOVERY_BYTES) {
+    count--;
+    result = {
+      ...build(entries.slice(0, count)),
+      remainingNames: entries.slice(count).map((entry) => entry.name),
+      next: "Call openbot.tool_describe with remainingNames as names to get the next schemas.",
+    };
+  }
+  return result;
+}
+
+export function discoverTools(
+  params: DynamicToolCallParams,
+  provider: AgentProviderId,
+  mcp?: { deferredNote: () => string | null; signIns: readonly DynamicRecord[] },
+) {
   const catalog = catalogFor(provider);
   if (params.tool === "tool_search") {
     const search = searchTerms(params);
@@ -674,25 +703,29 @@ export function discoverTools(params: DynamicToolCallParams, provider: AgentProv
         found.push({ entry: BROWSER_SCRIPT_TOOL, strong: true });
       ready.add(BROWSER_SCRIPT_TOOL);
     }
-    const tools = found.map(({ entry }) =>
-      ready.has(entry)
-        ? { name: entry.name, description: entry.description, inputSchema: entry.inputSchema }
-        : { name: entry.name, description: entry.description.slice(0, 180) },
-    );
-    const guidance = toolGuidanceFor([...ready]);
-    const result = {
-      ...(ready.size > 0 ? { call: CALL_NOTE } : {}),
-      tools,
-      ...(guidance.length > 0 ? { guidance } : {}),
-    };
-    return workflowSearch || found.some(({ entry }) => entry.namespace === OPENBOT_BROWSER_NAMESPACE)
-      ? result
-      : { ...result, note: BROWSER_SEARCH_NOTE };
+    const mcpTools = mcp?.deferredNote();
+    const browserNote = !workflowSearch && !found.some(({ entry }) => entry.namespace === OPENBOT_BROWSER_NAMESPACE);
+    return discoveryBatch(provider, [...ready], (batch) => {
+      const tools = found.map(({ entry }) =>
+        batch.includes(entry)
+          ? { name: entry.name, description: entry.description, inputSchema: entry.inputSchema }
+          : { name: entry.name, description: entry.description.slice(0, 180) },
+      );
+      const guidance = toolGuidanceFor(batch);
+      return {
+        ...(batch.length > 0 ? { call: CALL_NOTE } : {}),
+        tools,
+        ...(guidance.length > 0 ? { guidance } : {}),
+        ...(browserNote ? { note: BROWSER_SEARCH_NOTE } : {}),
+        ...(mcpTools ? { mcpTools } : {}),
+        ...(mcp?.signIns.length ? { mcpServers: mcp.signIns } : {}),
+      };
+    });
   }
   const parsed = describeSchema.safeParse(params.arguments);
   if (!parsed.success) throw new Error(sourceText("error.agent.toolRequestInvalid"));
   const names = [...new Set([...(parsed.data.names ?? []), ...(parsed.data.name ? [parsed.data.name] : [])])];
-  const entries = new Set<(typeof catalog)[number]>();
+  const entries = new Set<CatalogEntry>();
   const notFound: string[] = [];
   for (const name of names) {
     const entry = catalogEntry(catalog, name);
@@ -700,12 +733,14 @@ export function discoverTools(params: DynamicToolCallParams, provider: AgentProv
     else notFound.push(name);
   }
   if (entries.size === 0) throw new UnknownToolNamesError(notFound);
-  return {
+  const mcpTools = mayNameMcpTool(notFound) ? mcp?.deferredNote() : null;
+  return discoveryBatch(provider, [...entries], (batch) => ({
     call: CALL_NOTE,
-    tools: [...entries].map(({ name, description, inputSchema }) => ({ name, description, inputSchema })),
-    guidance: toolGuidanceFor([...entries]),
+    tools: batch.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })),
+    guidance: toolGuidanceFor(batch),
     ...(notFound.length > 0 ? { notFound, note: unknownToolNamesText(notFound) } : {}),
-  };
+    ...(mcpTools ? { mcpTools } : {}),
+  }));
 }
 
 function isDiscoveryTool(name: string): boolean {

@@ -1005,7 +1005,12 @@ export class OpenBotToolRouter {
               let result: ReturnType<typeof discoverTools>;
               try {
                 this.#requireAgent(agentId);
-                result = discoverTools(params, client.provider);
+                const signIns = yield* this.#searchSignIns(agentId, params);
+                if (request.signal?.aborted || !client.running) return;
+                result = discoverTools(params, client.provider, {
+                  signIns,
+                  deferredNote: () => this.#deferredMcpNote(client, threadId),
+                });
               } catch (error) {
                 client.respond(
                   request.id,
@@ -1020,18 +1025,7 @@ export class OpenBotToolRouter {
                 return;
               }
               if (givesBrowserSchemas(result)) this.#browserSchemasGiven.add(params.threadId);
-              const signIns = yield* this.#searchSignIns(agentId, params);
-              if (request.signal?.aborted || !client.running) return;
-              const deferredMcp =
-                params.tool === "tool_search" ||
-                ("notFound" in result && Array.isArray(result.notFound) && mayNameMcpTool(result.notFound))
-                  ? this.#deferredMcpNote(client, threadId)
-                  : null;
-              const found = deferredMcp ? { ...result, mcpTools: deferredMcp } : result;
-              client.respond(
-                request.id,
-                openBotToolResult(signIns.length > 0 ? { ...found, mcpServers: signIns } : found),
-              );
+              client.respond(request.id, openBotToolResult(result));
               return;
             }
             if (params.tool === "tool_call") {
