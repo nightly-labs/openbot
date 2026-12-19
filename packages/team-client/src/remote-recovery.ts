@@ -3,7 +3,7 @@ import { TEAM_API_ROUTES } from "@openbot/contracts/team-api-routes";
 import { SIDEBAR_FOLDERS_ROUTES } from "@openbot/contracts/team-protocol/sidebar-folders-v1";
 import { type SourceMessages, sourceText } from "@openbot/i18n/source";
 import { errorReference } from "@openbot/user-errors/reference";
-import { Effect, Result, Schema } from "effect";
+import { Effect, Result, Schema, Semaphore } from "effect";
 import { HOST_PRESENCE_OFFLINE_RETRY_MS } from "./account-live-presence";
 import { type ClientTimer, clientRuntime } from "./client-runtime";
 import { runTeamEffect } from "./effect-boundary";
@@ -527,6 +527,27 @@ export const resyncRemoteConversations = Effect.fn("RemoteRecovery.resyncConvers
 });
 
 const REMOTE_ANSWER_IDLE_MAX_MILLISECONDS = 60_000;
+
+export function createLegacyDownloadQueue() {
+  const slots = new Map<string, { lock: Semaphore.Semaphore; users: number }>();
+  return <A, E, R>(hostId: string, size: number, download: Effect.Effect<A, E, R>) => {
+    const key = JSON.stringify([hostId, size]);
+    return Effect.acquireUseRelease(
+      Effect.sync(() => {
+        const slot = slots.get(key) ?? { lock: Semaphore.makeUnsafe(1), users: 0 };
+        slot.users += 1;
+        slots.set(key, slot);
+        return slot;
+      }),
+      (slot) => slot.lock.withPermit(download),
+      (slot) =>
+        Effect.sync(() => {
+          slot.users -= 1;
+          if (slot.users === 0) slots.delete(key);
+        }),
+    );
+  };
+}
 
 export function startRemoteRequestDeadline(
   timeoutMs: number,
