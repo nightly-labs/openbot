@@ -580,12 +580,14 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       agentId: null,
     },
   ];
+  let browserProfileAccess = true;
   const computerUseState = (): ComputerUseState => {
     const permissions = (["screen-recording", "accessibility"] as const).map((id) => ({
       id,
       granted: grantedComputerUsePermissions.has(id),
     }));
     return {
+      browserProfileAccess,
       status: permissions.every(({ granted }) => granted) ? "ready" : "permissions-required",
       permissions,
       message: null,
@@ -1796,6 +1798,10 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     },
     computerUse: {
       getState: async () => computerUseState(),
+      setBrowserProfileAccess: async (enabled) => {
+        browserProfileAccess = enabled;
+        return computerUseState();
+      },
       hasScreenRecordingAccess: async () => grantedComputerUsePermissions.has("screen-recording"),
       reopenPermissionPane: async () => undefined,
       openPermissionPane: async (permission) => {

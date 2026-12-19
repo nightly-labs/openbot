@@ -23,6 +23,7 @@ import {
   RefreshCw,
   SettingsSection,
   Skeleton,
+  SwitchField,
   TriangleAlert,
 } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
@@ -57,6 +58,8 @@ export function ComputerUseSetup(props: ComputerUseSetupProps) {
   const { t, errorMessage } = useText();
   const [state, setState] = createSignal<ComputerUseState | null>(null);
   const [loading, setLoading] = createSignal(false);
+  const [savingAccess, setSavingAccess] = createSignal(false);
+  const [accessError, setAccessError] = createSignal(false);
   const [busyPermission, setBusyPermission] = createSignal<MacPermissionId | null>(null);
   const [restarting, setRestarting] = createSignal(false);
   const [restartError, setRestartError] = createSignal<string | null>(null);
@@ -68,7 +71,7 @@ export function ComputerUseSetup(props: ComputerUseSetupProps) {
   const permissions = () => state()?.permissions ?? [];
 
   async function loadState(): Promise<void> {
-    if (loading()) return;
+    if (loading() || savingAccess()) return;
     setLoading(true);
     setError(null);
     try {
@@ -83,6 +86,20 @@ export function ComputerUseSetup(props: ComputerUseSetupProps) {
     }
   }
 
+  async function changeBrowserProfileAccess(enabled: boolean): Promise<void> {
+    if (savingAccess() || loading() || busyPermission()) return;
+    setSavingAccess(true);
+    setAccessError(false);
+    try {
+      const next = await computerUsePort().computerUse.setBrowserProfileAccess(enabled);
+      if (!disposed) setState(next);
+    } catch {
+      if (!disposed) setAccessError(true);
+    } finally {
+      if (!disposed) setSavingAccess(false);
+    }
+  }
+
   function markStillMissing(next: ComputerUseState): void {
     const attempts = grantAttempts();
     const missing =
@@ -93,7 +110,7 @@ export function ComputerUseSetup(props: ComputerUseSetupProps) {
   }
 
   async function openPermission(permission: MacPermissionId): Promise<void> {
-    if (busyPermission()) return;
+    if (busyPermission() || savingAccess()) return;
     if (!permissions().some((entry) => entry.id === permission && entry.granted)) {
       setGrantAttempts((attempts) => new Set(attempts).add(permission));
     }
@@ -273,6 +290,26 @@ export function ComputerUseSetup(props: ComputerUseSetupProps) {
             <AlertDescription>{t("computerUse.ready.description")}</AlertDescription>
           </AlertContent>
         </Alert>
+      </Show>
+
+      <Show when={props.variant === "settings" && (state()?.status === "ready" || state()?.browserProfileAccess)}>
+        <ItemGroup class="settings-modal-card computer-use-card">
+          <SwitchField
+            data-settings-row="computerUse.browserProfileAccess.title"
+            checked={state()?.browserProfileAccess === true}
+            disabled={savingAccess() || loading() || busyPermission() !== null}
+            onChange={(enabled) => void changeBrowserProfileAccess(enabled)}
+            label={t("computerUse.browserProfileAccess.title")}
+            description={t("computerUse.browserProfileAccess.description")}
+          />
+        </ItemGroup>
+        <Show when={accessError()}>
+          <Alert tone="danger" class="computer-use-alert" role="alert">
+            <AlertContent>
+              <AlertDescription>{t("settings.preferences.saveFailed")}</AlertDescription>
+            </AlertContent>
+          </Alert>
+        </Show>
       </Show>
 
       <Show when={error() && showPermissions()}>

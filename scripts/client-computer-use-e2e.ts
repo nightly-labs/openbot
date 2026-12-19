@@ -209,6 +209,8 @@ async function main() {
       listed.success &&
         listedText.includes("list_windows") &&
         listedText.includes("click") &&
+        listedText.includes("browser_prepare") &&
+        listedText.includes("get_browser_state") &&
         !/^(set_config|start_session|end_session|agent_display|check_for_update):/mu.test(listedText) &&
         asked.length === 0,
       { listed: summary(listed), lines: listedText.split("\n").length },

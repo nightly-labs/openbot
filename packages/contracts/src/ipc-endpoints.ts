@@ -1200,6 +1200,7 @@ export const IPC_ENDPOINTS = {
   },
   computerUse: {
     getState: request<undefined, ComputerUseState>()("computer-use:get-state"),
+    setBrowserProfileAccess: request<boolean, ComputerUseState>()("computer-use:set-browser-profile-access"),
     hasScreenRecordingAccess: request<undefined, boolean>()("computer-use:has-screen-recording-access"),
     reopenPermissionPane: request<MacPermissionId, void>()("computer-use:reopen-permission-pane"),
     openPermissionPane: request<MacPermissionId, ComputerUseState>()("computer-use:open-permission-pane"),

@@ -282,6 +282,33 @@ session is live. When the agent has named no window yet, no rim shows. OpenBot n
 front window as a guess: on a shared desktop that is often the user's own window, also on another
 display (#17288).
 
+### Signed-in Chrome profiles
+
+Open the Chrome window for the account and tell the agent which window or account to use.
+The OpenBot browser stays the default for other sites. The Chrome extension keeps its own
+tab sharing and approval rules.
+
+**Use signed-in browser profiles** in Settings > Computer Use is on by default. Only the main
+window on the computer that runs Chrome can change it. The main process saves the choice in
+`cua-driver-home/openbot-browser-profile-access.json`. A missing file uses the default.
+An unreadable or invalid file gives no access. Each change restarts the driver. Only a new
+daemon can receive the `--grant existing-profile` option. The driver stays in standard mode.
+A restart closes active Computer Use connections. The provider receives the usual tool refresh
+to reconnect its MCP proxy.
+
+The grant applies to all agents with Computer Use on this computer, including an agent that
+the user lets operate this computer through `user_computer`. A joined server cannot change the
+switch. The agent uses `get_browser_state` and follows the driver's setup request for
+`browser_prepare` with the same process, window and session and the `existing_profile` strategy.
+The driver can enable remote debugging in Chrome. It checks which process owns the connection.
+The agent must stop on refusal. Turning the switch off closes the connection and prevents a new
+attachment. It does not sign the user out.
+
+On macOS, run `bun run prepare:cua-driver` and `bun scripts/computer-use-chrome-e2e.ts`.
+The check opens a temporary Chrome profile with a local test sign-in. It checks refusal, access,
+persistence and revocation. Add `--allow-mutations` to let the driver enable remote debugging
+in the test window. The report is `.openbot-build/computer-use-chrome/report.json`.
+
 ### One session for each agent
 
 Each agent gets its own MCP configuration (`mcpServerConfig(agentId)`) and its own tap socket

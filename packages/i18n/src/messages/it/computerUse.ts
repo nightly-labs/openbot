@@ -20,6 +20,9 @@ export const messages = {
   "computerUse.unavailable.title": "Controllo del computer: non ancora disponibile",
   "computerUse.permissions.title": "Autorizzazioni di sistema",
   "computerUse.permissions.description": "Le autorizzazioni sono gestite da macOS.",
+  "computerUse.browserProfileAccess.title": "Usa i profili del browser con accesso effettuato",
+  "computerUse.browserProfileAccess.description":
+    "Tutti gli agenti autorizzati a usare questo computer possono accedere ai tuoi account in Chrome e negli altri browser supportati tramite il debug remoto. La modifica riavvia l’uso del computer.",
   "computerUse.ready.title": "Controllo del computer pronto",
   "computerUse.ready.description":
     "OpenBot può vedere e usare le app su questo computer. Questo sistema non richiede altri permessi.",

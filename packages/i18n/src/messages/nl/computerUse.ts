@@ -20,6 +20,9 @@ export const messages = {
   "computerUse.unavailable.title": "Computerbesturing is nog niet beschikbaar",
   "computerUse.permissions.title": "Systeemmachtigingen",
   "computerUse.permissions.description": "macOS beheert de machtigingen.",
+  "computerUse.browserProfileAccess.title": "Aangemelde browserprofielen gebruiken",
+  "computerUse.browserProfileAccess.description":
+    "Alle agents die deze computer mogen bedienen, kunnen via foutopsporing op afstand je accounts in Chrome en andere ondersteunde browsers gebruiken. Als je deze instelling wijzigt, start de computerbediening opnieuw.",
   "computerUse.ready.title": "Computerbesturing is klaar",
   "computerUse.ready.description":
     "OpenBot kan apps op deze computer zien en bedienen. Dit systeem vraagt geen extra machtiging.",

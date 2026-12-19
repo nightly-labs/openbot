@@ -20,6 +20,9 @@ export const messages = {
   "computerUse.unavailable.title": "التحكم في الحاسوب غير متاح بعد",
   "computerUse.permissions.title": "أذونات النظام",
   "computerUse.permissions.description": "يدير macOS الأذونات.",
+  "computerUse.browserProfileAccess.title": "استخدام ملفات المتصفح المسجّل دخولها",
+  "computerUse.browserProfileAccess.description":
+    "يمكن لجميع الوكلاء الذين لديهم إذن استخدام هذا الكمبيوتر الوصول إلى حساباتك في Chrome والمتصفحات المدعومة الأخرى عبر تصحيح الأخطاء عن بُعد. يؤدي تغيير هذا الإعداد إلى إعادة تشغيل ميزة استخدام الكمبيوتر.",
   "computerUse.ready.title": "التحكم في الحاسوب جاهز",
   "computerUse.ready.description":
     "يمكن لـ OpenBot رؤية التطبيقات على هذا الحاسوب والتفاعل معها. لا يطلب هذا النظام أي إذن إضافي.",

@@ -19,6 +19,9 @@ export const messages = defineMessages("computerUse", {
   "computerUse.unavailable.title": "Computer Use isn’t available yet",
   "computerUse.permissions.title": "System permissions",
   "computerUse.permissions.description": "Permissions are managed by macOS.",
+  "computerUse.browserProfileAccess.title": "Use signed-in browser profiles",
+  "computerUse.browserProfileAccess.description":
+    "All agents with Computer Use on this computer can use remote debugging to access your accounts in Chrome and other supported browsers. Changing this setting restarts Computer Use.",
   "computerUse.ready.title": "Computer Use is ready",
   "computerUse.ready.description":
     "OpenBot can see and interact with apps on this computer. This system asks for no extra permission.",
