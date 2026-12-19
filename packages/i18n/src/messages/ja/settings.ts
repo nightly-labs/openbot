@@ -1079,6 +1079,10 @@ export const messages = {
   "settings.transfer.import.title": "このサーバーにインポート",
   "settings.transfer.import.lede":
     "別のサーバーからエクスポートしたファイルを選択してください。ファイル名は .zip で終わります。",
+  "settings.transfer.unconfirmed": "転送の完了を確認できません",
+  "settings.transfer.checkBeforeRetry":
+    "サーバーがまだエージェントを追加している可能性があります。重複を防ぐため、もう一度転送する前にサーバーを確認してください。",
+  "settings.transfer.checkServer": "サーバーを確認",
   "settings.transfer.import.choose": "ファイルを選択…",
   "settings.transfer.import.reading": "ファイルを読み込んでいます…",
   "settings.transfer.upload.label": "サーバーへのアップロード",

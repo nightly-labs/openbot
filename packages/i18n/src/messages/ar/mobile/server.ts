@@ -2513,6 +2513,10 @@ export const messages = {
   "mobile.server.transfer.exportAgain": "التصدير مجددًا",
   "mobile.server.transfer.importLede":
     "اختر الملف الذي صدّرته من الخادم الآخر. ينتهي بـ .zip ويجب أن يكون أقل من 100 MB.",
+  "mobile.server.transfer.unconfirmed": "لم يتأكد اكتمال النقل",
+  "mobile.server.transfer.checkBeforeRetry":
+    "قد يستمر الخادم في إضافة الوكلاء. تحقق من الخادم قبل تكرار النقل لتجنب إنشاء نسخ مكررة من الوكلاء.",
+  "mobile.server.transfer.checkServer": "تحقق من الخادم",
   "mobile.server.transfer.choose": "اختيار ملف",
   "mobile.server.transfer.reading": "جارٍ قراءة الملف…",
   "mobile.server.transfer.sending": "جارٍ إرسال الملف… {percent}%",

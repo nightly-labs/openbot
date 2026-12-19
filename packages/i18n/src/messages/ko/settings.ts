@@ -1060,6 +1060,10 @@ export const messages = {
   "settings.transfer.export.again": "다시 내보내기",
   "settings.transfer.import.title": "이 서버로 가져오기",
   "settings.transfer.import.lede": "다른 서버에서 내보낸 파일을 선택해요. 확장자는 .zip이에요.",
+  "settings.transfer.unconfirmed": "전송 완료를 확인할 수 없어요",
+  "settings.transfer.checkBeforeRetry":
+    "서버에서 아직 에이전트를 추가하고 있을 수 있어요. 에이전트가 중복되지 않도록 다시 전송하기 전에 서버를 확인해 주세요.",
+  "settings.transfer.checkServer": "서버 확인",
   "settings.transfer.import.choose": "파일 선택…",
   "settings.transfer.import.reading": "파일을 읽는 중…",
   "settings.transfer.upload.label": "서버로 업로드",

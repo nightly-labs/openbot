@@ -38,7 +38,7 @@ export interface CopyAgentsServer {
   appearance?: ServerAppearance | null | undefined;
 }
 
-export type CopyAgentsPhase = "idle" | "copying" | "done";
+export type CopyAgentsPhase = "idle" | "copying" | "unconfirmed" | "done";
 
 export interface CopyAgentsDialogProps {
   servers: readonly CopyAgentsServer[];
@@ -56,6 +56,7 @@ export interface CopyAgentsDialogProps {
   includeFiles: boolean;
   onIncludeFilesChange: (includeFiles: boolean) => void;
   onCopy: (agentIds: string[]) => void;
+  onCheckServer?: () => void;
   onOpenServer?: (() => void) | undefined;
   onClose: () => void;
 }
@@ -92,7 +93,9 @@ export function CopyAgentsDialog(props: CopyAgentsDialogProps) {
     const progress = uploading();
     return progress ? progress.sent < progress.total : false;
   };
-  const done = () => props.phase === "done";
+  const unconfirmed = () => props.phase === "unconfirmed";
+  const done = () => props.phase === "done" || unconfirmed();
+  const locked = () => busy() || unconfirmed();
   const from = () => props.servers.find((server) => server.id === props.fromId) ?? null;
   const to = () => props.servers.find((server) => server.id === props.toId) ?? null;
   const toggle = (agentId: string, include: boolean) => {
@@ -129,7 +132,7 @@ export function CopyAgentsDialog(props: CopyAgentsDialogProps) {
                     label={t("settings.transfer.copy.from")}
                     servers={props.servers}
                     value={from()}
-                    disabled={busy()}
+                    disabled={locked()}
                     onChange={props.onFromChange}
                     mount={mount()}
                   />
@@ -154,7 +157,7 @@ export function CopyAgentsDialog(props: CopyAgentsDialogProps) {
                               <Checkbox
                                 id={`${id}-all`}
                                 checked={allChecked()}
-                                disabled={busy()}
+                                disabled={locked()}
                                 onChange={(event) =>
                                   setExcluded(
                                     event.currentTarget.checked
@@ -176,7 +179,7 @@ export function CopyAgentsDialog(props: CopyAgentsDialogProps) {
                                 <Checkbox
                                   id={`${id}-${agent.id}`}
                                   checked={!excluded().has(agent.id)}
-                                  disabled={busy()}
+                                  disabled={locked()}
                                   onChange={(event) => toggle(agent.id, event.currentTarget.checked)}
                                 />
                                 <AgentName agent={agent} />
@@ -197,7 +200,7 @@ export function CopyAgentsDialog(props: CopyAgentsDialogProps) {
                     label={t("settings.transfer.copy.to")}
                     servers={props.servers}
                     value={to()}
-                    disabled={busy()}
+                    disabled={locked()}
                     onChange={props.onToChange}
                     mount={mount()}
                   />
@@ -207,7 +210,14 @@ export function CopyAgentsDialog(props: CopyAgentsDialogProps) {
                         class="storage-rows copy-agents-list"
                         aria-label={t("settings.transfer.copy.agentsOn", { server: server().name })}
                       >
-                        <Show when={props.toAgents} fallback={<Loading />}>
+                        <Show
+                          when={props.toAgents}
+                          fallback={
+                            <Show when={!unconfirmed() || !props.loadError}>
+                              <Loading />
+                            </Show>
+                          }
+                        >
                           {(toAgents) => (
                             <>
                               <Show when={!done()}>
@@ -223,6 +233,9 @@ export function CopyAgentsDialog(props: CopyAgentsDialogProps) {
                                     </li>
                                   )}
                                 </For>
+                              </Show>
+                              <Show when={unconfirmed() && toAgents().length === 0}>
+                                <Empty />
                               </Show>
                               <For each={toAgents()}>
                                 {(agent) => (
@@ -251,7 +264,16 @@ export function CopyAgentsDialog(props: CopyAgentsDialogProps) {
                   />
                 </ItemGroup>
               </Show>
-              <Show when={props.loadError}>
+              <Show when={unconfirmed()}>
+                <TransferAlert
+                  title={t("settings.transfer.unconfirmed")}
+                  description={t("settings.transfer.checkBeforeRetry")}
+                />
+              </Show>
+              <Show when={unconfirmed() && props.loadError}>
+                <p role="alert">{t("settings.transfer.copy.loadFailed")}</p>
+              </Show>
+              <Show when={!unconfirmed() && props.loadError}>
                 {(message) => <TransferAlert title={t("settings.transfer.copy.loadFailed")} description={message()} />}
               </Show>
               <Show when={props.error}>
@@ -261,13 +283,15 @@ export function CopyAgentsDialog(props: CopyAgentsDialogProps) {
               <Show
                 when={doneResult()}
                 fallback={
-                  <NotMoved
-                    text={
-                      props.includeFiles
-                        ? "settings.transfer.copy.notCopied"
-                        : "settings.transfer.copy.notCopiedNoFiles"
-                    }
-                  />
+                  <Show when={!unconfirmed()}>
+                    <NotMoved
+                      text={
+                        props.includeFiles
+                          ? "settings.transfer.copy.notCopied"
+                          : "settings.transfer.copy.notCopiedNoFiles"
+                      }
+                    />
+                  </Show>
                 }
               >
                 {(result) => <CopyResult result={result()} server={to()?.name ?? ""} />}
@@ -298,7 +322,14 @@ export function CopyAgentsDialog(props: CopyAgentsDialogProps) {
                 <Button type="button" variant={doneVariant()} onClick={() => props.onClose()}>
                   {t("common.done")}
                 </Button>
-                <Show when={props.onOpenServer}>
+                <Show when={unconfirmed() && props.onCheckServer} keyed>
+                  {(check) => (
+                    <Button type="button" loading={readingDestination()} onClick={check}>
+                      {t("settings.transfer.checkServer")}
+                    </Button>
+                  )}
+                </Show>
+                <Show when={!unconfirmed() && props.onOpenServer}>
                   {(open) => (
                     <Button type="button" onClick={() => open()()}>
                       {t("settings.transfer.copy.open", { server: to()?.name ?? "" })}
@@ -417,10 +448,13 @@ function CopyResult(props: { result: InstanceTransferResult; server: string }) {
   return (
     <>
       <p class="agent-import-done copy-agents-done" role="status">
-        <Show when={props.result.agents.length > 0}>
+        <Show when={(props.result.importedCount ?? props.result.agents.length) > 0}>
           <CircleCheck class="agent-import-done-icon" aria-hidden="true" />
         </Show>
-        {t("settings.transfer.copy.done", { count: props.result.agents.length, server: props.server })}
+        {t("settings.transfer.copy.done", {
+          count: props.result.importedCount ?? props.result.agents.length,
+          server: props.server,
+        })}
       </p>
       <Show when={props.result.signIn.length > 0}>
         <TransferNotes

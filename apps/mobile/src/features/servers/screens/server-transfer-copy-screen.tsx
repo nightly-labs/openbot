@@ -1,6 +1,7 @@
 import { AGENT_IMPORT_LIMITS, type RemoteInstanceTransferResult } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { copiedTransferUpload } from "@openbot/team-client/team-api-requests";
+import { isTransferConnectionError } from "@openbot/user-errors";
 import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
@@ -10,7 +11,7 @@ import { showFailureAlert } from "@/features/analytics/failure-reports";
 import { useQueryScope } from "@/features/auth/context/mobile-session-context";
 import { agentContents, IncludeRow, toggledKeys } from "@/features/servers/components/import-parts";
 import { ServerLoadFailedView } from "@/features/servers/components/server-load-failed-view";
-import { TransferResult } from "@/features/servers/screens/server-transfer-import-screen";
+import { TransferResult, UnconfirmedTransfer } from "@/features/servers/screens/server-transfer-import-screen";
 import { TransferUnavailablePage } from "@/features/servers/screens/server-transfer-screen";
 import {
   SettingsContent,
@@ -48,6 +49,7 @@ export function ServerTransferCopyScreen() {
   const [files, setFiles] = useState(true);
   const [phase, setPhase] = useState<Phase>("idle");
   const [progress, setProgress] = useState<number | null>(null);
+  const [unconfirmedServer, setUnconfirmedServer] = useState<string | null>(null);
   const [result, setResult] = useState<{ server: string; value: RemoteInstanceTransferResult } | null>(null);
 
   const source = useQuery({
@@ -75,6 +77,8 @@ export function ServerTransferCopyScreen() {
       closed.current = true;
     };
   }, []);
+
+  if (unconfirmedServer) return <UnconfirmedTransfer serverId={unconfirmedServer} />;
 
   if (result)
     return (
@@ -147,6 +151,11 @@ export function ServerTransferCopyScreen() {
       void haptics.notification("success");
     } catch (caught) {
       if (closed.current) return;
+      if (token && isTransferConnectionError(caught)) {
+        token = null;
+        setUnconfirmedServer(to.id);
+        return;
+      }
       showFailureAlert(
         caught,
         "team",

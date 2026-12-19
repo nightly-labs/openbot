@@ -31,6 +31,7 @@ import {
 } from "@openbot/contracts/team-protocol/instance-transfer-v1";
 import type { AppTranslate } from "@openbot/i18n";
 import { sourceText } from "@openbot/i18n/source";
+import { isTransferConnectionError } from "@openbot/user-errors";
 import { Effect } from "effect";
 import { app, type BrowserWindow, dialog, type OpenDialogOptions, type SaveDialogOptions, shell } from "electron";
 import { runCauseEffect } from "../../backend/effect-boundary";
@@ -214,7 +215,9 @@ export function instanceTransferIpcHandlers({
     );
     return resolveRemoteInstanceTransferResult(
       result,
-      await runCauseEffect(remoteServers.request(serverId, TEAM_API_ROUTES.agents.all, decodeAgentSummaries)),
+      await runCauseEffect(remoteServers.request(serverId, TEAM_API_ROUTES.agents.all, decodeAgentSummaries)).catch(
+        () => [],
+      ),
     );
   };
 
@@ -272,7 +275,13 @@ export function instanceTransferIpcHandlers({
       };
       const result = await routeToServer(serverId, {
         local: () => runCauseEffect(instanceTransfer.apply(input)),
-        remote: (target) => applyRemote(input, target),
+        remote: (target) =>
+          applyRemote(input, target).catch((error: unknown) => {
+            if (!isTransferConnectionError(error)) throw error;
+            throw Object.assign(new Error(sourceText("error.remote.hostDisconnected")), {
+              reference: "transfer/unconfirmed",
+            });
+          }),
       });
       const warnings = [...new Set([...exportWarnings, ...preview.warnings, ...result.warnings])];
       return { ...result, warnings: warnings.slice(0, AGENT_IMPORT_LIMITS.warnings) };

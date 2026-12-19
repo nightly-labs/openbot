@@ -1123,6 +1123,10 @@ export const messages = {
   "settings.transfer.export.again": "Eksportuj ponownie",
   "settings.transfer.import.title": "Importuj na ten serwer",
   "settings.transfer.import.lede": "Wybierz plik wyeksportowany z innego serwera. Jego nazwa kończy się na .zip.",
+  "settings.transfer.unconfirmed": "Brak potwierdzenia transferu",
+  "settings.transfer.checkBeforeRetry":
+    "Serwer może nadal dodawać agentów. Sprawdź serwer przed ponownym transferem, aby uniknąć duplikatów.",
+  "settings.transfer.checkServer": "Sprawdź serwer",
   "settings.transfer.import.choose": "Wybierz plik…",
   "settings.transfer.import.reading": "Odczytywanie pliku…",
   "settings.transfer.upload.label": "Wysyłanie na serwer",

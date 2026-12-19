@@ -1086,6 +1086,10 @@ export const messages = {
   "settings.transfer.import.title": "Importeer in deze server",
   "settings.transfer.import.lede":
     "Kies het bestand dat je van de andere server hebt geëxporteerd. Het eindigt op .zip.",
+  "settings.transfer.unconfirmed": "Overdracht niet bevestigd",
+  "settings.transfer.checkBeforeRetry":
+    "De server voegt mogelijk nog agents toe. Controleer de server voordat je de overdracht herhaalt om dubbele agents te voorkomen.",
+  "settings.transfer.checkServer": "Server controleren",
   "settings.transfer.import.choose": "Kies bestand…",
   "settings.transfer.import.reading": "Bestand lezen…",
   "settings.transfer.upload.label": "Upload naar de server",

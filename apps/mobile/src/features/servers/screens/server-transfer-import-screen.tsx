@@ -1,5 +1,10 @@
 import { agentProviderName } from "@openbot/contracts/agent-providers";
-import type { InstanceTransferPreview, RemoteInstanceTransferResult } from "@openbot/contracts/ipc";
+import type {
+  InstanceTransferPreview,
+  InstanceTransferSummary,
+  RemoteInstanceTransferResult,
+} from "@openbot/contracts/ipc";
+import { isTransferConnectionError } from "@openbot/user-errors";
 import { useLocalSearchParams } from "expo-router";
 import { Typography } from "heroui-native";
 import { useState } from "react";
@@ -9,6 +14,7 @@ import {
   confirmDuplicateNames,
   exportDate,
   IncludeRow,
+  importCount,
   NotesSection,
   toggledKeys,
   transferContents,
@@ -16,13 +22,18 @@ import {
 } from "@/features/servers/components/import-parts";
 import { pickZipFile } from "@/features/servers/model/transfer-file";
 import { TransferUnavailablePage } from "@/features/servers/screens/server-transfer-screen";
-import { SettingsContent, SettingsRow, SettingsSection } from "@/features/settings/components/settings-content";
+import {
+  SettingsContent,
+  SettingsNote,
+  SettingsRow,
+  SettingsSection,
+} from "@/features/settings/components/settings-content";
 import { useMobileWorkspace, useMobileWorkspaceActions } from "@/features/workspace/context/mobile-workspace-context";
 import { SheetSaveAction } from "@/shared/components/sheet-save-action";
 import { haptics } from "@/shared/lib/haptics";
 import { useText } from "@/shared/lib/text";
 
-type Phase = "idle" | "reading" | "review" | "importing" | "done";
+type Phase = "idle" | "reading" | "review" | "importing" | "unconfirmed" | "done";
 
 export function ServerTransferImportScreen() {
   const { t, errorMessage } = useText();
@@ -35,6 +46,8 @@ export function ServerTransferImportScreen() {
   const [result, setResult] = useState<RemoteInstanceTransferResult | null>(null);
 
   const closed = useReleaseOnClose(preview?.token ?? null, discardInstanceTransfer, serverId);
+
+  if (phase === "unconfirmed") return <UnconfirmedTransfer serverId={serverId} />;
 
   if (!canTransferServer(serverId)) return <TransferUnavailablePage serverId={serverId} />;
 
@@ -82,6 +95,10 @@ export function ServerTransferImportScreen() {
       void haptics.notification("success");
     } catch (caught) {
       setPreview(null);
+      if (isTransferConnectionError(caught)) {
+        setPhase("unconfirmed");
+        return;
+      }
       setPhase("idle");
       showFailureAlert(
         caught,
@@ -127,6 +144,51 @@ export function ServerTransferImportScreen() {
           </Typography.Paragraph>
         </SettingsRow>
       </SettingsSection>
+    </SettingsContent>
+  );
+}
+
+export function UnconfirmedTransfer({ serverId }: { serverId: string }) {
+  const { t } = useText();
+  const { servers } = useMobileWorkspace();
+  const { loadInstanceTransferSummary } = useMobileWorkspaceActions();
+  const [summary, setSummary] = useState<InstanceTransferSummary | "checking" | "failed" | null>(null);
+  const server = servers.find((item) => item.id === serverId);
+  async function check() {
+    setSummary("checking");
+    try {
+      setSummary(await loadInstanceTransferSummary(serverId));
+    } catch {
+      setSummary("failed");
+    }
+  }
+  return (
+    <SettingsContent>
+      <SettingsSection
+        title={t("mobile.server.transfer.unconfirmed")}
+        footer={t("mobile.server.transfer.checkBeforeRetry")}
+      >
+        <SettingsRow
+          disclosure={false}
+          supportingText={server?.name ?? ""}
+          disabled={summary === "checking" || !server}
+          onPress={() => void check()}
+        >
+          <Typography.Paragraph className="text-accent">
+            {summary === "checking" ? t("mobile.server.transfer.loading") : t("mobile.server.transfer.checkServer")}
+          </Typography.Paragraph>
+        </SettingsRow>
+      </SettingsSection>
+      {summary === "failed" && <SettingsNote>{t("mobile.server.transfer.loadFailed")}</SettingsNote>}
+      {summary && typeof summary === "object" && (
+        <SettingsSection title={importCount(t, "agent", summary.agents.length)}>
+          {summary.agents.map((agent) => (
+            <SettingsRow key={agent.id} disclosure={false} supportingText={agentContents(t, agent)}>
+              <Typography.Paragraph>{agent.name}</Typography.Paragraph>
+            </SettingsRow>
+          ))}
+        </SettingsSection>
+      )}
     </SettingsContent>
   );
 }

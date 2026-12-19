@@ -99,7 +99,7 @@ export function createWebInstanceTransferCalls(options: {
           : applyInstanceTransfer(request, input, timezone)
         ).pipe(Effect.mapError((error) => error.cause)),
       );
-      return resolveRemoteInstanceTransferResult(result, await options.listAgents());
+      return resolveRemoteInstanceTransferResult(result, await options.listAgents().catch(() => []));
     },
     discard: (token, serverId) =>
       runTeamEffect(

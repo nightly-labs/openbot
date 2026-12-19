@@ -1,6 +1,7 @@
 import {
   localizeSourceText,
   type SourceMessages,
+  sourceText,
   sourceTranslateFor,
   type TranslatedLocale,
 } from "@openbot/i18n/source";
@@ -94,6 +95,23 @@ export function classifyUserError(error: unknown): UserErrorKind {
   if (CUT_OFF_ANSWER.test(message)) return "cut-off";
   if (INTERRUPTED_ANSWER.test(message) && !CONTENT_FILTER_STOP.test(message)) return "interrupted";
   return "unknown";
+}
+
+export function isTransferConnectionError(error: unknown): boolean {
+  const reference = errorReference(error);
+  if (reference?.startsWith("http/4")) return false;
+  const kind = classifyUserError(error);
+  if (kind === "network" || kind === "timeout") return true;
+  const message = normalizeMessage(error);
+  return (
+    message === sourceText("error.remote.requestTimeout") ||
+    message === sourceText("error.remote.desktopRequestTimeout") ||
+    message === sourceText("error.remote.hostDisconnected") ||
+    message === sourceText("error.remote.serverDisconnected") ||
+    message === sourceText("error.remote.peerDisconnected") ||
+    message === sourceText("error.remote.iceDisconnected") ||
+    message === sourceText("error.remote.connectionDropped")
+  );
 }
 
 export function userErrorMessage(error: unknown, fallback: string, locale: TranslatedLocale = "en"): string {

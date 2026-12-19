@@ -2123,6 +2123,10 @@ export const messages = {
   "mobile.server.transfer.exportAgain": "Eksportuj ponownie",
   "mobile.server.transfer.importLede":
     "Wybierz plik wyeksportowany z innego serwera. Jego nazwa kończy się na .zip, a plik musi mieć mniej niż 100 MB.",
+  "mobile.server.transfer.unconfirmed": "Brak potwierdzenia transferu",
+  "mobile.server.transfer.checkBeforeRetry":
+    "Serwer może nadal dodawać agentów. Sprawdź serwer przed ponownym transferem, aby uniknąć duplikatów.",
+  "mobile.server.transfer.checkServer": "Sprawdź serwer",
   "mobile.server.transfer.choose": "Wybierz plik",
   "mobile.server.transfer.reading": "Odczytywanie pliku…",
   "mobile.server.transfer.sending": "Wysyłanie pliku… {percent}%",

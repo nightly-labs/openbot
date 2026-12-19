@@ -20,7 +20,8 @@ export interface ServerTransferOptions {
 }
 
 export function ServerTransferPanel(props: ServerTransferOptions & { serverId: string }) {
-  const store = createServerTransferStore(props.serverId, props.calls ?? window.openbot.instanceTransfer);
+  const calls = props.calls ?? window.openbot.instanceTransfer;
+  const store = createServerTransferStore(props.serverId, calls);
   const [copyOpen, setCopyOpen] = createSignal(false);
   const openCopy = () => (props.copy ? () => setCopyOpen(true) : undefined);
   function openCopyOptions() {
@@ -30,6 +31,7 @@ export function ServerTransferPanel(props: ServerTransferOptions & { serverId: s
     <>
       <InstanceTransferView
         screen={store.state.screen}
+        onCheckServer={() => calls.summary(props.serverId)}
         onScreenChange={(screen) => store.setScreen(screen)}
         summary={store.state.summary}
         exportPhase={store.state.exportPhase}
@@ -89,6 +91,7 @@ function ServerCopy(props: { serverId: string; options: ServerCopyOptions; onClo
       includeFiles={store.state.includeFiles}
       onIncludeFilesChange={(includeFiles) => store.setIncludeFiles(includeFiles)}
       onCopy={(agentIds) => store.copy(agentIds)}
+      onCheckServer={store.checkServer}
       onOpenServer={openServer()}
       onClose={props.onClose}
     />
