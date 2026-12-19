@@ -19,7 +19,7 @@ import type { SessionTruthTicketInput, SessionTruthTicketRead } from "../src/ser
 import type { WorkerBindings } from "../src/server/types";
 import { createWorkerHandler } from "../src/server/worker-handler";
 import { DownHostState, SourceHostState } from "./host-truth-source-worker";
-import { MeasuredAccountLive } from "./measured-account-live";
+import { MeasuredAccountLive, measuredQueries } from "./measured-account-live";
 
 export { DownHostState, MeasuredAccountLive, SourceHostState };
 
@@ -66,8 +66,28 @@ export class DownTruthAccountLive extends TruthAccountLive {
 }
 
 export class SignInStateAccountLive extends MeasuredAccountLive {
+  #socketsAtFailure: number | null = null;
+
   constructor(ctx: DurableObjectState, env: WorkerBindings) {
     super(ctx, { ...env, EXTENSION_SIGN_IN_LIST_MODE: "object" });
+  }
+
+  failNoticeRead(): number {
+    const sql = this.ctx.storage.sql;
+    const exec = sql.exec.bind(sql);
+    sql.exec = <T extends Record<string, SqlStorageValue>>(query: string, ...bindings: SqlStorageValue[]) => {
+      if (query.includes("sign_in_notice")) {
+        sql.exec = exec;
+        this.#socketsAtFailure = this.ctx.getWebSockets().length;
+        throw new Error("The notice read failed.");
+      }
+      return exec<T>(query, ...bindings);
+    };
+    return measuredQueries(this.ctx);
+  }
+
+  socketsAtFailure(): number | null {
+    return this.#socketsAtFailure;
   }
 }
 
@@ -116,6 +136,7 @@ export type ProbeRequest =
   | { op: "profile"; userId: string }
   | { op: "credits"; userId: string }
   | { op: "writes"; userId: string; objects?: ProbeObjects }
+  | { op: "cold-presence" | "notice-failure"; userId: string }
   | { op: "sign-in-requests"; userId: string; objects?: ProbeObjects }
   | { op: "access-token"; userId: string; expiresInMs: number }
   | { op: "revoke"; userId: string }
@@ -136,6 +157,9 @@ export interface ProbeResult {
   scheduled?: number;
   events?: ProbeOutboxEvent[];
   rowsWritten?: number;
+  restarted?: boolean;
+  queries?: number;
+  socketsAtFailure?: number | null;
   accessToken?: string;
   copiedToD1?: boolean;
   ticketCalls?: number;
@@ -255,6 +279,24 @@ async function probe(request: ProbeRequest, env: ProbeBindings): Promise<ProbeRe
       rowsWritten: await account.rowsWritten(),
       hostRowsWritten: await host.rowsWritten(),
     };
+  }
+  if (request.op === "cold-presence") {
+    const namespace = env.ACCOUNT_LIVE_SIGN_IN;
+    const id = namespace.idFromName(request.userId);
+    const account = namespace.get(id);
+    await account.changed(["profile"], null);
+    await account.signInRequests();
+    const restarted = await account.restart().then(
+      () => false,
+      () => true,
+    );
+    const cold = namespace.get(id);
+    await cold.presence("probe", true, Date.now());
+    return { ok: true, restarted, queries: await cold.failNoticeRead(), rowsWritten: await cold.rowsWritten() };
+  }
+  if (request.op === "notice-failure") {
+    const namespace = env.ACCOUNT_LIVE_SIGN_IN;
+    return { ok: true, socketsAtFailure: await namespace.get(namespace.idFromName(request.userId)).socketsAtFailure() };
   }
   if (request.op === "writes") {
     const namespace = request.objects === "sign-in-state" ? env.ACCOUNT_LIVE_SIGN_IN : env.ACCOUNT_LIVE_WRITES;

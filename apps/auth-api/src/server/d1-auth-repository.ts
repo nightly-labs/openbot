@@ -691,6 +691,7 @@ export class D1AuthRepository implements AuthRepository {
     ): Effect.fn.Return<AuthUser | null, AuthStoreError, AuthDatabase> {
       const tokenHash = yield* storeHash(sessionToken);
       const session = yield* this.#readSession({ tokenHash }, now, reads);
+      if (session && (yield* CheckingLiveCredential) && session.expiresAt <= Date.now()) return null;
       return session?.user ?? null;
     },
     (operation) => operation.pipe(Effect.provide(this.#layer)),

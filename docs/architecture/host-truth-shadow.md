@@ -237,6 +237,10 @@ routes) also uses the local answer cache:
   It holds no token. The value is only the time of the object answer.
 - The check stores an entry only after the object accepted the token. It never stores a refusal,
   an outage, or an answer that the object source recalled from its outage cache.
+- A live socket can use a recent outage answer that matches the token. The check never copies
+  this answer to the isolate memo. A different token or a cached deletion can be out of date.
+  In these cases the live route returns 503 with `Retry-After: 5` until it can verify the token.
+  A fresh refusal still returns 401.
 - The lookup also reads the purge mark of `host:<host ID>`. A credential revoke, a key rotation and
   a host delete go through `#hostChanged`, which purges that key before the object sync and again
   after it. So the next check in that location asks the object and gets the refusal.

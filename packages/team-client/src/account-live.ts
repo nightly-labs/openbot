@@ -20,11 +20,12 @@ import {
 } from "@openbot/contracts/account-live";
 import { decodeRemoteSessionTicket, type RemoteSessionTicket } from "@openbot/contracts/remote-control-plane";
 
+export { accountRetryAfterMs as liveRetryAfterMs } from "./account-retry-after";
+
 export const ACCOUNT_LIVE_PING_INTERVAL_MS = 45_000;
 export const ACCOUNT_LIVE_PONG_LIMIT_MS = 15_000;
 const OPEN_LIMIT_MS = 60_000;
 const INITIAL_STATE_LIMIT_MS = 20_000;
-const MAX_RETRY_AFTER_MS = 5 * 60_000;
 export const ACCOUNT_LIVE_RETRY_MIN_MS = 2_000;
 export const ACCOUNT_LIVE_RETRY_MAX_MS = 60 * 60_000;
 export const ACCOUNT_LIVE_RETRY_LIMIT = 12;
@@ -71,12 +72,6 @@ export function accountLivePresenceUrl(url: URL): string {
   const next = new URL(url);
   next.searchParams.set(ACCOUNT_LIVE_CAPS_PARAM, ACCOUNT_LIVE_PRESENCE_CAP);
   return next.toString();
-}
-
-export function liveRetryAfterMs(status: number | undefined, seconds: string | undefined): number {
-  if (status !== 429 && status !== 500 && status !== 503) return 0;
-  if (!seconds || !/^\d+$/u.test(seconds)) return 0;
-  return Math.min(Number(seconds) * 1_000, MAX_RETRY_AFTER_MS);
 }
 
 const ALL_TOPICS: ReadonlySet<AccountLiveTopic> = new Set(ACCOUNT_LIVE_TOPICS);

@@ -187,6 +187,7 @@ import {
   knownReservationFree,
   rememberReservationFree,
 } from "./hosted-absence-cache";
+import { CheckingLiveCredential } from "./live-credential";
 import { type MembershipTruth, membershipTruth } from "./membership-truth";
 import {
   clientReplicaD1,
@@ -6149,7 +6150,7 @@ export class RemoteControlPlane {
         yield* this.#assertHostHash(hostId, provided);
         return this.sessionOpen(hostId, sessionId);
       }
-      yield* this.#acceptObjectHost(hostId, provided, joined.host);
+      yield* this.#acceptObjectHost(hostId, provided, joined.host, now);
       const session = joined.sessions.get(sessionId) ?? { state: "unavailable" };
       return this.#objectSessionOpen(hostId, sessionId, session, now).pipe(Effect.provide(this.#layer));
     },
@@ -6161,17 +6162,21 @@ export class RemoteControlPlane {
     hostId: string,
     provided: string,
     answer: SourceHost,
+    checkedAt: number,
   ): Effect.fn.Return<void, RemoteFailure, RemoteDependencies> {
     if (answer.state === "unavailable") return yield* hostTruthUnavailable();
     if (answer.state !== "valid" || !machineTokenMatches(answer.host, provided)) {
+      if (answer.state === "valid" && answer.recalled && (yield* CheckingLiveCredential)) {
+        return yield* hostTruthUnavailable();
+      }
       return yield* new RemoteControlPlaneError(401, "host_unauthorized", "The host credential is invalid.");
     }
+    if (answer.recalled) return;
+    this.#hostCredentials.remember(hostId, provided, checkedAt);
     const dependencies = yield* RemoteDependencies;
-    const now = dependencies.now();
-    this.#hostCredentials.remember(hostId, provided, now);
     const hostTruth = dependencies.hostTruth;
-    if (!hostTruth || answer.recalled) return;
-    const kept = hostTruth.keepCredential(hostId, provided, now);
+    if (!hostTruth) return;
+    const kept = hostTruth.keepCredential(hostId, provided, checkedAt);
     if (dependencies.schedule) dependencies.schedule(kept);
     else yield* kept;
   });
@@ -6877,7 +6882,7 @@ export class RemoteControlPlane {
       this.#hostCredentials.remember(hostId, providedHash, checkedAt);
       return;
     }
-    yield* this.#acceptObjectHost(hostId, providedHash, yield* source.host(hostId, now));
+    yield* this.#acceptObjectHost(hostId, providedHash, yield* source.host(hostId, now), now);
   });
 
   readonly #objectHost = Effect.fn("RemoteControlPlane.objectHost")(function* (
