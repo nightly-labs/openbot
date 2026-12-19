@@ -1075,15 +1075,14 @@ interface Located {
   payment: boolean;
 }
 
-async function locate(id: number, target: ClientBrowserTarget, focus: boolean): Promise<Located> {
+async function locate(id: number, target: ClientBrowserTarget, focus: boolean, multiline = false): Promise<Located> {
   const frame = frameOf(id, target);
   const gone = `No element matches ${targetWords(target)}. Take a new snapshot.`;
-  const value: DynamicRecord = await inPage(id, pageLocate, { target, focus, interactive: INTERACTIVE }, frame).catch(
-    (error: unknown) => {
-      if (!frame || endsCommand(error)) throw error;
-      return { found: false, reason: gone };
-    },
-  );
+  const input = { target, focus, multiline, interactive: INTERACTIVE };
+  const value: DynamicRecord = await inPage(id, pageLocate, input, frame).catch((error: unknown) => {
+    if (!frame || endsCommand(error)) throw error;
+    return { found: false, reason: gone };
+  });
   if (value.found !== true) throw new BrowserCommandError("failed", isString(value.reason) ? value.reason : gone);
   const box = frame ? await frameBox(id, frame, await listFrames(id)).catch(quiet) : null;
   if (frame && !box) throw new BrowserCommandError("failed", gone);
@@ -1147,14 +1146,15 @@ async function typeText(
   await context.allow("site", url, targetWords(command.target));
   await allowFrame(url, frame, targetWords(command.target), context);
   await attachForInput(id);
-  const found = await locate(id, command.target, false);
+  const multiline = /[\r\n]/u.test(command.text);
+  const found = await locate(id, command.target, false, multiline);
   const site = frameSite(frame, url);
   if (found.password) await context.allow("password", site, found.label);
   else if (found.payment) await context.allow("payment", site, found.label);
   if (looksLikeGrant(url)) await context.allow("sign-in", url, found.label);
   await overlay(id, "point", found.x, found.y);
   agentControls(id);
-  await locate(id, command.target, true);
+  await locate(id, command.target, true, multiline);
   if (command.text) await send(id, "Input.insertText", { text: command.text });
   else await pressKey(id, "Backspace");
   const tab = command.submit ? (await afterAction(id, () => pressKey(id, "Enter"))).tab : await chrome.tabs.get(id);
@@ -1672,7 +1672,7 @@ function pageHasText(text: string) {
   return { found: (document.body?.innerText ?? "").toLowerCase().includes(text.toLowerCase()) };
 }
 
-function pageLocate(input: { target: ClientBrowserTarget; focus: boolean; interactive: string }) {
+function pageLocate(input: { target: ClientBrowserTarget; focus: boolean; multiline: boolean; interactive: string }) {
   const { target } = input;
   const visible = (element: Element) => {
     const box = element.getBoundingClientRect();
@@ -1739,6 +1739,13 @@ function pageLocate(input: { target: ClientBrowserTarget; focus: boolean; intera
     const inner = field.shadowRoot.querySelector(fields);
     if (!inner) break;
     field = inner;
+  }
+  if (input.multiline && field.matches("textarea.xterm-helper-textarea")) {
+    return {
+      found: false,
+      reason:
+        "Cannot type multiple lines in this terminal because it can lose line breaks. Nothing was typed. To run independent commands, use type with submit: true for each complete single-line command. Keep multiline commands intact for manual entry.",
+    };
   }
   const opaque = (node: Element) =>
     node instanceof HTMLIFrameElement ||

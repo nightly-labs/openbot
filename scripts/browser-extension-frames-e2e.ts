@@ -2,9 +2,17 @@ import assert from "node:assert/strict";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import type { ClientBrowserCommand } from "@openbot/contracts/team-protocol/client-browser-v1";
+import { Effect } from "effect";
 import { chromium, type Worker } from "playwright-core";
+import {
+  type ClientBrowser,
+  ClientBrowserFailed,
+  runClientBrowserTool,
+  withClientTabs,
+} from "../src/backend/agent/client-browser-tools";
 
 const NAME = "browser-extension-frames-e2e";
 const OUT = resolve(import.meta.dirname, `../.openbot-build/${NAME}`);
@@ -94,6 +102,9 @@ interface Report {
   comment?: string;
   commentPress?: string;
   inner?: string;
+  terminal?: string;
+  script?: string;
+  multiline?: string;
   asks?: Ask[];
   passed: boolean;
 }
@@ -193,6 +204,61 @@ try {
   );
   const innerFrame = reportFrame.childFrames()[0];
   assert.equal(await innerFrame?.evaluate(() => document.body.innerText.trim()), "Inner text");
+
+  for (const frame of [page.mainFrame(), reportFrame]) {
+    await frame.addScriptTag({ path: fileURLToPath(import.meta.resolve("@xterm/xterm")) });
+    await frame.addScriptTag({
+      content: `
+        const terminal = new Terminal({ rows: 2, cols: 20 });
+        terminal.open(document.body.appendChild(document.createElement("div")));
+        terminal.textarea.setAttribute("aria-label", "Terminal " + location.hostname);
+        document.body.dataset.received = "";
+        terminal.onData(text => document.body.dataset.received += text);
+        terminal.textarea.addEventListener("focus", () => document.body.dataset.focused = "yes");
+      `,
+    });
+  }
+  const terminalSnapshot = await command({ kind: "snapshot", tabId });
+  const terminalRef = /\[(e\d+)\] textarea "Terminal localhost"/.exec(terminalSnapshot)?.[1];
+  assert.ok(terminalRef, "The snapshot lists the terminal in the cross-origin frame.");
+  const terminal = { kind: "type", tabId, target: { ref: terminalRef }, submit: true } as const;
+  for (const text of ["alpha\nbeta", "alpha\r\nbeta", "alpha\r", "\n"]) {
+    await assert.rejects(command({ ...terminal, text }), /terminal.*submit: true/i);
+  }
+  assert.equal(await reportFrame.evaluate(() => document.body.dataset.focused), undefined);
+  assert.equal(await reportFrame.evaluate(() => document.body.dataset.received), "");
+
+  const browser: ClientBrowser = {
+    tabs: () => [{ chrome: "test", tabs: [{ id: tabId, url: topUrl, title: "Test", active: true }] }],
+    call: (_member, _chrome, _agent, action) =>
+      Effect.tryPromise({
+        try: async () => ({ text: await command(action), tab: null, image: null }),
+        catch: (error) => new ClientBrowserFailed({ code: "failed", message: String(error) }),
+      }),
+  };
+  const listed = withClientTabs({ success: true, contentItems: [] }, browser, ["member"]);
+  const sharedId = /chrome:[a-f0-9]+:test:\d+/.exec(JSON.stringify(listed.contentItems))?.[0];
+  assert.ok(sharedId);
+  const script = await Effect.runPromise(
+    runClientBrowserTool(browser, ["member"], { id: "agent", name: "Test" }, "run_script", {
+      tabId: sharedId,
+      script: 'await type(".xterm-helper-textarea", "alpha\\nbeta"); await press("Enter");',
+      finalSnapshot: false,
+    }),
+  );
+  report.script = JSON.stringify(script.contentItems);
+  assert.equal(script.success, false);
+  assert.match(report.script, /terminal.*submit: true/i);
+  assert.equal(await page.evaluate(() => document.body.dataset.focused), undefined);
+  assert.equal(await page.evaluate(() => document.body.dataset.received), "");
+
+  await command({ ...terminal, text: "alpha" });
+  report.terminal = await reportFrame.evaluate(() => document.body.dataset.received ?? "");
+  assert.equal(report.terminal, "alpha\r");
+  await page.evaluate(() => (document.body.appendChild(document.createElement("textarea")).id = "notes"));
+  await command({ kind: "type", tabId, target: { css: "#notes" }, text: "alpha\nbeta", submit: false });
+  report.multiline = await page.locator("#notes").inputValue();
+  assert.equal(report.multiline, "alpha\nbeta");
   report.passed = true;
 } finally {
   writeFileSync(resolve(OUT, "report.json"), `${JSON.stringify(report, null, 2)}\n`);
