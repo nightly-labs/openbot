@@ -13,6 +13,8 @@ REQUESTS=/run/openbot
 STATE=/run/openbot-update.state
 UNIT_DIRECTORY=/etc/systemd/system
 MEMORY_GUARD_CONFIG=/etc/systemd/oomd.conf.d/50-openbot.conf
+NEEDRESTART_RULE=/etc/needrestart/conf.d/50-openbot.conf
+NEEDRESTART_SKIP_OPENBOT='$nrconf{override_rc}{qr(^openbot\.service$)} = 0;'
 REQUEST_UNITS=(openbot-update-request.path openbot-update-request.service)
 UNITS=(openbot.service openbot-update.service openbot-update.timer openbot-update-apply.service "${REQUEST_UNITS[@]}")
 BOAT_USER=user
@@ -252,6 +254,14 @@ apparmor_predates_abi_4() {
     ! apparmor_parser --skip-kernel-load --skip-cache "$1" >/dev/null 2>&1
 }
 
+keep_openbot_through_library_updates() {
+  [ -d "${NEEDRESTART_RULE%/*}" ] || return 0
+  if [ -e "$NEEDRESTART_RULE" ] || [ -L "$NEEDRESTART_RULE" ]; then return 0; fi
+  printf '%s\n' "$NEEDRESTART_SKIP_OPENBOT" >"$NEEDRESTART_RULE.new" &&
+    chmod 0644 "$NEEDRESTART_RULE.new" &&
+    mv -f "$NEEDRESTART_RULE.new" "$NEEDRESTART_RULE"
+}
+
 install_hosted_file() {
   local source=$1 file=$2
   install -m 0755 "$source/$file" "$INSTALL/hosted/.$file.new"
@@ -277,6 +287,7 @@ install_hosting() {
     fi
     allow_sandbox_capabilities
   fi
+  keep_openbot_through_library_updates || echo "Ubuntu security updates can still restart OpenBot." >&2
   for unit in "${UNITS[@]}"; do
     sed "s/@SERVICE_USER@/$user/g" "$source/$unit" >"$INSTALL/hosted/.unit.new"
     if ! cmp -s "$INSTALL/hosted/.unit.new" "$UNIT_DIRECTORY/$unit"; then
@@ -452,6 +463,7 @@ trigger() {
   local source=$INSTALL/app/resources/hosting unit changed=0
   repair_release_modes || echo "The modes of the release are not repaired." >&2
   install_missing_hosted_files "$source" || echo "The server files of the release are not installed." >&2
+  keep_openbot_through_library_updates || echo "Ubuntu security updates can still restart OpenBot." >&2
   for unit in "${REQUEST_UNITS[@]}"; do
     if [ ! -e "$UNIT_DIRECTORY/$unit" ] && [ -f "$source/$unit" ]; then
       install -m 0644 "$source/$unit" "$UNIT_DIRECTORY/$unit"
