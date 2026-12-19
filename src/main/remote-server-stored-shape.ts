@@ -32,6 +32,7 @@ export interface StoredRemoteServer {
   logoVersion?: string | null;
   appearance?: ServerAppearance | null;
   role: TeamRole;
+  memberId?: string;
   transport?: "webrtc-v2";
   memberLimit?: number;
   licenseRaisesMemberLimit?: boolean;
@@ -225,6 +226,7 @@ function readStoredRemoteServer(value: unknown): StoredRemoteServer | null {
     !(value.remoteDesktopAvailable === undefined || isBoolean(value.remoteDesktopAvailable)) ||
     !(value.logoVersion === undefined || value.logoVersion === null || isString(value.logoVersion)) ||
     !(value.transport === undefined || value.transport === "webrtc-v2") ||
+    !(value.memberId === undefined || isString(value.memberId)) ||
     !isOneOf(["owner", "admin", "member"] as const, value.role)
   ) {
     return null;
@@ -240,6 +242,7 @@ function readStoredRemoteServer(value: unknown): StoredRemoteServer | null {
     remoteDesktopAvailable: value.remoteDesktopAvailable ?? false,
     ...(value.logoVersion === undefined ? {} : { logoVersion: value.logoVersion }),
     role: value.role,
+    ...(value.memberId === undefined ? {} : { memberId: value.memberId }),
     ...(value.transport === undefined ? {} : { transport: value.transport }),
     ...(isPositiveInteger(value.memberLimit) ? { memberLimit: value.memberLimit } : {}),
     ...(isBoolean(value.licenseRaisesMemberLimit) ? { licenseRaisesMemberLimit: value.licenseRaisesMemberLimit } : {}),
