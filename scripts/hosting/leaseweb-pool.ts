@@ -50,7 +50,14 @@ import {
   wrapArchiveKey,
   wrapKeySecret,
 } from "./pool-archive";
-import { bootstrapScript, hostingCopy, MACHINE_HOSTING, prepareScript, upgradeScript } from "./pool-machine";
+import {
+  bootstrapScript,
+  hostingCopy,
+  INSTALL_ZSTD,
+  MACHINE_HOSTING,
+  prepareScript,
+  upgradeScript,
+} from "./pool-machine";
 
 const logger = createOpenBotLogger("leaseweb-pool");
 const AUTH_API = resolve(import.meta.dirname, "../../apps/auth-api");
@@ -1960,7 +1967,7 @@ exit "$started"`,
     this.#remote(machine, "bash -s", {
       input: `${hostingCopy()}
 command -v age >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -q age >/dev/null
-${compress ? "command -v zstd >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -q zstd >/dev/null" : ""}
+${compress ? INSTALL_ZSTD : ""}
 `,
     });
     const serverBytes = Number(this.#remote(machine, SERVER_BYTES, { capture: true }).trim());
@@ -2405,7 +2412,7 @@ ${compress ? "command -v zstd >/dev/null || DEBIAN_FRONTEND=noninteractive apt-g
     );
     if (changes !== 1) throw new Error(`${machine.host} is not a free machine of the pool any more.`);
     try {
-      this.#remote(machine, "bash -s", { input: hostingCopy() });
+      this.#remote(machine, "bash -s", { input: `${hostingCopy()}${INSTALL_ZSTD}\n` });
       this.#remote(machine, `bash ${MACHINE_HOSTING}/move-from-boat.sh offer ${machine.host}`, {
         input: `${token}\n`,
       });
@@ -2425,6 +2432,38 @@ ${compress ? "command -v zstd >/dev/null || DEBIAN_FRONTEND=noninteractive apt-g
       }
       await delay(5_000);
     }
+  }
+
+  async refreshOffers(ids: string[]) {
+    const ready = this.#rows(
+      `SELECT p.host_id FROM operator_hosts p WHERE p.removed_at IS NULL AND ${this.#readySql()}
+         AND NOT EXISTS(${hostAssignments("p.host_id")}) ORDER BY p.host_id`,
+      z.object({ host_id: z.string() }),
+    )
+      .map((row) => row.host_id)
+      .filter((id) => ids.length === 0 || ids.includes(id));
+    if (ready.length === 0) logger.info("No free machine waits for a server.");
+    let failed = 0;
+    for (const id of ready) {
+      if (!this.#apply) {
+        logger.info(`${id}: install zstd and the current hosting scripts, then offer it again.`);
+        continue;
+      }
+      const started = Date.now();
+      try {
+        const machine = await this.#freeMachine(id);
+        this.#withdrawOffer(id);
+        await this.#offer(machine);
+        logger.info(
+          `${id} has zstd and the current hosting scripts, and waits for a server again in ${seconds(Date.now() - started)} s.`,
+        );
+      } catch (error) {
+        failed += 1;
+        logger.error(`${id} was not refreshed. Run prepare for it.`, toLogValue(error));
+      }
+    }
+    if (!this.#apply) logger.info("Nothing changed. Run again with --apply.");
+    if (failed > 0) throw new Error(`${failed} machines were not refreshed.`);
   }
 
   async prepare(ids: string[], reinstall = false) {
@@ -3392,7 +3431,7 @@ systemd-run --quiet --collect --unit=openbot-move-export bash ${SANDBOX_MOVE}/ru
 }
 
 const USAGE =
-  "Usage: leaseweb-pool.ts status | orders | deliver <server ID> <VPS ID> [--apply] | boat | free | traffic [--from=<YYYY-MM-DD>] [--to=<YYYY-MM-DD>] | buy <starter|standard|pro> [--count=<n>] [--keys=<file>] | add <machine>... | remove <machine>... | sync [--zstd-archives] | moves | prepare <machine>... [--keys=<file>] [--reinstall] | move <server ID> <machine | auto> [--keys=<file>] [--units=<unit>,...] [--docker] [--folders=<folder>,...] | custom <VPS ID> --owner=<email> --customer=<word> --name=<server name> [--plan=<name> --price=<amount> --vcpu=<n> --memory=<GB> --storage=<GB> [--currency=eur] [--interval=month] [--support]] [--keys=<file>] [--apply] [--env=test] | custom-plan <server ID> [--plan=<name> --price=<amount> --vcpu=<n> --memory=<GB> --storage=<GB> [--currency=eur] [--interval=month] [--support] | --remove] [--apply] [--env=test|local]. A machine is a Leaseweb VPS ID or contabo:<instance ID>.";
+  "Usage: leaseweb-pool.ts status | orders | deliver <server ID> <VPS ID> [--apply] | boat | free | traffic [--from=<YYYY-MM-DD>] [--to=<YYYY-MM-DD>] | buy <starter|standard|pro> [--count=<n>] [--keys=<file>] | add <machine>... | remove <machine>... | sync [--zstd-archives] | moves | refresh-offers [<machine>...] | prepare <machine>... [--keys=<file>] [--reinstall] | move <server ID> <machine | auto> [--keys=<file>] [--units=<unit>,...] [--docker] [--folders=<folder>,...] | custom <VPS ID> --owner=<email> --customer=<word> --name=<server name> [--plan=<name> --price=<amount> --vcpu=<n> --memory=<GB> --storage=<GB> [--currency=eur] [--interval=month] [--support]] [--keys=<file>] [--apply] [--env=test] | custom-plan <server ID> [--plan=<name> --price=<amount> --vcpu=<n> --memory=<GB> --storage=<GB> [--currency=eur] [--interval=month] [--support] | --remove] [--apply] [--env=test|local]. A machine is a Leaseweb VPS ID or contabo:<instance ID>.";
 
 async function main(args: string[]) {
   const [command, ...operands] = args.filter((arg) => !arg.startsWith("--"));
@@ -3433,6 +3472,7 @@ async function main(args: string[]) {
   else if (command === "remove" && operands.length > 0) pool.remove(operands);
   else if (command === "sync") await pool.sync(args.includes("--zstd-archives"));
   else if (command === "moves") await pool.moves(option("server"));
+  else if (command === "refresh-offers") await pool.refreshOffers(operands.map(hostOf));
   else if (command === "prepare" && operands.length > 0)
     await pool.prepare(operands.map(hostOf), args.includes("--reinstall"));
   else if (command === "move" && operands.length === 2 && operands[0] && operands[1])
