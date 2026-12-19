@@ -13,6 +13,10 @@ const EWMH_SOURCE_PAGER_OR_TOOL = 2;
 const X11_CURRENT_TIME = 0;
 const NO_REQUESTOR_ACTIVE_WINDOW = 0;
 const X_EVENT_SIZE_IN_LONGS = 24;
+const X_SUCCESS = 0;
+const ANY_PROPERTY_TYPE = 0;
+const CARDINAL_FORMAT = 32;
+const WHOLE_PROPERTY_IN_LONGS = 0x10000;
 
 interface Xlib {
   koffi: typeof Koffi;
@@ -23,6 +27,27 @@ interface Xlib {
   getSelectionOwner: (display: unknown, selection: number) => number;
   internAtom: (display: unknown, name: string, onlyIfExists: number) => number;
   sendEvent: (display: unknown, window: number, propagate: number, mask: number, event: unknown) => number;
+  getWindowProperty: (
+    display: unknown,
+    window: number,
+    property: number,
+    offset: number,
+    length: number,
+    remove: number,
+    requestedType: number,
+    actualType: [number],
+    actualFormat: [number],
+    items: [number],
+    bytesAfter: [number],
+    data: [unknown],
+  ) => number;
+  free: (data: unknown) => number;
+}
+
+export interface X11RootProperties {
+  atom: (name: string) => number;
+  cardinals: (name: string) => number[] | null;
+  close: () => void;
 }
 
 let xlibAfterFirstLoad: Xlib | null | undefined;
@@ -55,6 +80,10 @@ function loadXlibOnce(): Xlib | null {
       getSelectionOwner: library.func("unsigned long XGetSelectionOwner(void *display, unsigned long selection)"),
       internAtom: library.func("unsigned long XInternAtom(void *display, const char *name, int only_if_exists)"),
       sendEvent: library.func("XSendEvent", "int", ["void *", "unsigned long", "int", "long", koffi.pointer(event)]),
+      getWindowProperty: library.func(
+        "int XGetWindowProperty(void *display, unsigned long window, unsigned long property, long offset, long length, int remove, unsigned long requested_type, _Out_ unsigned long *actual_type, _Out_ int *actual_format, _Out_ unsigned long *items, _Out_ unsigned long *bytes_after, _Out_ void **data)",
+      ),
+      free: library.func("int XFree(void *data)"),
     };
   } catch (error) {
     xlibAfterFirstLoad = null;
@@ -94,6 +123,56 @@ export function forceActivateX11Window(window: BrowserWindow): void {
   } catch (error) {
     logger.warn("Unable to ask the X11 window manager to focus a dock window:", toLogValue(error));
   }
+}
+
+export function openX11RootProperties(): X11RootProperties | null {
+  if (process.platform !== "linux") return null;
+  const x = loadXlibOnce();
+  if (!x) return null;
+  const display = x.openDisplay(null);
+  if (!display) return null;
+  const root = x.defaultRootWindow(display);
+  const atoms = new Map<string, number>();
+  const atom = (name: string) => {
+    const known = atoms.get(name);
+    if (known !== undefined) return known;
+    const found = Number(x.internAtom(display, name, 1));
+    if (found !== 0) atoms.set(name, found);
+    return found;
+  };
+  return {
+    atom,
+    cardinals: (name) => {
+      const property = atom(name);
+      if (property === 0) return null;
+      const format: [number] = [0];
+      const items: [number] = [0];
+      const data: [unknown] = [null];
+      const status = x.getWindowProperty(
+        display,
+        root,
+        property,
+        0,
+        WHOLE_PROPERTY_IN_LONGS,
+        0,
+        ANY_PROPERTY_TYPE,
+        [0],
+        format,
+        items,
+        [0],
+        data,
+      );
+      if (status !== X_SUCCESS || !data[0]) return null;
+      try {
+        const count = Number(items[0]);
+        if (format[0] !== CARDINAL_FORMAT || count === 0) return null;
+        return Array.from<unknown, number>(x.koffi.decode(data[0], "long", count), Number);
+      } finally {
+        x.free(data[0]);
+      }
+    },
+    close: () => x.closeDisplay(display),
+  };
 }
 
 let compositorRunningAtFirstCheck: boolean | undefined;

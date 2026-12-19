@@ -44,10 +44,31 @@ type HyprlandMonitor = typeof HyprlandMonitor.Type;
 
 const decodeMonitors = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Array(HyprlandMonitor)));
 
-type OverlayScreen = Pick<
+export type OverlayScreen = Pick<
   Screen,
   "getAllDisplays" | "getPrimaryDisplay" | "getDisplayMatching" | "getCursorScreenPoint"
 >;
+
+export interface OverlayWorkAreas {
+  onChange: (listener: () => void) => void;
+  refresh: () => void;
+  screen: (screen: OverlayScreen) => OverlayScreen;
+  dispose: () => void;
+}
+
+export function overlayScreenWithWorkAreas(
+  screen: OverlayScreen,
+  withWorkAreas: (displays: Display[]) => Display[],
+): OverlayScreen {
+  const displays = () => withWorkAreas(screen.getAllDisplays());
+  const current = (display: Display) => displays().find((candidate) => candidate.id === display.id) ?? display;
+  return {
+    getAllDisplays: displays,
+    getPrimaryDisplay: () => current(screen.getPrimaryDisplay()),
+    getDisplayMatching: (rectangle) => current(screen.getDisplayMatching(rectangle)),
+    getCursorScreenPoint: () => screen.getCursorScreenPoint(),
+  };
+}
 
 function hyprlandDirectory(environment: NodeJS.ProcessEnv): string | null {
   const signature = environment.HYPRLAND_INSTANCE_SIGNATURE?.trim();
@@ -193,7 +214,7 @@ function byPosition(first: { x: number; y: number }, second: { x: number; y: num
   return first.x - second.x || first.y - second.y;
 }
 
-export class HyprlandWorkAreas {
+export class HyprlandWorkAreas implements OverlayWorkAreas {
   readonly #directory: string;
   readonly #listeners = new Set<() => void>();
   readonly #oneRead = Semaphore.makeUnsafe(1);
@@ -218,14 +239,7 @@ export class HyprlandWorkAreas {
   }
 
   screen(screen: OverlayScreen): OverlayScreen {
-    const displays = () => this.#withReservedAreas(screen.getAllDisplays());
-    const current = (display: Display) => displays().find((candidate) => candidate.id === display.id) ?? display;
-    return {
-      getAllDisplays: displays,
-      getPrimaryDisplay: () => current(screen.getPrimaryDisplay()),
-      getDisplayMatching: (rectangle) => current(screen.getDisplayMatching(rectangle)),
-      getCursorScreenPoint: () => screen.getCursorScreenPoint(),
-    };
+    return overlayScreenWithWorkAreas(screen, (displays) => this.#withReservedAreas(displays));
   }
 
   dispose(): void {
