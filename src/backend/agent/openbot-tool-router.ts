@@ -291,6 +291,7 @@ import {
 } from "./library-folder-tools";
 import type { MailboxSync } from "./mailbox-sync";
 import { delegateMcpTask } from "./mcp-delegation";
+import { stageMcpInlineFile } from "./mcp-inline-file";
 import { isMcpTaskSender } from "./mcp-task-access";
 import {
   type AgentMcpServers,
@@ -1526,7 +1527,9 @@ export class OpenBotToolRouter {
       return openBotToolFailure(servers.redact(profileToolErrorMessage(outcome.failure.cause)));
     return "error" in outcome.success
       ? openBotToolFailure(servers.redact(outcome.success.error))
-      : mcpToolCallResponse(outcome.success.result);
+      : mcpToolCallResponse(outcome.success.result, (inline) =>
+          stageMcpInlineFile(() => this.#conversation.requireKnownAgent(agentId).workspacePath, inline),
+        );
   });
 
   #askUi(client: AgentClient, request: AppServerRequest, params: DynamicToolCallParams): void {
