@@ -585,6 +585,12 @@ checks the tag of the active version. It skips the upload when a single version 
 and the tag matches the bundle, configuration, migrations and secrets. If the tag is missing or the
 check fails, the script deploys the objects Worker. In both cases, the account Worker binds to it.
 
+An update of the objects Worker can close live connections. Keep desktop IPC and unrelated
+messages out of its bundle. The account services that it uses import the color check from
+`@openbot/contracts/avatar-color` and the English billing and remote errors from
+`@openbot/i18n/source-account`. Run `bun scripts/cloudflare-objects-e2e.ts` to check the bundle
+and deployment decisions locally.
+
 The service applies limits per email, per IP, per challenge, and per resend.
 
 Before a site or browser app deployment, CI runs `scripts/keep-previous-assets.ts`. It keeps
