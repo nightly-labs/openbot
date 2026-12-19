@@ -64,7 +64,8 @@ const AgentActions = createSimpleContext({
     } = useAgents();
     const { initializeConversation, removeConversation } = useConversation();
     const threads = useAgentThreads();
-    const { setActiveTurns, setFailedTurns, setQueues, setPendingPrompts } = useTurns();
+    const { activeTurns, queues, usageLimits, setActiveTurns, setFailedTurns, setQueues, setPendingPrompts } =
+      useTurns();
     const { sidebarLayout, setSidebarLayout, applySidebarLayoutAction, removePinnedSidebarItemEverywhere } =
       useSidebar();
     const { selectAgent, openCreatedAgent } = useNavigation();
@@ -233,11 +234,27 @@ const AgentActions = createSimpleContext({
       },
     );
 
+    function agentHasUnfinishedWork(agentId: string): boolean {
+      if (activeTurns()[agentId]) return true;
+      const queueWaitsForUsageLimit = agentId in usageLimits();
+      return (queues()[agentId]?.deliveries ?? []).some(
+        (delivery) =>
+          delivery.status === "starting" ||
+          delivery.status === "running" ||
+          (delivery.status === "queued" && !queueWaitsForUsageLimit),
+      );
+    }
+
     async function deleteAgent(agentId: string, resumed = false) {
       if (agentSetupOpen() && creatingAgent()) return;
       if (pendingDeletes.has(agentId)) return;
       const agent = agentList().find((candidate) => candidate.id === agentId);
       if (!agent) return;
+      if (!resumed && agentHasUnfinishedWork(agentId)) {
+        const { t } = currentText();
+        actionToast.error(t("agent.error.deleteFailed"), { description: t("error.agent.stopBeforeDelete") });
+        return;
+      }
       const serverId = activeServerId();
       const analytics = desktopAnalytics.scope();
       const properties = analyticsAgentProperties(agentId);
