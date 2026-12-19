@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, IconButton } from "@openbot/ui";
 import type { JSX } from "@solidjs/web";
-import { createStore, onCleanup, onSettled, Show, untrack } from "solid-js";
+import { createStore, onSettled, Show, untrack } from "solid-js";
 import { useText } from "../text";
 import { cx, prefersReducedMotion } from "../utils";
 
@@ -12,14 +12,11 @@ type ScrollEdgesState = {
   rtl: boolean;
   short: boolean;
   scrolls: boolean;
-  middle: number | null;
 };
 
 const EDGE_EPSILON = 1;
 
 const SHORT_AREA = 56;
-
-const ARROW_HALF = 22;
 
 const STEP = 0.8;
 
@@ -40,7 +37,6 @@ export function ScrollEdges(props: {
     rtl: false,
     short: false,
     scrolls: false,
-    middle: null,
   });
 
   const measureEdges = (element: HTMLElement) => {
@@ -63,58 +59,10 @@ export function ScrollEdges(props: {
     });
   };
 
-  let hovered = false;
-  let focused = false;
-  let clips: HTMLElement[] | undefined;
-  let frame = 0;
-  const measureMiddle = () => {
-    frame = 0;
-    const element = view;
-    if (!element || !clips) return;
-    const middle = visibleMiddle(element, clips);
-    setState((draft) => {
-      draft.middle = middle;
-    });
-  };
-  const scheduleMiddle = () => {
-    if (!frame && clips) frame = requestAnimationFrame(measureMiddle);
-  };
-  const follow = () => {
-    const element = view;
-    if (!horizontal || !element) return;
-    if (hovered || focused) {
-      if (clips) return;
-      clips = clippingAncestors(element);
-      document.addEventListener("scroll", scheduleMiddle, { capture: true, passive: true });
-      measureMiddle();
-      return;
-    }
-    if (!clips) return;
-    document.removeEventListener("scroll", scheduleMiddle, { capture: true });
-    cancelAnimationFrame(frame);
-    frame = 0;
-    clips = undefined;
-  };
-  const setHovered = (value: boolean) => {
-    hovered = value;
-    follow();
-  };
-  const setFocused = (value: boolean) => {
-    focused = value;
-    follow();
-  };
-  onCleanup(() => {
-    hovered = false;
-    setFocused(false);
-  });
-
   onSettled(() => {
     const element = view;
     if (!element) return;
-    const measure = () => {
-      measureEdges(element);
-      scheduleMiddle();
-    };
+    const measure = () => measureEdges(element);
     const unobserve = observeEdgeResize(
       element.firstElementChild ? [element, element.firstElementChild] : [element],
       measure,
@@ -184,13 +132,6 @@ export function ScrollEdges(props: {
       data-start-visible={state.start ? "" : undefined}
       data-end-visible={state.end ? "" : undefined}
       dir={props.dir}
-      style={state.middle === null ? undefined : { "--scroll-edges-middle": `${state.middle}px` }}
-      onPointerEnter={() => setHovered(true)}
-      onPointerLeave={() => setHovered(false)}
-      onFocusIn={() => setFocused(true)}
-      onFocusOut={(event) =>
-        setFocused(event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget))
-      }
     >
       <section
         class={cx("scroll-edges-view", props.viewClass)}
@@ -231,26 +172,4 @@ function observeEdgeResize(elements: Element[], measure: () => void): () => void
       observer.unobserve(element);
     }
   };
-}
-
-function clippingAncestors(element: HTMLElement): HTMLElement[] {
-  const clips: HTMLElement[] = [];
-  for (let parent = element.parentElement; parent; parent = parent.parentElement) {
-    if (getComputedStyle(parent).overflowY !== "visible") clips.push(parent);
-  }
-  return clips;
-}
-
-function visibleMiddle(element: HTMLElement, clips: HTMLElement[]): number {
-  const box = element.getBoundingClientRect();
-  if (box.height <= ARROW_HALF * 2) return box.height / 2;
-  let top = Math.max(box.top, 0);
-  let bottom = Math.min(box.bottom, window.innerHeight);
-  for (const clip of clips) {
-    const rect = clip.getBoundingClientRect();
-    top = Math.max(top, rect.top);
-    bottom = Math.min(bottom, rect.bottom);
-  }
-  const middle = bottom > top ? (top + bottom) / 2 - box.top : box.height / 2;
-  return Math.min(Math.max(middle, ARROW_HALF), box.height - ARROW_HALF);
 }

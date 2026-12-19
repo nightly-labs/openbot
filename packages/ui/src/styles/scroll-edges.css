@@ -112,7 +112,7 @@
 }
 
 .scroll-edges[data-axis="x"] > .scroll-edges-edge {
-  top: var(--scroll-edges-middle, 50%);
+  top: 50%;
   translate: 0 -50%;
 }
 
