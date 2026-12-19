@@ -5171,11 +5171,14 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
                   }}
                   onSearchMessages={async (query) => {
                     const id = workspace.state.selectedId;
-                    if (!id) return { messageIds: [], total: 0 };
+                    if (!id) return { messages: [], total: 0 };
                     const result = await searchVisibleAgentMessages((cursor) =>
                       workspace.runtime.search(id, query, cursor),
                     );
-                    return { messageIds: result.results.map((item) => item.message.id), total: result.total };
+                    return {
+                      messages: result.results.map(({ message: { id, createdAt } }) => ({ id, createdAt })),
+                      total: result.total,
+                    };
                   }}
                   onSearchThreads={threadSearch()}
                   onOpenSearchMessage={async (messageId) => {

@@ -1,11 +1,14 @@
-import { Button, ChevronDown, ChevronUp, Input, Search, X } from "@openbot/ui";
+import { Button, ChevronDown, ChevronUp, Input, Search, Spinner, X } from "@openbot/ui";
 import { matchesKeyboardEvent } from "@tanstack/hotkeys";
+import { Show } from "solid-js";
 import { useText } from "../../text";
 
 interface ChatSearchProps {
   query: string;
   current: number;
   total: number;
+  status?: "searching" | "failed" | "more" | "complete";
+  onRetry?: () => void;
   inputRef: (element: HTMLInputElement) => void;
   onQueryChange: (query: string) => void;
   onPrevious: () => void;
@@ -15,7 +18,14 @@ interface ChatSearchProps {
 
 export function ChatSearch(props: ChatSearchProps) {
   const { t } = useText();
-  const position = () => (props.total > 0 ? `${props.current + 1}/${props.total}` : "0/0");
+  const position = () => {
+    if (!props.total) return props.status === "failed" ? "" : "0/0";
+    const total =
+      props.status && props.status !== "complete"
+        ? t("conversation.globalSearch.countMore", { shown: props.total })
+        : props.total;
+    return `${props.current + 1}/${total}`;
+  };
 
   return (
     // biome-ignore lint/a11y/noRedundantRoles: Testing Library and older accessibility layers need the explicit landmark role.
@@ -45,7 +55,10 @@ export function ChatSearch(props: ChatSearchProps) {
         }}
       />
       <span class="chat-search-position" aria-live="polite" aria-atomic="true">
-        {position()}
+        <Show when={props.status === "searching" && !props.total} fallback={position()}>
+          <Spinner size="sm" />
+          <span class="sr-only">{t("conversation.globalSearch.searching")}</span>
+        </Show>
       </span>
       <span class="chat-search-separator" aria-hidden="true" />
       <Button
@@ -83,6 +96,14 @@ export function ChatSearch(props: ChatSearchProps) {
       >
         <X aria-hidden="true" />
       </Button>
+      <Show when={props.status === "failed"}>
+        <div class="chat-search-failed" role="alert">
+          <span>{t("conversation.globalSearch.failed")}</span>
+          <Button type="button" size="xs" variant="ghost" onClick={() => props.onRetry?.()}>
+            {t("common.retry")}
+          </Button>
+        </div>
+      </Show>
     </search>
   );
 }

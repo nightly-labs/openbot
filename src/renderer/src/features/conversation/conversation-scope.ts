@@ -281,8 +281,6 @@ export function createConversationViewScope(props: ConversationProps) {
     setActiveChatSearchIndex,
     chatSearchMessageIds,
     setChatSearchMessageIds,
-    chatSearchTotal,
-    setChatSearchTotal,
     sidePanelWidth,
     setSidePanelWidth,
     hiddenAwaitingReplyIds,
@@ -1144,6 +1142,7 @@ export function createConversationViewScope(props: ConversationProps) {
   });
   const search = createSearchStore({
     props,
+    messages: timelineMessages,
     chatSearchOpen,
     chatSearchQuery,
     activeChatSearchIndex,
@@ -1155,7 +1154,6 @@ export function createConversationViewScope(props: ConversationProps) {
     setChatSearchMatches,
     chatSearchMessageIds,
     setChatSearchMessageIds,
-    setChatSearchTotal,
     setActiveChatSearchIndex,
   });
   const { closeChatSearch, moveChatSearch, setChatSearchInputElement } = search;
@@ -1167,11 +1165,9 @@ export function createConversationViewScope(props: ConversationProps) {
   const [threadScrollElement, setThreadScrollElement] = createSignal<HTMLElement>();
   const [threadSearchReveal, setThreadSearchReveal] = createSignal(0);
   const threadSearch = createSearchStore({
-    props: {
-      get messages() {
-        return props.threads?.conversation?.messages.map((message) => ({ id: message.id, body: message.text })) ?? [];
-      },
-    },
+    props: {},
+    messages: () =>
+      props.threads?.conversation?.messages.map((message) => ({ id: message.id, body: message.text })) ?? [],
     chatSearchOpen: threadSearchOpen,
     chatSearchQuery: threadSearchQuery,
     activeChatSearchIndex: activeThreadSearchIndex,
@@ -1183,7 +1179,6 @@ export function createConversationViewScope(props: ConversationProps) {
     setChatSearchMatches: setThreadSearchMatches,
     chatSearchMessageIds: threadSearchMessageIds,
     setChatSearchMessageIds: setThreadSearchMessageIds,
-    setChatSearchTotal: () => undefined,
     setActiveChatSearchIndex: setActiveThreadSearchIndex,
   });
   createEffect(
@@ -3211,7 +3206,9 @@ export function createConversationViewScope(props: ConversationProps) {
     chatSearchMatches,
     chatSearchOpen,
     chatSearchQuery,
-    chatSearchTotal,
+    chatSearchMessageIds,
+    chatSearchStatus: search.status,
+    retryChatSearch: search.retry,
     closeBrowserTab,
     takeBrowserControl,
     releaseBrowserControl,

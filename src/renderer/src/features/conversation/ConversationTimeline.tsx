@@ -170,7 +170,9 @@ export function ConversationTimeline() {
     chatSearchMatches,
     chatSearchOpen,
     chatSearchQuery,
-    chatSearchTotal,
+    chatSearchMessageIds,
+    chatSearchStatus,
+    retryChatSearch,
     clearNewMessages,
     closeChatSearch,
     composerHasContent,
@@ -885,7 +887,9 @@ export function ConversationTimeline() {
         <ChatSearch
           query={chatSearchQuery()}
           current={activeChatSearchIndex()}
-          total={props.onSearchMessages ? chatSearchTotal() : chatSearchMatches().length}
+          total={props.onSearchMessages ? chatSearchMessageIds().length : chatSearchMatches().length}
+          status={chatSearchStatus()}
+          onRetry={retryChatSearch}
           inputRef={setChatSearchInputElement}
           onQueryChange={setChatSearchQuery}
           onPrevious={() => moveChatSearch(-1)}

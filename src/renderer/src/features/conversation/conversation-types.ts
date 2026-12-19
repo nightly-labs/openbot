@@ -62,6 +62,11 @@ import type { ConversationRuntime } from "./conversation-runtime";
 import type { ServerInstallWatch } from "./ServerInstallChatCard";
 import type { TurnStepLines } from "./turn-step-lines";
 
+export interface ChatSearchPage {
+  messages: Pick<AgentMessage, "id" | "createdAt">[];
+  total: number;
+}
+
 export interface AgentSettingsRequest {
   agentId: string;
   nonce: number;
@@ -242,7 +247,7 @@ export interface ConversationProps {
   onSentMessageMissing?:
     | ((agentId: string, messageIds: readonly string[], sentSince: number) => Promise<readonly string[]>)
     | undefined;
-  onSearchMessages?: ((query: string) => Promise<{ messageIds: string[]; total: number }>) | undefined;
+  onSearchMessages?: ((query: string) => Promise<ChatSearchPage>) | undefined;
   onSearchThreads?: ((query: string) => Promise<ComposerThreadMessageMatch[]>) | undefined;
   onOpenSearchMessage?: ((messageId: string) => Promise<void>) | undefined;
   onTypingChange: (agentId: string, typing: boolean) => void;

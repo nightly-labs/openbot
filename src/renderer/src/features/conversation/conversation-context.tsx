@@ -65,7 +65,7 @@ import {
   retainedAutoReadState,
   sameReadState,
 } from "./conversation-read-state";
-import type { AgentSendMessageResult, ConversationMessagePins } from "./conversation-types";
+import type { AgentSendMessageResult, ChatSearchPage, ConversationMessagePins } from "./conversation-types";
 import { useDirectMessages } from "./direct-messages-context";
 import { noteAgentMessageSent } from "./github-star-prompt";
 import { noteSocialFollowMessageSent } from "./social-follow-prompt";
@@ -1119,10 +1119,7 @@ const Conversation = createSimpleContext({
     }
 
     const searchVisibleAgentMessages = createVisibleMessageSearch();
-    async function searchAgentMessages(
-      agentId: string,
-      query: string,
-    ): Promise<{ messageIds: string[]; total: number }> {
+    async function searchAgentMessages(agentId: string, query: string): Promise<ChatSearchPage> {
       const analytics = desktopAnalytics.scope();
       try {
         const page = await searchVisibleAgentMessages((cursor) =>
@@ -1134,7 +1131,10 @@ const Conversation = createSimpleContext({
           }),
         );
         analytics.track("search_action", { scope: "agent", result: "succeeded", result_count: page.total });
-        return { messageIds: page.results.map((result) => result.message.id), total: page.total };
+        return {
+          messages: page.results.map(({ message: { id, createdAt } }) => ({ id, createdAt })),
+          total: page.total,
+        };
       } catch (error) {
         analytics.track("search_action", { scope: "agent", result: "failed", failure_code: "search_failed" });
         throw error;
