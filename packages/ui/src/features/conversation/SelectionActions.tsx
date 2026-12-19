@@ -676,6 +676,12 @@ function lineBreaks(value: string): number {
 function rangeIntersectsInteractiveContent(range: Range, root: HTMLElement): boolean {
   return Array.from(root.querySelectorAll(INTERACTIVE_SELECTOR)).some((element) => {
     if (element.matches(SELECTABLE_INLINE_SELECTOR)) return false;
+    if (
+      root.matches(MESSAGE_TEXT_SELECTOR) &&
+      element.matches(".message-citation, .message-citation-mark, .message-reference-chip") &&
+      !element.contains(range.commonAncestorContainer)
+    )
+      return false;
     try {
       return range.intersectsNode(element);
     } catch {

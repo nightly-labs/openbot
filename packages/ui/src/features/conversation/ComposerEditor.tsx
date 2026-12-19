@@ -39,6 +39,7 @@ import {
   automaticMentionSpaceAtCaretBoundary,
   type ComposerPasteResult,
   type ComposerSelection,
+  editorLineRange,
   editorText,
   editorTextOffset,
   indentListItems,
@@ -89,6 +90,7 @@ import {
   truncateComposerValue,
 } from "./composer-tokens";
 import { matchParts, trackEnteringPickerRows, trackPickerScrollFades } from "./mention-picker-motion";
+import { bindParagraphSelection } from "./paragraph-selection";
 import { isSendShortcutKey, type SendShortcut } from "./send-shortcut";
 
 interface ComposerEditorProps {
@@ -1200,7 +1202,12 @@ export function ComposerEditor(props: ComposerEditorProps) {
       {/* biome-ignore lint/a11y/useSemanticElements: contenteditable is required for inline agent chips. */}
       {/* biome-ignore lint/a11y/useFocusableInteractive: Solid 2 uses the lowercase tabindex DOM attribute. */}
       <div
-        ref={(element) => (editor = element)}
+        ref={(element) => {
+          editor = element;
+          bindParagraphSelection(element, (_target, caret) =>
+            props.disabled || isComposing ? null : editorLineRange(element, caret),
+          );
+        }}
         class="composer-editor-surface"
         data-open-tag={props.onOpenTag ? "" : undefined}
         data-open-quote={props.onOpenQuote ? "" : undefined}
