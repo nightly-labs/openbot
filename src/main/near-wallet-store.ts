@@ -64,6 +64,20 @@ const paymentSchema = z.object({
 
 export type NearStoredPayment = z.infer<typeof paymentSchema>;
 
+const depositSchema = z.object({
+  idempotencyKey: z.string().regex(/^[A-Za-z0-9._:-]{8,128}$/u),
+  agentId: z.string(),
+  assetId: z.string().min(1),
+  createdAt: z.number(),
+  address: z.string().min(1).nullable(),
+  memo: z.string().nullable(),
+  minAmount: z.string().nullable(),
+  expiresAt: z.string().nullable(),
+  correlationId: z.string().nullable(),
+});
+
+export type NearStoredDeposit = z.infer<typeof depositSchema>;
+
 const recordSchema = z.object({
   owner: ownerSchema.nullable(),
   ownerBackup: ownerBackupSchema.nullable().default(null),
@@ -73,6 +87,7 @@ const recordSchema = z.object({
   rules: z.array(ruleSchema),
   spend: z.object({ day: z.string(), byDomainCents: z.record(z.string(), z.number().int().nonnegative()) }),
   payments: z.array(paymentSchema),
+  deposits: z.array(depositSchema).default([]),
 });
 
 export type NearWalletRecord = z.infer<typeof recordSchema>;
@@ -86,6 +101,7 @@ const EMPTY_NEAR_WALLET_RECORD: NearWalletRecord = {
   rules: [],
   spend: { day: "", byDomainCents: {} },
   payments: [],
+  deposits: [],
 };
 
 const envelopeSchema = z.object({ version: z.literal(1), record: z.string() });

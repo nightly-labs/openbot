@@ -77,8 +77,9 @@ export function AddFundsFields(props: {
     const current = coin();
     return current?.networks.find((item) => item.assetId === assetId()) ?? current?.networks[0];
   };
+  const currentAssetId = createMemo(() => asset()?.assetId);
   createEffect(
-    () => ({ current: asset()?.assetId, attempt: attempt() }),
+    () => ({ current: currentAssetId(), attempt: attempt() }),
     ({ current }) => {
       if (!current) return;
       let live = true;

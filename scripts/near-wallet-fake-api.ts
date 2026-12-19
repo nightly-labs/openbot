@@ -244,6 +244,7 @@ export class FakeAgentApi {
   readonly intents = new Map<string, FakeIntent>();
   readonly executions = new Map<string, FakeExecution>();
   readonly executionsByKey = new Map<string, string>();
+  readonly depositsByKey = new Map<string, JsonObject>();
   balanceRaw = 1_000n * 10n ** BigInt(USDC_DECIMALS);
   dropNextExecution = false;
   refuseCreateGrant = false;
@@ -373,7 +374,7 @@ export class FakeAgentApi {
       const status = this.#statusOf(url.searchParams.get("correlation_id") ?? "");
       return status ? answer(200, status) : answer(404, errorDocument("not_found", "request", "No such id.", false));
     }
-    const agentPath = /^\/v1\/agents\/([0-9a-f]{64})(?:\/(balances|policy|transfer|withdraw))?$/u.exec(path);
+    const agentPath = /^\/v1\/agents\/([0-9a-f]{64})(?:\/(balances|policy|transfer|withdraw|deposit))?$/u.exec(path);
     const agent = agentPath ? this.agents.get(agentPath[1] ?? "") : undefined;
     if (!agentPath || !agent) return answer(404, errorDocument("not_found", "request", "No such agent.", false));
     const sub = agentPath[2];
@@ -396,7 +397,35 @@ export class FakeAgentApi {
     if (method === "GET" && sub === "policy") return answer(200, this.#policyView(agent));
     if (method === "POST" && (sub === "transfer" || sub === "withdraw"))
       return this.#execute(sub, agent, recorded, bodyText, grantToken, answer, drop);
+    if (method === "POST" && sub === "deposit") return this.#deposit(agent, recorded, answer);
     return answer(404, errorDocument("not_found", "request", "No such route.", false));
+  }
+
+  #deposit(agent: FakeAgent, recorded: RecordedRequest, answer: (status: number, body: Json) => Answered): Answered {
+    const key = recorded.idempotencyKey;
+    if (!key) return answer(400, errorDocument("idempotency_key_required", "request", "Send a key.", false));
+    const known = this.depositsByKey.get(key);
+    if (known) return answer(202, known);
+    const now = new Date();
+    const status: JsonObject = {
+      correlation_id: randomUUID(),
+      agent_id: agent.id,
+      status: "PENDING_DEPOSIT",
+      failure_code: null,
+      created_at: now.toISOString(),
+      updated_at: now.toISOString(),
+      dispatch_committed_at: null,
+      grant: null,
+      type: "deposit",
+      details: {
+        deposit_address: `0x${hex(randomBytes(20))}`,
+        memo: null,
+        min_amount: "1000000",
+        expires_at: new Date(now.getTime() + 3 * 24 * 60 * 60_000).toISOString(),
+      },
+    };
+    this.depositsByKey.set(key, status);
+    return answer(202, status);
   }
 
   #repeatedFreezeCode(facts: z.infer<typeof generateSchema>): string | null {
@@ -660,6 +689,8 @@ export class FakeAgentApi {
               : { revision, policy_hash: null, transaction_hash: null },
       };
     }
+    const deposit = [...this.depositsByKey.values()].find((item) => item.correlation_id === correlationId);
+    if (deposit) return deposit;
     const execution = this.executions.get(correlationId);
     if (!execution) return null;
     return {

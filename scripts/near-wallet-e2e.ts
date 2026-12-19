@@ -1191,6 +1191,45 @@ async function main(): Promise<void> {
       assert.ok(!decrypted.includes(PARTNER_KEY), "the record holds no partner key");
     });
 
+    await scenario("Add funds shows the same deposit address again until it is near its end", async (details) => {
+      const mark = api.requests.length;
+      const depositRequests = () => api.requests.slice(mark).filter((request) => request.path.endsWith("/deposit"));
+      const first = await Effect.runPromise(wallet.service.deposit({ assetId: USDC }));
+      const again = await Effect.runPromise(wallet.service.deposit({ assetId: USDC }));
+      const saved = wallet.store.read().deposits;
+      details.set("first", first);
+      details.set("again", again);
+      details.set("saved", saved.length);
+      assert.equal(again.address, first.address, "a second opening shows the same address");
+      assert.equal(first.minAmount, "1", "the minimum is shown in coin units");
+      assert.equal(depositRequests().length, 1, "the saved address answers with no new address request");
+      assert.equal(saved.length, 1);
+      assert.equal(saved[0]?.address, first.address);
+      await Effect.runPromise(
+        wallet.store.update((record) => ({
+          ...record,
+          deposits: record.deposits.map((deposit) => ({
+            ...deposit,
+            expiresAt: new Date(Date.now() + 60 * 60_000).toISOString(),
+          })),
+        })),
+      );
+      const [late, lateAgain] = await Promise.all([
+        Effect.runPromise(wallet.service.deposit({ assetId: USDC })),
+        Effect.runPromise(wallet.service.deposit({ assetId: USDC })),
+      ]);
+      details.set("nearEnd", { late, lateAgain });
+      assert.notEqual(late.address, first.address, "an address near its end is replaced");
+      assert.equal(lateAgain.address, late.address, "two windows at the same time get one address");
+      assert.equal(depositRequests().length, 2, "the replacement makes one API call");
+      assert.equal(wallet.store.read().deposits.length, 1);
+      for (const status of api.depositsByKey.values()) status.status = "SUCCESS";
+      const afterPayment = await Effect.runPromise(wallet.service.deposit({ assetId: USDC }));
+      details.set("afterPayment", afterPayment);
+      assert.notEqual(afterPayment.address, late.address, "an address that got its deposit is replaced");
+      assert.equal(depositRequests().length, 3, "the replacement after a payment makes one API call");
+    });
+
     await scenario("disconnect forgets the wallet and clears the store file", async (details) => {
       const status = await Effect.runPromise(wallet.service.disconnect());
       details.set("status", { state: status.state, error: status.error, account: status.account });
