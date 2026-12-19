@@ -599,6 +599,27 @@ async function checkCredentialOutage(service: Unstable_DevWorker) {
   await attempt("an outage cannot confirm an old deletion", DELETED_HOST, lastToken, "outage", 503);
 }
 
+async function rowsWhilePending(
+  pending: Promise<unknown>,
+  rows: () => Promise<number | undefined>,
+): Promise<(number | undefined)[]> {
+  const samples: (number | undefined)[] = [];
+  const done = pending.then(
+    () => true,
+    () => true,
+  );
+  for (;;) {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tick = new Promise<false>((resolve) => {
+      timer = setTimeout(() => resolve(false), 3_000);
+    });
+    const settled = await Promise.race([done, tick]);
+    clearTimeout(timer);
+    if (settled) return samples;
+    samples.push(await rows());
+  }
+}
+
 async function checkCredentialWait(service: Unstable_DevWorker) {
   const base = `ws://${service.address}:${service.port}`;
   for (const { id, kinds, expected } of READ_CASES) {
@@ -617,19 +638,9 @@ async function checkCredentialWait(service: Unstable_DevWorker) {
       const pending = upgradeReply(host ? `${base}/v2/remote/hosts/${id}/live` : `${base}/v1/live`, {
         Authorization: `Bearer ${token}`,
         "x-probe-live": id === "expired-cache" ? "expire-on-store" : "measure",
-      });
-      // A local object leaves memory after 10 s without calls, which resets its row count.
-      const during: (number | undefined)[] = [];
-      let settled = id !== "timeout";
-      void pending.finally(() => {
-        settled = true;
-      });
-      while (!settled) {
-        await new Promise((resolve) => setTimeout(resolve, 3_000));
-        if (!settled) during.push(await rows());
-      }
-      const reply = await pending;
-      const elapsedMs = Date.now() - start;
+      }).then((reply) => ({ reply, elapsedMs: Date.now() - start }));
+      const during = id === "timeout" ? await rowsWhilePending(pending, rows) : [];
+      const { reply, elapsedMs } = await pending;
       const { calls } = await probe({ op: "live-calls" }, service);
       const after = await rows();
       const read = host ? "readTruth" : id === "expired-cache" ? "sessionTruthRead,store" : "sessionTruthRead";
