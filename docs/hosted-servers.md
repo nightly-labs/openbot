@@ -1741,6 +1741,13 @@ writes `observed_state`:
 
 The Worker sends no message to the operator, and it connects to no machine. Run
 `leaseweb-pool.ts sync` each day: it does the operator column of the table. See [Reuse a pool machine](#reuse-a-pool-machine).
+Also run `leaseweb-pool.ts services --apply` every 15 minutes. It does only the stop and start rows of
+the table, so a renewed server starts again in minutes and not at the next `sync`. It reads no
+archive, move or reinstall work, and it changes no disk. Give it a lock of its own: a `sync` that
+archives a server can take an hour. `services` does not start a server during its move: the move
+starts it. When the owner renews during an archive, `services` can start OpenBot before the archive
+stops it. The archive then sees the renewal, deletes its upload, and starts OpenBot again, so the
+server stays on the machine and runs.
 
 Never write `desired_state = 'idle'` on such a row: the next client request changes it to `running`,
 and the cron query for a server with a routine does not look at the machine.
