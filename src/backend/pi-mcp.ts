@@ -165,12 +165,12 @@ export const createPiMcpExtension = Effect.fn("PiMcp.createExtension")(function*
       if (server.type === "http")
         return {
           name: piMcpServerName("external", name),
-          config: { ...server, headers: values(server.headers), exposure: "deferred", description: name },
+          config: { ...server, headers: values(server.headers), exposure: "direct", description: name },
         };
       if (!relay)
         return {
           name: piMcpServerName("external", name),
-          config: { ...server, env: values(server.env), exposure: "deferred", description: name },
+          config: { ...server, env: values(server.env), exposure: "direct", description: name },
         };
       const started = yield* startStdioMcpRelay({
         command: server.command,
@@ -185,7 +185,7 @@ export const createPiMcpExtension = Effect.fn("PiMcp.createExtension")(function*
           type: "http",
           url: started.url,
           headers: values({ Authorization: `Bearer ${started.token}` }),
-          exposure: "deferred",
+          exposure: "direct",
           description: name,
         },
       };
