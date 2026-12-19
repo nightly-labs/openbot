@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "723cfb8f3f05014b612a2f4f2f132277c17c9b4043a115a06ebadc9daf93e95a",
+  catalogSha256: "36ead80b9cbbf21e387d7e1e331a2b8b0eb35273f9c3aada374eac5bcfaaaa63",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -1273,6 +1273,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "763342a154a08fea663fbc6839c4a8f8f161164330ebee5374f5d5cb335172e6",
+    },
+    {
+      slug: "rankbyai",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "8170f1c26e17c948b388d94ae03de4774d00714ceb191788aa1baeb865a691c8",
     },
     {
       slug: "readai",
@@ -9267,6 +9273,47 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://ramp.com",
     privacyPolicyUrl: "https://ramp.com/legal/privacy-policy",
     termsUrl: "https://ramp.com/legal/platform-agreement",
+    skills: [],
+  },
+  rankbyai: {
+    slug: "rankbyai",
+    name: "Rank By AI",
+    tagline: "AI answer visibility for local businesses",
+    description:
+      "Rank By AI plans, writes and measures the work of getting a local business named by ChatGPT, Gemini and Perplexity. The agent sees which sites the answers cite for a trade in a town, works a step-by-step list, drafts pages and listing texts, and asks the same buyer questions again each month to count how often the business is named. Each user signs in to their own Rank By AI account, and the agent is limited to that account's businesses. Agents can also delete a business, send a website draft to the owner's connected CMS (as a draft, unless the owner lets agents publish in Settings), and start measurements that count against the plan's monthly allowance.",
+    category: "data-analytics",
+    creatorName: "Rank By AI",
+    iconUrl: "https://rankbyai.live/icon.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-cited-sites", text: "Which sites do AI answers cite for plumbers in Austin?" },
+      {
+        id: "prompt-plan-work",
+        text: "Plan this month's work to get my business named by ChatGPT and draft one page for my site.",
+      },
+      {
+        id: "prompt-named-count",
+        text: "In how many of this month's AI answers was my business named, and which pages left it out?",
+      },
+    ],
+    apps: [
+      {
+        id: "app-rankbyai-mcp",
+        name: "Rank By AI",
+        description:
+          "Cited sites, action plans, drafts and answer counts, over Rank By AI's MCP server with browser sign-in.",
+        iconUrl: "https://rankbyai.live/icon.png",
+        server: {
+          name: "rankbyai",
+          transport: "http",
+          url: "https://rankbyai.live/api/mcp",
+          auth: [{ id: "rankbyai-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://rankbyai.live/?utm_source=openbot",
+    privacyPolicyUrl: "https://rankbyai.live/privacy",
+    termsUrl: "https://rankbyai.live/terms",
     skills: [],
   },
   readai: {
