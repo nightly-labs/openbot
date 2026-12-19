@@ -688,6 +688,45 @@ try {
     });
   });
 
+  await step("other agent: the same key with another agent sends the next message to it (#30283)", async () => {
+    await boot(async ({ agents, messaging, mailbox }) => {
+      clearQueue(agents, mailbox);
+      const id = connectionId(agents);
+      const before = agents.messaging.store.linkByKey(id, OWNER, "dm");
+      assert.equal(before?.agentId, muse, "The chat was not with the first agent.");
+      const nova = await runCauseEffect(
+        agents.createAgentProfile({ name: "Nova", description: "Answers next.", avatarSeed: "nova", avatarHue: null }),
+      );
+      await runCauseEffect(
+        messaging.connectWhatsAppAgent({ token: ROTATED, agentId: nova.id, replaceWorkspaceId: null }),
+      );
+      await until(() => connected(messaging), "connected with the other agent");
+      assert.equal(connectionId(agents), id, "The same key made a new row.");
+      platform.text("wamid.after-other-agent", "Who answers now?");
+      await until(() => received(agents, "wamid.after-other-agent"), "the message after the agent change");
+      const after = agents.messaging.store.linkByKey(id, OWNER, "dm");
+      assert.equal(after?.agentId, nova.id, "The message still went to the earlier agent.");
+      assert.notEqual(after?.threadId, before?.threadId, "The other agent got the earlier agent's conversation.");
+      const kept = before ? agents.messaging.store.link(before.linkId) : null;
+      assert.equal(kept?.agentId, muse, "The earlier agent lost its conversation.");
+      assert.equal(kept?.threadId, before?.threadId);
+      clearQueue(agents, mailbox);
+      await runCauseEffect(
+        messaging.connectWhatsAppAgent({ token: ROTATED, agentId: nova.id, replaceWorkspaceId: null }),
+      );
+      await until(() => connected(messaging), "connected again with the same agent");
+      platform.text("wamid.same-agent-again", "Still you?");
+      await until(() => received(agents, "wamid.same-agent-again"), "the message after the same agent again");
+      assert.equal(
+        agents.messaging.store.linkByKey(id, OWNER, "dm")?.linkId,
+        after?.linkId,
+        "Connecting again with the same agent started a new conversation.",
+      );
+      clearQueue(agents, mailbox);
+      return { earlier: before?.threadId, next: after?.threadId };
+    });
+  });
+
   await step("limit: up to 5 WhatsApp agents connect, a sixth key is refused", async () => {
     await boot(async ({ messaging }) => {
       const extras = [1, 2, 3, 4, 5].map((index) => `EAAG-extra-token-${index}-0123456789abcdef`);
