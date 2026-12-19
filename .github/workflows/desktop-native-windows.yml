@@ -1,0 +1,46 @@
+name: Desktop Native Windows
+
+on:
+  push:
+    branches:
+      - feat/desktop-native-rust
+    paths:
+      - "apps/desktop-native/**"
+      - "apps/web/**"
+      - ".github/workflows/desktop-native-windows.yml"
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install workspace dependencies
+        run: bun install --frozen-lockfile
+      - name: Build shared web client
+        run: bun run --cwd apps/auth-api build:web
+      - name: Build Windows release binary
+        run: cargo build --release --manifest-path apps/desktop-native/src-tauri/Cargo.toml
+      - name: Package Windows installer
+        continue-on-error: true
+        shell: bash
+        run: |
+          cd apps/desktop-native
+          bunx @tauri-apps/cli@2 build --bundles nsis
+      - name: Upload Windows executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: openbot-native-windows-x64-exe
+          path: apps/desktop-native/src-tauri/target/release/openbot-native.exe
+          if-no-files-found: error
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: openbot-native-windows-x64-installer
+          path: apps/desktop-native/src-tauri/target/release/bundle/nsis/*
+          if-no-files-found: warn

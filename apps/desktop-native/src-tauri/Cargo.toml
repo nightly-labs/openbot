@@ -1,0 +1,20 @@
+[package]
+name = "openbot-native"
+version = "0.1.0"
+description = "OpenBot Native desktop client"
+authors = ["OpenBot Native contributors"]
+edition = "2021"
+license = "PolyForm-Noncommercial-1.0.0"
+
+[lib]
+name = "openbot_native_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+rust-embed = "8"
+tauri = { version = "2", features = [] }
+tiny_http = "0.12"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "cookies", "rustls-tls"] }
