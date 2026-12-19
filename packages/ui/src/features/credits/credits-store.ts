@@ -254,7 +254,13 @@ export function createCreditsStore(
         return opened;
       });
     },
-    transfer: (request: CreditTransferRequest) => run("transfer", (api) => api.transfer(request)),
+    transfer: async (request: CreditTransferRequest) => {
+      const announced = state.added?.nonce;
+      const moved = await run("transfer", (api) => api.transfer(request));
+      if (moved && state.credits && state.added?.nonce === announced)
+        announceAdded(state.credits, request.direction === "to_server" ? request.serverId : null, request.credits);
+      return moved;
+    },
   };
 }
 
