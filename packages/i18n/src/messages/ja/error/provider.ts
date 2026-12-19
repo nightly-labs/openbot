@@ -582,6 +582,8 @@ export const messages = {
     "保存された Gemini API キーには、このモデルの割り当てがありません。このキーは Google のプランの代わりに使われています。別のモデルを選ぶか、Google のプランを使うために設定でキーを削除してください。\n{detail}",
   "error.provider.geminiAccountSettingsUnreadable":
     "Gemini がこのアカウントの設定ファイルを開けないため、サインインできません。このアカウントを削除してから、もう一度追加してください。",
+  "error.provider.geminiAccountRefused":
+    "Google がこのアカウントでの Gemini の利用を許可していないため、サインインできません。別の Google アカウントを使うか、このアカウントを削除してください。Google からのメッセージ: {reason}",
   "error.provider.geminiSettingsUnreadable":
     "Gemini がこのコンピューターで設定ファイルを開けないため、サインインできません。Gemini を使うほかのアプリを終了してから、OpenBot を終了してもう一度開いてください。",
   "error.provider.geminiVerificationRequired":

@@ -512,6 +512,8 @@ export const messages = {
     "Gemini API key ที่บันทึกไว้ไม่มีโควตาสำหรับโมเดลนี้ ระบบใช้คีย์นี้แทนแพ็กเกจ Google ของคุณ เลือกโมเดลอื่น หรือนำคีย์ออกในการตั้งค่าเพื่อใช้แพ็กเกจ Google\n{detail}",
   "error.provider.geminiAccountSettingsUnreadable":
     "Gemini เปิดไฟล์การตั้งค่าของบัญชีนี้ไม่ได้ จึงลงชื่อเข้าใช้ไม่ได้ นำบัญชีนี้ออกแล้วเพิ่มอีกครั้ง",
+  "error.provider.geminiAccountRefused":
+    "Google ไม่อนุญาตให้บัญชีนี้ใช้ Gemini จึงลงชื่อเข้าใช้ไม่ได้ ใช้บัญชี Google อื่น หรือนำบัญชีนี้ออก ข้อความจาก Google: {reason}",
   "error.provider.geminiSettingsUnreadable":
     "Gemini เปิดไฟล์การตั้งค่าบนคอมพิวเตอร์เครื่องนี้ไม่ได้ จึงลงชื่อเข้าใช้ไม่ได้ ปิดแอปอื่นที่ใช้ Gemini แล้วปิดและเปิด OpenBot อีกครั้ง",
   "error.provider.geminiVerificationRequired":

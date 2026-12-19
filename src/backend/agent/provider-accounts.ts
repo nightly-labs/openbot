@@ -143,6 +143,7 @@ export class ProviderAccounts {
   readonly #removing = new Set<string>();
   readonly #signIns = new Map<string, Fiber.Fiber<string | null>>();
   readonly #added = new Set<string>();
+  readonly #refusedAdds = new Set<string>();
   readonly #codeResults = new Map<string, { error: string | null }>();
   readonly #codeSignIns = new Set<string>();
   readonly #pasteLogins = new Map<string, CliCodeLogin>();
@@ -312,6 +313,7 @@ export class ProviderAccounts {
       yield* this.#host.stopAgentClients(provider, account.id);
     }
     yield* this.#interrupt(account.id);
+    this.#refusedAdds.delete(account.id);
     if (added) this.#added.add(account.id);
     else {
       this.#forgetUsage(account.id);
@@ -425,10 +427,15 @@ export class ProviderAccounts {
         Cause.hasInterruptsOnly(cause)
           ? Effect.void
           : Effect.gen({ self: this }, function* () {
-              const message = this.#message(provider, Cause.squash(cause));
+              const message = this.#signInFailure(provider, Cause.squash(cause));
               logger.warn("A provider account did not sign in.", { provider, message });
               if (added) {
                 yield* this.#signOut(account).pipe(Effect.ignore);
+                if (googleAccountRefused(provider, message)) {
+                  yield* this.#keepOnlyRefusedAdd(provider, account.id);
+                  this.#setState(account.id, { state: "error", message });
+                  return;
+                }
                 yield* this.#store.remove(account).pipe(Effect.ignore);
                 this.#forget(account.id);
                 this.#host.changed();
@@ -438,7 +445,7 @@ export class ProviderAccounts {
             }),
       ),
       Effect.as<string | null>(null),
-      Effect.catch((error) => Effect.succeed(this.#message(provider, error))),
+      Effect.catch((error) => Effect.succeed(this.#signInFailure(provider, error))),
       Effect.tap((error) =>
         Effect.sync(() => {
           if (code) this.#codeResults.set(account.id, { error });
@@ -1320,6 +1327,7 @@ export class ProviderAccounts {
   }
 
   #forget(accountId: string): void {
+    this.#refusedAdds.delete(accountId);
     this.#states.delete(accountId);
     this.#codeResults.delete(accountId);
     this.#forgetUsage(accountId);
@@ -1356,6 +1364,27 @@ export class ProviderAccounts {
     const text = cause instanceof Error ? cause.message : String(cause);
     return shortenDiagnostic(this.#host.redact(text)) || providerLabel(provider);
   }
+
+  #keepOnlyRefusedAdd(provider: AgentProviderId, kept: string): Effect.Effect<void> {
+    const earlier = this.#store.list(provider).filter((other) => other.id !== kept && this.#refusedAdds.has(other.id));
+    return Effect.forEach(earlier, (other) => this.remove(provider, other.id).pipe(Effect.ignore), {
+      discard: true,
+    }).pipe(Effect.andThen(Effect.sync(() => this.#refusedAdds.add(kept))));
+  }
+
+  #signInFailure(provider: AgentProviderId, error: unknown): string {
+    const reason = this.#message(provider, error);
+    return googleAccountRefused(provider, reason)
+      ? sourceText("error.provider.geminiAccountRefused", { reason })
+      : reason;
+  }
+}
+
+const GOOGLE_ACCOUNT_REFUSED =
+  /\bAccount ineligible\b|\bnot eligible for (?:Antigravity|Gemini Code Assist|this service)\b/iu;
+
+function googleAccountRefused(provider: AgentProviderId, text: string): boolean {
+  return provider === "antigravity" && GOOGLE_ACCOUNT_REFUSED.test(text);
 }
 
 function isKeyAccount(account: StoredProviderAccount): boolean {

@@ -560,6 +560,8 @@ export const messages = {
     "У сохранённого ключа Gemini API нет квоты для этой модели. Ключ используется вместо вашего тарифа Google. Выберите другую модель или удалите ключ в настройках, чтобы использовать тариф Google.\n{detail}",
   "error.provider.geminiAccountSettingsUnreadable":
     "Gemini не может открыть файл настроек этого аккаунта, поэтому не может войти. Удалите этот аккаунт и добавьте его снова.",
+  "error.provider.geminiAccountRefused":
+    "Google не разрешает этому аккаунту использовать Gemini, поэтому войти нельзя. Используйте другой аккаунт Google или удалите этот аккаунт. Сообщение Google: {reason}",
   "error.provider.geminiSettingsUnreadable":
     "Gemini не может открыть свой файл настроек на этом компьютере, поэтому не может войти. Закройте другие приложения, которые используют Gemini, затем закройте и снова откройте OpenBot.",
   "error.provider.geminiVerificationRequired":

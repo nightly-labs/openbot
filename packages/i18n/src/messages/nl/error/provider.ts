@@ -567,6 +567,8 @@ export const messages = {
     "Je opgeslagen Gemini API-sleutel heeft geen quotum voor dit model. De sleutel wordt gebruikt in plaats van je Google-abonnement. Kies een ander model, of verwijder de sleutel in Instellingen om je Google-abonnement te gebruiken.\n{detail}",
   "error.provider.geminiAccountSettingsUnreadable":
     "Gemini kan het instellingenbestand van dit account niet openen en kan dus niet inloggen. Verwijder dit account en voeg het opnieuw toe.",
+  "error.provider.geminiAccountRefused":
+    "Google staat niet toe dat dit account Gemini gebruikt, dus het kan niet inloggen. Gebruik een ander Google-account of verwijder dit account. Google meldt: {reason}",
   "error.provider.geminiSettingsUnreadable":
     "Gemini kan zijn instellingenbestand op deze computer niet openen en kan dus niet inloggen. Sluit de andere apps die Gemini gebruiken en sluit en open OpenBot daarna opnieuw.",
   "error.provider.geminiVerificationRequired":

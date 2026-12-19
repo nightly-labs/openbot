@@ -569,6 +569,8 @@ export const messages = {
     "Kayıtlı Gemini API anahtarınızın bu model için kotası yok. Anahtar, Google planınızın yerine kullanılıyor. Başka bir model seçin ya da Google planınızı kullanmak için Ayarlar'da anahtarı kaldırın.\n{detail}",
   "error.provider.geminiAccountSettingsUnreadable":
     "Gemini bu hesabın ayar dosyasını açamıyor, bu yüzden oturum açamıyor. Bu hesabı kaldırın ve yeniden ekleyin.",
+  "error.provider.geminiAccountRefused":
+    "Google bu hesabın Gemini kullanmasına izin vermiyor, bu yüzden oturum açılamıyor. Başka bir Google hesabı kullanın veya bu hesabı kaldırın. Google mesajı: {reason}",
   "error.provider.geminiSettingsUnreadable":
     "Gemini bu bilgisayarda ayar dosyasını açamıyor, bu yüzden oturum açamıyor. Gemini kullanan diğer uygulamaları kapatın, ardından OpenBot'u kapatıp yeniden açın.",
   "error.provider.geminiVerificationRequired":

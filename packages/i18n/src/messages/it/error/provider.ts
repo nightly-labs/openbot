@@ -580,6 +580,8 @@ export const messages = {
     "La chiave API di Gemini salvata non ha quota per questo modello. La chiave viene usata al posto del tuo piano Google. Scegli un altro modello, oppure rimuovi la chiave nelle Impostazioni per usare il tuo piano Google.\n{detail}",
   "error.provider.geminiAccountSettingsUnreadable":
     "Gemini non riesce ad aprire il file delle impostazioni di questo account, quindi non può accedere. Rimuovi questo account e aggiungilo di nuovo.",
+  "error.provider.geminiAccountRefused":
+    "Google non consente a questo account di usare Gemini, quindi non può accedere. Usa un altro account Google o rimuovi questo account. Google indica: {reason}",
   "error.provider.geminiSettingsUnreadable":
     "Gemini non riesce ad aprire il suo file delle impostazioni su questo computer, quindi non può accedere. Chiudi le altre app che usano Gemini, poi chiudi e riapri OpenBot.",
   "error.provider.geminiVerificationRequired":

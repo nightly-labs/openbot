@@ -563,6 +563,8 @@ export const messages = {
     "저장된 Gemini API 키에는 이 모델의 할당량이 없어요. 이 키는 Google 요금제 대신 사용돼요. 다른 모델을 선택하거나, Google 요금제를 사용하려면 설정에서 키를 제거하세요.\n{detail}",
   "error.provider.geminiAccountSettingsUnreadable":
     "Gemini가 이 계정의 설정 파일을 열 수 없어서 로그인할 수 없어요. 이 계정을 제거한 후 다시 추가하세요.",
+  "error.provider.geminiAccountRefused":
+    "Google이 이 계정의 Gemini 사용을 허용하지 않아서 로그인할 수 없어요. 다른 Google 계정을 사용하거나 이 계정을 제거하세요. Google 메시지: {reason}",
   "error.provider.geminiSettingsUnreadable":
     "Gemini가 이 컴퓨터에서 설정 파일을 열 수 없어서 로그인할 수 없어요. Gemini를 사용하는 다른 앱을 종료한 후 OpenBot을 종료하고 다시 여세요.",
   "error.provider.geminiVerificationRequired":

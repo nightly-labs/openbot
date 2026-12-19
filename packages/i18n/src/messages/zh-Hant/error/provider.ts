@@ -508,6 +508,8 @@ export const messages = {
     "已儲存的 Gemini API 金鑰沒有此模型的配額。該金鑰正在代替你的 Google 方案使用。請改用其他模型，或在設定中移除該金鑰以使用 Google 方案。\n{detail}",
   "error.provider.geminiAccountSettingsUnreadable":
     "Gemini 無法開啟此帳號的設定檔案，因此無法登入。請移除此帳號，然後重新新增。",
+  "error.provider.geminiAccountRefused":
+    "Google 不允許此帳號使用 Gemini，因此無法登入。請使用其他 Google 帳號，或移除此帳號。Google 的說明：{reason}",
   "error.provider.geminiSettingsUnreadable":
     "Gemini 無法開啟此電腦上的設定檔案，因此無法登入。請退出其他使用 Gemini 的應用，然後退出並重新開啟 OpenBot。",
   "error.provider.geminiVerificationRequired":

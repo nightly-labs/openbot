@@ -587,6 +587,8 @@ export const messages = {
     "Votre clé d’API Gemini enregistrée n’a aucun quota pour ce modèle. La clé est utilisée à la place de votre abonnement Google. Choisissez un autre modèle, ou supprimez la clé dans les Réglages pour utiliser votre abonnement Google.\n{detail}",
   "error.provider.geminiAccountSettingsUnreadable":
     "Gemini ne peut pas ouvrir le fichier de réglages de ce compte, donc il ne peut pas se connecter. Supprimez ce compte, puis ajoutez-le à nouveau.",
+  "error.provider.geminiAccountRefused":
+    "Google n’autorise pas ce compte à utiliser Gemini, donc il ne peut pas se connecter. Utilisez un autre compte Google ou supprimez ce compte. Google indique : {reason}",
   "error.provider.geminiSettingsUnreadable":
     "Gemini ne peut pas ouvrir son fichier de réglages sur cet ordinateur, donc il ne peut pas se connecter. Quittez les autres apps qui utilisent Gemini, puis quittez et rouvrez OpenBot.",
   "error.provider.geminiVerificationRequired":
