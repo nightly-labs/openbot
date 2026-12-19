@@ -120,9 +120,9 @@ import {
   isCodexAccountSettingsFailure,
   isGeminiLicenseRefusal,
   isImageCountDiagnostic,
+  isOutOfCreditsDiagnostic,
   isPlanLimitDiagnostic,
   isUsageLimitDiagnostic,
-  isWorkspaceCreditsDiagnostic,
   providerResetDelayMs,
   usageLimitCause,
 } from "./provider-diagnostics";
@@ -2763,7 +2763,7 @@ export class TurnLifecycle {
             source.provider === "codex" &&
             error?.codexErrorInfo === "usageLimitExceeded" &&
             !planLimit &&
-            isWorkspaceCreditsDiagnostic(message) &&
+            isOutOfCreditsDiagnostic(message) &&
             agentId &&
             errorTurnId !== null &&
             this.#runningTurns.has(errorTurnId) &&
