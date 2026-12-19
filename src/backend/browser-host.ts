@@ -177,6 +177,7 @@ import {
   hasCurrentImage,
   isTimeoutError,
   markImageTaken,
+  OPERATION_DEADLINE_BACKSTOP_MS,
   passImageOn,
   readActionSnapshot,
   readActionStatus,
@@ -185,6 +186,7 @@ import {
   runTabAction,
   runTabEvaluation,
   runTabFillFields,
+  SNAPSHOT_READ_TIMEOUT_MS,
   skipActionResult,
 } from "./browser-tab-operations";
 import {
@@ -220,6 +222,7 @@ import type { DynamicToolCallParams, DynamicToolResult } from "./protocol";
 import { isRecord } from "./protocol";
 import { stepPlace, stepText, type UserBrowsingStep } from "./user-browsing-log";
 import type { VaultCardSecret } from "./vault-items";
+import { withTimeout } from "./with-timeout";
 
 interface BrowserHostEvents {
   changed: [tabs: BrowserTab[], activeTabId: string | null];
@@ -3025,12 +3028,33 @@ export class BrowserHost {
           "ready",
         );
         this.#controls.updateTab(params, tab.id);
-        yield* this.#enqueue(tab.id, (current) =>
-          current.engine.settle(AGENT_OPEN_SETTLE_MS, startedAt).pipe(Effect.ignore),
-        ).pipe(Effect.ignore);
-        let read = yield* Effect.result(this.#finalStepsSnapshot(params, tab.id));
+        const settled = yield* Effect.result(
+          this.#enqueue(tab.id, (current, keepQueueBlocked) =>
+            boundEngineOperation(
+              current,
+              current.engine.settle(AGENT_OPEN_SETTLE_MS, startedAt),
+              AGENT_OPEN_SETTLE_MS + OPERATION_DEADLINE_BACKSTOP_MS,
+              "Browser open timed out.",
+              keepQueueBlocked,
+              { probeOnTimeout: false },
+            ),
+          ),
+        );
+        const timedOut = Result.isFailure(settled) && isTimeoutError(settled.failure.cause);
+        if (timedOut) {
+          const engine = this.#liveTab(tab.id)?.engine;
+          const dialog = engine?.dialog;
+          if (engine && dialog) {
+            yield* browserSync(() => this.#requireToolTab(params, tab.id, true));
+            return textResult(dialogTabResult(tab.id, { ...dialog, agent: engine.dialogOwnedBy(params) }));
+          }
+        }
+        let read = yield* Effect.result(
+          this.#finalStepsSnapshot(params, tab.id, timedOut ? SNAPSHOT_READ_TIMEOUT_MS : undefined),
+        );
         for (
           let again = 0;
+          !timedOut &&
           again < OPEN_REDIRECT_READS &&
           Result.isFailure(read) &&
           read.failure.cause instanceof Error &&
@@ -3831,11 +3855,18 @@ export class BrowserHost {
     this: BrowserHost,
     params: DynamicToolCallParams,
     tabId: string,
+    timeoutMs?: number,
   ) {
     yield* browserSync(() => this.#requireToolTab(params, tabId));
-    return yield* this.#enqueue(tabId, (tab, keepQueueBlocked) =>
-      readTabSnapshot(tab, tab.revision + 1, keepQueueBlocked).pipe(Effect.map((read) => read.snapshot)),
+    const read = this.#enqueue(tabId, (tab, keepQueueBlocked) =>
+      readTabSnapshot(tab, tab.revision + 1, keepQueueBlocked, timeoutMs).pipe(Effect.map((read) => read.snapshot)),
     );
+    if (timeoutMs === undefined) return yield* read;
+    return yield* withTimeout(
+      read,
+      timeoutMs,
+      "The page did not answer. Check the tab for a dialog, then try again or reload the tab.",
+    ).pipe(Effect.mapError(browserFailure));
   });
 
   readonly resolveUploadTarget = Effect.fn("BrowserHost.resolveUploadTarget")(function* (
