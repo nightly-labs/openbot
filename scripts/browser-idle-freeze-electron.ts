@@ -41,6 +41,43 @@ const TIMER_PAGE = `<!doctype html><meta charset="utf-8"><title>tick 0</title>
   }, 50);
 </script>`;
 
+const STORE_PAGE = `<!doctype html><meta charset="utf-8"><title>tick 0</title>
+<main><p>Store page</p></main>
+<script>
+  let ticks = 0;
+  window.versionChanges = 0;
+  window.readTicks = () => ticks;
+  window.holdStore = () => new Promise((resolve, reject) => {
+    const request = indexedDB.open("store");
+    request.onupgradeneeded = () => request.result.createObjectStore("items");
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => {
+      const db = request.result;
+      db.onversionchange = () => {
+        window.versionChanges += 1;
+        db.close();
+        setTimeout(() => window.holdStore(), 100);
+      };
+      resolve(db.version);
+    };
+  });
+  window.upgradeStore = (version) => new Promise((resolve) => {
+    const request = indexedDB.open("store", version);
+    request.onupgradeneeded = () => {
+      if (!request.result.objectStoreNames.contains("items")) request.result.createObjectStore("items");
+    };
+    request.onerror = () => resolve("error");
+    request.onsuccess = () => {
+      request.result.close();
+      resolve("success");
+    };
+  });
+  setInterval(() => {
+    ticks += 1;
+    document.title = "tick " + ticks;
+  }, 50);
+</script>`;
+
 const LAUNCH_PAGE = `<!doctype html><meta charset="utf-8"><title>launcher</title>
 <a id="independent" href="/timer?independent" target="_blank">independent</a>
 <a id="linked" href="/timer?linked" target="_blank" rel="opener">linked</a>`;
@@ -59,6 +96,10 @@ const measurements: Record<string, number | string | boolean> = {};
 const server = createServer((request, response) => {
   response.setHeader("Content-Type", "text/html; charset=utf-8");
   response.end(request.url === "/launch" ? LAUNCH_PAGE : TIMER_PAGE);
+});
+const storeServer = createServer((_request, response) => {
+  response.setHeader("Content-Type", "text/html; charset=utf-8");
+  response.end(STORE_PAGE);
 });
 
 let browser: BrowserHost | undefined;
@@ -84,6 +125,13 @@ async function main(): Promise<void> {
     const address = server.address();
     assert(address && typeof address === "object", "Fixture server address missing.");
     const timerUrl = `http://127.0.0.1:${address.port}/timer`;
+    await new Promise<void>((resolve, reject) => {
+      storeServer.once("error", reject);
+      storeServer.listen(0, "127.0.0.1", resolve);
+    });
+    const storeAddress = storeServer.address();
+    assert(storeAddress && typeof storeAddress === "object", "Store server address missing.");
+    const storeOrigin = `http://127.0.0.1:${storeAddress.port}`;
     await app.whenReady();
     phase("electron-ready");
     window = new BrowserWindow({
@@ -258,6 +306,39 @@ async function main(): Promise<void> {
     await runCauseEffect(restored.setVisible({ visible: true, bounds: VIEW_BOUNDS }));
     await waitForContents(timerUrl, "The replacement tab did not load when shown.");
     recordCases("shown-replacement-loads");
+    await runCauseEffect(restored.setVisible({ visible: false }));
+
+    phase("same-site-frozen-tab-releases-storage");
+    const holderUrl = `${storeOrigin}/store?holder`;
+    await runCauseEffect(restored.open(holderUrl, "other-thread", "other-agent"));
+    const holder = await waitForContents(holderUrl, "The store tab of the other agent did not load.");
+    assert.equal(await holder.executeJavaScript("window.holdStore()", true), 1);
+    measurements.storeHolderFreezeObservedMs = await waitForStill(
+      holder,
+      "The idle store tab of the other agent was not frozen.",
+    );
+    recordCases("idle-tab-holding-site-storage-freezes");
+    const visitorUrl = `${storeOrigin}/store?visitor`;
+    const visitorTab = await runCauseEffect(restored.open(visitorUrl, "fixture-thread", "fixture-agent"));
+    const visitor = await waitForContents(visitorUrl, "The store tab of this agent did not load.");
+    assert.equal(
+      await upgradeStore(visitor, 2, "The store upgrade waited on the frozen tab of another agent."),
+      "success",
+    );
+    assert(
+      (await holder.executeJavaScript("window.versionChanges", true)) >= 1,
+      "The frozen store tab did not close its connection.",
+    );
+    recordCases("opening-same-site-thaws-frozen-tab-of-other-agent");
+    await waitForStill(visitor, "The idle store tab of this agent was not frozen.");
+    await waitForStill(holder, "The store tab of the other agent was not frozen again when the site was idle.");
+    recordCases("same-site-tabs-freeze-again-when-idle");
+    await call(restored, "snapshot", { tabId: visitorTab.id, image: "never" });
+    assert.equal(
+      await upgradeStore(visitor, 3, "The store upgrade after an agent call waited on a frozen tab."),
+      "success",
+    );
+    recordCases("agent-call-thaws-frozen-tab-of-same-site");
 
     const report = {
       status: "passed",
@@ -270,7 +351,7 @@ async function main(): Promise<void> {
       cases,
       measurements,
       scope:
-        "Owned hidden native process, temporary profile, and a loopback timer page. BrowserHost idle sweep with a short freeze delay, run_script, screenshot, setVisible, restore, and tabs that a page opened with and without an opener link. No provider calls.",
+        "Owned hidden native process, temporary profile, and loopback timer and IndexedDB pages. BrowserHost idle sweep with a short freeze delay, run_script, screenshot, setVisible, restore, tabs that a page opened with and without an opener link, and a frozen tab of another agent that holds the site storage. No provider calls.",
     };
     await mkdir(dirname(reportPath), { recursive: true });
     await writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`);
@@ -286,7 +367,9 @@ async function main(): Promise<void> {
     if (browser) await runCauseEffect(browser.destroy());
     if (window && !window.isDestroyed()) window.destroy();
     server.closeAllConnections();
+    storeServer.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));
+    await new Promise<void>((resolve) => storeServer.close(() => resolve()));
     app.exit(Number(process.exitCode ?? 0));
   }
 }
@@ -362,6 +445,14 @@ async function waitForContents(url: string, message: string): Promise<WebContent
     if (Date.now() >= deadline) throw new Error(message);
     await new Promise<void>((resolve) => setTimeout(resolve, 100));
   }
+}
+
+async function upgradeStore(contents: WebContents, version: number, message: string): Promise<string> {
+  const outcome = await Promise.race([
+    contents.executeJavaScript(`window.upgradeStore(${version})`, true),
+    new Promise<never>((_resolve, reject) => setTimeout(() => reject(new Error(message)), STATE_DEADLINE_MS).unref()),
+  ]);
+  return z.string().parse(outcome);
 }
 
 function text(result: DynamicToolResult): string {
