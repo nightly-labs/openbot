@@ -9,7 +9,12 @@ import { createOpenBotLogger } from "@openbot/logging";
 import { Effect } from "effect";
 import { z } from "zod";
 import { McpGateway } from "../src/backend/agent/mcp-gateway";
-import { handleMcpServerTool, mcpServersFromGateway, searchSignIns } from "../src/backend/agent/mcp-tools";
+import {
+  handleMcpServerTool,
+  marketplaceAppStatus,
+  mcpServersFromGateway,
+  searchSignIns,
+} from "../src/backend/agent/mcp-tools";
 import { runCauseEffect } from "../src/backend/effect-boundary";
 import { McpOAuth, type McpOAuthRecord, mcpOAuthRecordSchema } from "../src/backend/mcp-oauth-provider";
 import { testMcpServer } from "../src/backend/mcp-probe";
@@ -54,8 +59,10 @@ interface Case {
 interface TestConnectionCase {
   name: string;
   tests: { place: "here" | "host"; error: string | null }[];
-  agentTest: { status: unknown; error: unknown; signInCards: number };
+  signInError: string | null;
+  agentTest: { status: unknown; error: unknown; lastSignInError: unknown; toolCount: unknown; signInCards: number };
   search: { statuses: unknown[]; signInCards: number };
+  appStatus: unknown;
   pagesOpened: number;
   registrations: number;
   failures: string[];
@@ -80,7 +87,12 @@ function json(response: ServerResponse, status: number, value: unknown, headers:
 
 type Refusal = false | "access" | "redirect";
 
-async function fakeServer(registration: boolean, refused: Refusal = false, document = true): Promise<FakeServer> {
+async function fakeServer(
+  registration: boolean,
+  refused: Refusal = false,
+  document = true,
+  publicTools = false,
+): Promise<FakeServer> {
   const state: Omit<FakeServer, "url" | "close"> = {
     pageClientIds: [],
     pageRedirectUris: [],
@@ -139,7 +151,7 @@ async function fakeServer(registration: boolean, refused: Refusal = false, docum
         });
       }
       if (path !== "/mcp") return json(response, 404, { error: "not found" });
-      if (request.headers.authorization !== `Bearer ${ACCESS_TOKEN}`)
+      if (!publicTools && request.headers.authorization !== `Bearer ${ACCESS_TOKEN}`)
         return json(
           response,
           401,
@@ -200,7 +212,12 @@ function httpConfig(url: string): McpServerConfig {
   };
 }
 
-function oauthOn(records: Map<string, McpOAuthRecord>, server: FakeServer, redirectUrl = REDIRECT_URL): McpOAuth {
+function oauthOn(
+  records: Map<string, McpOAuthRecord>,
+  server: FakeServer,
+  redirectUrl = REDIRECT_URL,
+  grant = "e2e-grant",
+): McpOAuth {
   const oauth: McpOAuth = new McpOAuth({
     storage: {
       read: (resource) => records.get(resource) ?? null,
@@ -214,7 +231,7 @@ function oauthOn(records: Map<string, McpOAuthRecord>, server: FakeServer, redir
       server.pageRedirectUris.push(url.searchParams.get("redirect_uri"));
       const state = url.searchParams.get("state");
       assert.ok(state, "the page has a state");
-      setTimeout(() => oauth.receiveAuthorizationCode(state, "e2e-grant"), 50);
+      setTimeout(() => oauth.receiveAuthorizationCode(state, grant), 50);
     },
     redirectUrl,
     signInTimeoutMs: 10_000,
@@ -313,9 +330,20 @@ async function runPortChange(): Promise<PortChangeCase> {
   }
 }
 
-async function runTestConnection(name: string, registration: boolean, signInApp: boolean): Promise<TestConnectionCase> {
-  const server = await fakeServer(registration, false, false);
-  const oauth = oauthOn(new Map<string, McpOAuthRecord>(), server);
+interface TestConnectionSetup {
+  publicTools?: boolean;
+  failedSignIn?: boolean;
+}
+
+async function runTestConnection(
+  name: string,
+  registration: boolean,
+  signInApp: boolean,
+  setup: TestConnectionSetup = {},
+): Promise<TestConnectionCase> {
+  const server = await fakeServer(registration, false, false, setup.publicTools);
+  const grant = setup.failedSignIn ? "e2e-refused-grant" : "e2e-grant";
+  const oauth = oauthOn(new Map<string, McpOAuthRecord>(), server, REDIRECT_URL, grant);
   const root = await mkdtemp(join(tmpdir(), "openbot-mcp-sign-in-app-test-"));
   const database = new OpenBotDatabase(root);
   let gateway: McpGateway | null = null;
@@ -332,6 +360,7 @@ async function runTestConnection(name: string, registration: boolean, signInApp:
       logger: createOpenBotLogger("agent-service", () => undefined),
       hooks: { emitError: () => undefined, refreshAllAgentRuntimes: () => Effect.void },
     });
+    const signInError = setup.failedSignIn ? (await runCauseEffect(gateway.signIn({ config }))).error : null;
     const tests: TestConnectionCase["tests"] = [];
     for (const place of ["here", "host"] as const) {
       const result = await runCauseEffect(gateway.test({ config }, { signInPlace: place }));
@@ -352,16 +381,33 @@ async function runTestConnection(name: string, registration: boolean, signInApp:
       }),
     );
     const text = response.contentItems[0]?.type === "inputText" ? response.contentItems[0].text : "{}";
-    const agentResult = z.object({ status: z.unknown(), error: z.unknown().optional() }).parse(JSON.parse(text));
+    const agentResult = z
+      .object({
+        status: z.unknown(),
+        error: z.unknown().optional(),
+        lastSignInError: z.unknown().optional(),
+        toolCount: z.unknown().optional(),
+      })
+      .parse(JSON.parse(text));
     const searchCards: string[] = [];
     const found = await runCauseEffect(
       searchSignIns(tools, [config], (row) => Effect.sync(() => void searchCards.push(row.id))),
     );
+    const app = await runCauseEffect(marketplaceAppStatus(tools, { config, setupSteps: [] }, () => Effect.void));
+    const appText = app.contentItems[0]?.type === "inputText" ? app.contentItems[0].text : "{}";
     return {
       name,
       tests,
-      agentTest: { status: agentResult.status, error: agentResult.error, signInCards: agentCards.length },
+      signInError,
+      agentTest: {
+        status: agentResult.status,
+        error: agentResult.error,
+        lastSignInError: agentResult.lastSignInError,
+        toolCount: agentResult.toolCount,
+        signInCards: agentCards.length,
+      },
       search: { statuses: found.map((entry) => entry.status), signInCards: searchCards.length },
+      appStatus: z.object({ status: z.unknown() }).parse(JSON.parse(appText)).status,
       pagesOpened: server.pageClientIds.length,
       registrations: server.registrations,
       failures: [],
@@ -560,6 +606,49 @@ async function main(): Promise<void> {
       });
       report.cases.push(signIn);
     }
+
+    const publicApp = await runTestConnection("test-connection-public-tools-saved-sign-in-app", false, true, {
+      publicTools: true,
+    });
+    checkTestConnection(publicApp, {
+      here: sourceText("error.backend.mcpSignInRequired"),
+      host: sourceText("error.backend.mcpSignInOnHost"),
+      status: "needs_sign_in",
+    });
+    check(
+      publicApp,
+      publicApp.agentTest.toolCount === 1,
+      `test_mcp_server listed ${publicApp.agentTest.toolCount} tools`,
+    );
+    report.cases.push(publicApp);
+
+    const failed = await runTestConnection("test-connection-public-tools-failed-sign-in", true, false, {
+      publicTools: true,
+      failedSignIn: true,
+    });
+    check(failed, failed.signInError !== null, "the sign-in with a refused grant did not fail");
+    check(failed, failed.agentTest.status === "needs_sign_in", `test_mcp_server said ${failed.agentTest.status}`);
+    check(
+      failed,
+      typeof failed.agentTest.lastSignInError === "string",
+      `test_mcp_server gave the last sign-in error ${String(failed.agentTest.lastSignInError)}`,
+    );
+    check(failed, failed.agentTest.toolCount === 1, `test_mcp_server listed ${failed.agentTest.toolCount} tools`);
+    check(failed, failed.agentTest.signInCards === 1, `test_mcp_server posted ${failed.agentTest.signInCards} cards`);
+    check(failed, failed.search.statuses.join() === "needs_sign_in", `the tool search said ${failed.search.statuses}`);
+    check(failed, failed.search.signInCards === 1, `the tool search posted ${failed.search.signInCards} cards`);
+    check(failed, failed.appStatus === "needs_sign_in", `the Marketplace app status said ${failed.appStatus}`);
+    report.cases.push(failed);
+
+    const fresh = await runTestConnection("test-connection-public-tools-no-sign-in", true, false, {
+      publicTools: true,
+    });
+    check(fresh, fresh.agentTest.status === "ready", `test_mcp_server said ${fresh.agentTest.status}`);
+    check(fresh, fresh.agentTest.lastSignInError === undefined, "test_mcp_server gave a last sign-in error");
+    check(fresh, fresh.agentTest.signInCards === 1, `test_mcp_server posted ${fresh.agentTest.signInCards} cards`);
+    check(fresh, fresh.search.statuses.length === 0, `the tool search said ${fresh.search.statuses}`);
+    check(fresh, fresh.appStatus === "ready", `the Marketplace app status said ${fresh.appStatus}`);
+    report.cases.push(fresh);
   } catch (error) {
     report.failures.push(error instanceof Error ? error.message : String(error));
   }
