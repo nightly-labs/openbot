@@ -1,8 +1,11 @@
 import { randomBytes } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import type { EmailChange, EmailFolder } from "@openbot/contracts/ipc";
 import { ImapFlow } from "imapflow";
 import { chromium, type Locator, type Page } from "playwright-core";
+
+import { connectChannelE2e, writeReport } from "./channel-e2e-support";
 
 const REPORT_DIRECTORY = join(".openbot-build", "email-optimistic-smoke");
 const INSTANT_MS = 400;
@@ -245,4 +248,103 @@ async function main(): Promise<void> {
   process.exit(steps.every((entry) => entry.passed) ? 0 : 1);
 }
 
-await main();
+async function checkArchive(): Promise<void> {
+  const name = "email-archive-smoke";
+  const session = await connectChannelE2e(name);
+  try {
+    const results = await session.page.evaluate(async (base) => {
+      const { createEmailController } = await import(`${base}features/email/email-controller.ts`);
+      const { mockEmail, mockEmailDemo } = await import(`${base}preview/mock-email.ts`);
+      const { createRoot } = await import("/@id/" + "solid-js");
+      const until = async (label: string, ready: () => boolean) => {
+        const end = performance.now() + 5000;
+        while (!ready()) {
+          if (performance.now() > end) throw new Error(label);
+          await new Promise(requestAnimationFrame);
+        }
+      };
+      const notice = (title: string) =>
+        [...document.querySelectorAll<HTMLElement>('[data-sonner-toast]:not([data-removed="true"])')].find(
+          (entry) => entry.querySelector("[data-title]")?.textContent === title,
+        );
+      const passed: string[] = [];
+      for (const outcome of ["refused", "undo-pending", "success"]) {
+        const seed = mockEmailDemo();
+        seed.messages = [{ ...seed.messages[0], draft: true, ref: { folderPath: "Drafts", uid: 1 } }];
+        const mail = mockEmail(seed, () => {});
+        let release = () => {};
+        const gate = new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        const changes: string[] = [];
+        const host = {
+          ...mail,
+          onChanged: () => () => {},
+          onSync: () => () => {},
+          async apply(change: EmailChange) {
+            changes.push(change.kind);
+            if (change.kind === "archive") {
+              await gate;
+              if (outcome === "refused") return { ok: false, error: "server" };
+            }
+            return mail.apply(change);
+          },
+        };
+        const { model, dispose } = createRoot((dispose: () => void) => ({
+          dispose,
+          model: createEmailController(
+            host,
+            { drafts: () => true, templates: () => false },
+            () => ({}),
+            outcome,
+            () => null,
+          ),
+        }));
+        try {
+          const drafts = () =>
+            model.data.overview?.folders.find((folder: EmailFolder) => folder.role === "drafts")?.total;
+          await until("Drafts folder missing", () => drafts() === 1 && !model.data.loading);
+          model.setPlace({ kind: "drafts" });
+          await until("Draft missing", () => model.data.threads.length === 1);
+          model.archive(model.data.threads[0].key);
+          await until("Missing pending Undo", () => !!notice("Archiving…")?.querySelector("[data-action]"));
+          if (notice("Archived") || model.data.threads.length || drafts() !== 0) throw new Error("Wrong pending state");
+          if (outcome === "undo-pending") {
+            notice("Archiving…")?.querySelector<HTMLButtonElement>("[data-action]")?.click();
+            await until("Early Undo did not restore the draft", () => model.data.threads.length === 1);
+          }
+          release();
+          if (outcome === "refused") {
+            await until("Missing archive error", () => !!notice("Could not archive message."));
+            const error = notice("Could not archive message.");
+            if (
+              !error?.textContent?.includes("The mail server refused the request.") ||
+              error.querySelector("[data-action]") ||
+              notice("The change could not be saved.")
+            )
+              throw new Error("Wrong archive error");
+          } else {
+            if (outcome === "success") {
+              await until("Missing confirmed Undo", () => !!notice("Archived")?.querySelector("[data-action]"));
+              notice("Archived")?.querySelector<HTMLButtonElement>("[data-action]")?.click();
+            }
+            await until("Missing reverse move", () => changes.join() === "archive,move");
+          }
+          await until("Draft or count not restored", () => model.data.threads.length === 1 && drafts() === 1);
+          await until("Stale archive notice", () => !notice("Archived") && !notice("Archiving…"));
+          passed.push(outcome);
+        } finally {
+          release();
+          dispose();
+        }
+      }
+      return passed;
+    }, "/src/");
+    process.stdout.write(`${writeReport(name, { passed: results })}\n`);
+  } finally {
+    await session.close();
+  }
+}
+
+if (process.argv.includes("--archive")) await checkArchive();
+else await main();
