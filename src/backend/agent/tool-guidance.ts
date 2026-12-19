@@ -225,11 +225,12 @@ function openbotGuidance(namespace: string, tool: string): string {
     case "send_outlook_draft":
       return "Send Outlook email with openbot.send_outlook_draft after Outlook Mail create_draft; it shows a Send card, so do not ask to confirm in text.";
     case "interrupt_agent":
-      return "openbot.list_agents reports each agent's status, queuedMessages, turnStartedAt, and lastActivityAt. openbot.interrupt_agent takes the agent id and a short reason. It stops only a turn that works on your message, cancels your requests still queued for that agent, and sends the agent a notice. Do not interrupt work only because it is slow.";
+      return "openbot.list_agents shows status, queues and activity times. openbot.interrupt_agent takes the agent id and a short reason. It stops only a turn on your message, cancels your queued requests to that agent and sends a notice. Do not interrupt just because work is slow.";
     case "list_agents":
     case "send_message":
       return [
         RECIPIENT_RULE,
+        "The main chat and side thread counts exclude channels and chat apps.",
         "Replies are never forwarded automatically. In a channel task, use the channel tools; openbot.send_message there takes only your own id, for a note to your main chat.",
         "With expectsReply true, OpenBot sends the result back once, in a later turn. Provider tools such as wait_agent wait only for provider subagents. Never send a request only to thank, to confirm receipt, or to say that you are done.",
       ].join("\n");
