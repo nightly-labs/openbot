@@ -32,6 +32,7 @@ export interface AccountUsageWindowRow {
   durationMins: number | null;
   resetsAt: number | null;
   resetsAtLabel: string | null;
+  onCredits?: boolean;
 }
 
 export interface AccountUsageProviderRow {
@@ -118,15 +119,21 @@ function usageRow(
   limit: AccountUsageLimit | null,
   text: UsageText,
 ): AccountUsageProviderRow {
+  const spentOnCredits = (window: AccountUsageWindow) =>
+    limit?.creditsAvailable === true &&
+    window.usedPercent >= 100 &&
+    (window.resetsAt === null || window.resetsAt * 1_000 > Date.now());
   const windowRow = (window: AccountUsageWindow, label: string): AccountUsageWindowRow => {
     const remainingPercent = usageRemainingPercent(window.usedPercent);
+    const onCredits = spentOnCredits(window);
     return {
       label,
       remainingPercent,
-      tone: usageTone(remainingPercent),
+      tone: onCredits ? "warning" : usageTone(remainingPercent),
       durationMins: window.windowDurationMins,
       resetsAt: window.resetsAt,
       resetsAtLabel: formatUsageReset(window.resetsAt, text),
+      ...(onCredits ? { onCredits } : {}),
     };
   };
   const cursorTotal = provider === "cursor" ? limit?.tertiary : undefined;
@@ -189,7 +196,7 @@ function usageRow(
         ? `${agentProviderName(provider)} · ${accountName}`
         : agentProviderName(provider),
     remainingPercent,
-    tone: usageTone(remainingPercent),
+    tone: binding?.tone ?? usageTone(remainingPercent),
     windows,
     ringWindows,
     reportsUsage: agentProviderDescriptor(provider).reportsUsage,
@@ -257,6 +264,7 @@ export function accountUsageRowLabel(row: AccountUsageProviderRow, text: UsageTe
   const parts = [row.name];
   for (const window of row.windows) {
     parts.push(t("account.usage.row.window", { window: window.label, percent: window.remainingPercent }));
+    if (window.onCredits) parts.push(t("composer.usageLimit.creditsTitle"));
     if (window.resetsAtLabel) parts.push(t("account.usage.row.resets", { time: window.resetsAtLabel }));
   }
   return parts.join(", ");
