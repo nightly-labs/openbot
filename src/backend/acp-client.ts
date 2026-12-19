@@ -4270,6 +4270,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       }
       if (this.#flavor.resumesAnswerAfterThought?.report.test(update.content.text)) {
         turn.receivedOutput = true;
+        turn.attemptText = false;
         this.#completeThought(thread, turn);
         this.#appendThought(thread, turn, update.content.text.trim());
         this.#completeThought(thread, turn);
@@ -4311,6 +4312,10 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           text = `${turn.text.endsWith("\n\n") ? "" : turn.text.endsWith("\n") ? "\n" : "\n\n"}${text}`;
           turn.textMessageStart = turn.text.length + text.length - chunk.length;
         }
+      }
+      if (this.#isSilentStepRetry(turn, messageId, text)) {
+        this.#closeRetriedAttempt(thread, turn);
+        text = text.replace(/^[\r\n]+/u, "");
       }
       if (this.#flavor.resendsAnswer && text) {
         turn.messageChunks = turn.text && messageId && messageId === turn.textMessageId ? turn.messageChunks + 1 : 1;
@@ -4536,6 +4541,29 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     if (turn.messages.some((item) => item.id === cutItemId)) turn.retriedAttemptItemId = cutItemId;
     else this.#showRetryNote(thread, turn);
     turn.repeatedTexts.delete("commentary");
+  }
+
+  #isSilentStepRetry(turn: AcpTurn, messageId: string | null, text: string): boolean {
+    const stepId = this.#flavor.silentRetryStepId;
+    const lastId = turn.textMessageId;
+    return (
+      stepId !== undefined &&
+      messageId !== null &&
+      lastId !== null &&
+      messageId !== lastId &&
+      stepId.test(messageId) &&
+      stepId.test(lastId) &&
+      !turn.wake &&
+      !turn.unprompted &&
+      !turn.stopped &&
+      turn.attemptText &&
+      turn.textToolCallAt === null &&
+      turn.sdkFailureAt === null &&
+      turn.unreadSteers.size === 0 &&
+      !answersSteer(turn) &&
+      text !== "" &&
+      turn.text.trim() !== ""
+    );
   }
 
   #completeWaitText(thread: AcpThread, turn: AcpTurn): void {
