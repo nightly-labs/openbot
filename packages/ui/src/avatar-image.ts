@@ -1,4 +1,5 @@
-import { AVATAR_MIME_TYPES } from "@openbot/contracts/avatar-images";
+import { AVATAR_MIME_TYPES, isValidAvatarImage } from "@openbot/contracts/avatar-images";
+import { imageSizeFromBytes } from "@openbot/contracts/image-size";
 import { AVATAR_IMAGE_LIMITS } from "@openbot/contracts/input-limits";
 import type { AvatarImageInput } from "@openbot/contracts/ipc";
 import { isOneOf } from "@openbot/contracts/runtime-values";
@@ -20,6 +21,7 @@ export async function normalizeAvatarFile(file: File): Promise<AvatarImageInput>
     throw new Error(currentText().t("app.avatar.size"));
   }
   const bytes = new Uint8Array(await file.arrayBuffer());
+  if (isStorableAnimatedWebp(bytes) && (await decodesEveryFrame(bytes))) return { mimeType: "image/webp", bytes };
   const animated = isAnimatedWebp(bytes) || (file.type === "image/gif" && typeof ImageDecoder !== "undefined");
   const source = animated ? null : await createImageBitmap(file);
   try {
@@ -53,6 +55,35 @@ export function avatarImageDataUrl(image: AvatarImageInput): string {
 function isAnimatedWebp(bytes: Uint8Array): boolean {
   const header = String.fromCharCode(...bytes.subarray(0, 16));
   return header.startsWith("RIFF") && header.endsWith("WEBPVP8X") && ((bytes[20] ?? 0) & 0x02) !== 0;
+}
+
+function isStorableAnimatedWebp(bytes: Uint8Array): boolean {
+  if (!isAnimatedWebp(bytes) || !isValidAvatarImage("image/webp", bytes)) return false;
+  const riffBytes = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(4, true);
+  const size = imageSizeFromBytes(bytes);
+  return (
+    bytes.byteLength === 8 + riffBytes &&
+    size !== null &&
+    size.width === size.height &&
+    size.width <= AVATAR_IMAGE_LIMITS.outputPixels
+  );
+}
+
+async function decodesEveryFrame(bytes: Uint8Array): Promise<boolean> {
+  if (typeof ImageDecoder === "undefined") return false;
+  const decoder = new ImageDecoder({ data: bytes, type: "image/webp" });
+  try {
+    await decoder.tracks.ready;
+    const frameCount = decoder.tracks.selectedTrack?.frameCount ?? 0;
+    for (let frameIndex = 0; frameIndex < frameCount; frameIndex++) {
+      (await decoder.decode({ frameIndex })).image.close();
+    }
+    return frameCount > 1;
+  } catch {
+    return false;
+  } finally {
+    decoder.close();
+  }
 }
 
 async function renderAnimatedAvatar(
