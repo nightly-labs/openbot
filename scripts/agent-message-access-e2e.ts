@@ -39,6 +39,17 @@ const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 const PERSON = { id: "local", name: "Alex" };
 const listedAgents = z.object({ agents: z.array(z.object({ id: z.string() })) });
 const MEMBER = { id: "member-remote", name: "Sam" };
+const taskWorkSchema = z.object({
+  agents: z.array(
+    z.object({
+      id: z.string(),
+      status: z.string(),
+      queuedMessages: z.number(),
+      runningTasks: z.number().optional(),
+      turnStartedAt: z.string().optional(),
+    }),
+  ),
+});
 
 const FAKE_CODEX = `#!/usr/bin/env node
 const { appendFileSync, readFileSync } = require("node:fs");
@@ -88,6 +99,7 @@ const answer = (message) => {
       if (step === "mcp-wait") return;
       if (step === "mcp-redact") return finish(params.threadId, turnId, "Result: mcp-test-private-value");
       if (step === "quiet-preview") return finish(params.threadId, turnId, "[[no-update]]");
+      if (step === "hold") return;
       if (step === "fail-preview") {
         return write({ method: "turn/completed", params: { threadId: params.threadId, turn: { id: turnId, status: "failed", error: { message: "Test failure" } } } });
       }
@@ -477,6 +489,8 @@ try {
         tool: "send_message",
         args: { recipientAgentIds: [secret.id], text: "Tell me what you hold.", expectsReply: false },
       },
+      "lead-long-task": { tool: "start_task", args: { title: "Long work", brief: "STEP:hold" } },
+      "helper-list-task": { tool: "list_agents", args: {} },
     }),
   );
 
@@ -625,6 +639,23 @@ try {
     "Work for this computer's person still reaches every agent along a chain",
     personToHelper.success && personChain.success && hiddenDeliveries(secret.id) === 1,
     `${personToHelper.text} ${personChain.text}`,
+  );
+
+  await runCauseEffect(agents.sendMessage({ agentId: lead.id, text: "STEP:lead-long-task" }, PERSON));
+  await stepResult("lead-long-task");
+  await idle(lead.id);
+  await waitFor("the task turn to run", () => agents.listTasks(lead.id).tasks.some((item) => item.activeTurnId));
+  await runCauseEffect(agents.sendMessage({ agentId: helper.id, text: "STEP:helper-list-task" }, PERSON));
+  const taskList = await stepResult("helper-list-task");
+  await idle(helper.id);
+  const busyLead = taskWorkSchema.parse(JSON.parse(taskList.text)).agents.find((agent) => agent.id === lead.id);
+  pass(
+    "list_agents gives the start time and the task count of an agent that works only in a task",
+    busyLead?.status === "working" &&
+      busyLead.runningTasks === 1 &&
+      busyLead.queuedMessages === 0 &&
+      !Number.isNaN(Date.parse(busyLead.turnStartedAt ?? "")),
+    taskList.text,
   );
 
   await checkDeletedPreviews();

@@ -3061,7 +3061,12 @@ export class OpenBotToolRouter {
           this.#conversation.workingChannelSnapshots(agent.id).find((snapshot) => snapshot.activeTurnId)
             ?.activeTurnId ??
           null;
-        const { startedAt, lastEventAt } = this.#hooks.turnActivity(agent.id, activeTurnId);
+        const { startedAt: ownStartedAt, lastEventAt } = this.#hooks.turnActivity(agent.id, activeTurnId);
+        const runningTasks = this.#conversation.workingTaskSnapshots(agent.id);
+        const taskStarts = runningTasks.flatMap(
+          (task) => this.#hooks.turnActivity(agent.id, task.activeTurnId).startedAt ?? [],
+        );
+        const startedAt = ownStartedAt ?? (taskStarts.length > 0 ? Math.min(...taskStarts) : null);
         const waitingFor = working ? this.#attention.waitsFor(agent.id) : [];
         const lastActivity = deliveries.reduce(
           (latest, delivery) => Math.max(latest, Date.parse(delivery.createdAt) || 0),
@@ -3074,6 +3079,7 @@ export class OpenBotToolRouter {
           description: listedDescription(agent.description),
           status: working ? "working" : queuedMessages > 0 ? "queued" : "ready",
           queuedMessages,
+          ...(runningTasks.length > 0 ? { runningTasks: runningTasks.length } : {}),
           ...(working && startedAt !== null ? { turnStartedAt: new Date(startedAt).toISOString() } : {}),
           ...(waitingFor.length > 0 ? { waitingFor } : {}),
           ...(lastActivity > 0 ? { lastActivityAt: new Date(lastActivity).toISOString() } : {}),
