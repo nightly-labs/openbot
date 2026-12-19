@@ -141,6 +141,7 @@ import { OpenBotDatabase } from "../backend/openbot-database";
 import { PASSWORD_MANAGER_BRANDS } from "../backend/password-vault";
 import { passwordVaultRouter } from "../backend/password-vault-router";
 import { perfTime } from "../backend/perf-probe-hooks";
+import { OPENCODE_WATCHES_FILES } from "../backend/provider-drivers";
 import { sweepProviderTemp } from "../backend/provider-temp";
 import { routineFlowRoutines } from "../backend/routine-flows/routine-flow-routines";
 import { RoutineFlowStore } from "../backend/routine-flows/routine-flow-store";
@@ -3755,7 +3756,17 @@ export async function createApplicationServices({
     (agentId) =>
       service
         .refreshAgentRuntime(agentId)
-        .pipe(Effect.ensuring(Effect.sync(() => service.notifySkillsChanged(agentId)))),
+        .pipe(
+          Effect.andThen(
+            Effect.suspend(() =>
+              !OPENCODE_WATCHES_FILES &&
+              service.listAgents().some((agent) => agent.id === agentId && agent.provider === "opencode")
+                ? service.reloadRunningProviderWhenIdle("opencode")
+                : Effect.void,
+            ),
+          ),
+          Effect.ensuring(Effect.sync(() => service.notifySkillsChanged(agentId))),
+        ),
     new LocalSkillLibrary(join(app.getPath("userData"), "local-skills"), () => service.listAgents()),
     githubSkillSource((url, init) => fetch(url, init)),
   );

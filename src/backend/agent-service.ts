@@ -6898,6 +6898,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       );
   }
 
+  reloadRunningProviderWhenIdle(provider: AgentProvider): Effect.Effect<void> {
+    return this.#providers.renewRunningProcessesWhenIdle(provider).pipe(Effect.ignore);
+  }
+
   restartProvider(provider: AgentProvider): Effect.Effect<AgentStatus, AgentLifecycleFailed> {
     return this.#providers
       .restartProviderWhenIdle(provider)
