@@ -543,6 +543,12 @@
       "detailSha256": "73507cba964f0b5312541ff84e6b0ac41aa47b2fcfab9c9065ab1b930aaf6f73"
     },
     {
+      "slug": "buildtree",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "1835deaba71ad264464499ea7b5f16bef6ae0351bfc20d0b40a93a47a41cad29"
+    },
+    {
       "slug": "calendly",
       "version": "1.0.0",
       "featured": false,

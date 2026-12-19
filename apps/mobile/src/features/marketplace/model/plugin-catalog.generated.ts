@@ -3248,6 +3248,42 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "buildtree",
+    name: "buildtree",
+    tagline: "Share Android and iOS builds with testers",
+    description:
+      "buildtree lets agents find any Android or iOS build, hand back its install link and QR code, list builds by branch or environment, create projects, and read and resolve the feedback testers sent with screenshots. Each user signs in to their own buildtree account through the browser. Builds are uploaded from the buildtree CLI, the dashboard or a coding agent with the local buildtree server; this app shares them and reads feedback.",
+    category: "coding",
+    creatorName: "buildtree",
+    version: "1.0.0",
+    prompts: [
+      {
+        id: "prompt-latest-android",
+        text: "Give me the install link and QR code for the latest Android build on dev.",
+      },
+      { id: "prompt-tester-feedback", text: "What did testers report on the last build?" },
+      { id: "prompt-staging", text: "Which builds are on staging right now?" },
+    ],
+    websiteUrl: "https://buildtree.sh",
+    privacyPolicyUrl: "https://buildtree.sh/privacy",
+    termsUrl: "https://buildtree.sh/terms",
+    featured: false,
+    apps: [
+      {
+        id: "app-buildtree-mcp",
+        name: "buildtree",
+        description:
+          "Install links, QR codes and tester feedback for mobile builds, over buildtree's MCP server with browser sign-in.",
+        server: {
+          name: "buildtree",
+          transport: "http",
+          url: "https://buildtree.sh/api/mcp",
+          auth: [{ id: "buildtree-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+  },
+  {
     slug: "calendly",
     name: "Calendly",
     tagline: "Scheduling and availability",

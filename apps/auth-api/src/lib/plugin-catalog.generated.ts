@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "723cfb8f3f05014b612a2f4f2f132277c17c9b4043a115a06ebadc9daf93e95a",
+  catalogSha256: "92afea61f5d500c4a9b265d9715968930db051f639e19cf4a4025ee26b8dd309",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -559,6 +559,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "73507cba964f0b5312541ff84e6b0ac41aa47b2fcfab9c9065ab1b930aaf6f73",
+    },
+    {
+      slug: "buildtree",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "1835deaba71ad264464499ea7b5f16bef6ae0351bfc20d0b40a93a47a41cad29",
     },
     {
       slug: "calendly",
@@ -5027,6 +5033,44 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://buildkite.com",
     privacyPolicyUrl: "https://buildkite.com/about/legal/privacy-policy/",
     termsUrl: "https://buildkite.com/about/legal/terms-of-service/",
+    skills: [],
+  },
+  buildtree: {
+    slug: "buildtree",
+    name: "buildtree",
+    tagline: "Share Android and iOS builds with testers",
+    description:
+      "buildtree lets agents find any Android or iOS build, hand back its install link and QR code, list builds by branch or environment, create projects, and read and resolve the feedback testers sent with screenshots. Each user signs in to their own buildtree account through the browser. Builds are uploaded from the buildtree CLI, the dashboard or a coding agent with the local buildtree server; this app shares them and reads feedback.",
+    category: "coding",
+    creatorName: "buildtree",
+    iconUrl: "https://raw.githubusercontent.com/engineerdeep/buildtree-mcp/main/plugin/assets/icon.png",
+    version: "1.0.0",
+    prompts: [
+      {
+        id: "prompt-latest-android",
+        text: "Give me the install link and QR code for the latest Android build on dev.",
+      },
+      { id: "prompt-tester-feedback", text: "What did testers report on the last build?" },
+      { id: "prompt-staging", text: "Which builds are on staging right now?" },
+    ],
+    apps: [
+      {
+        id: "app-buildtree-mcp",
+        name: "buildtree",
+        description:
+          "Install links, QR codes and tester feedback for mobile builds, over buildtree's MCP server with browser sign-in.",
+        iconUrl: "https://raw.githubusercontent.com/engineerdeep/buildtree-mcp/main/plugin/assets/icon.png",
+        server: {
+          name: "buildtree",
+          transport: "http",
+          url: "https://buildtree.sh/api/mcp",
+          auth: [{ id: "buildtree-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+    websiteUrl: "https://buildtree.sh",
+    privacyPolicyUrl: "https://buildtree.sh/privacy",
+    termsUrl: "https://buildtree.sh/terms",
     skills: [],
   },
   calendly: {

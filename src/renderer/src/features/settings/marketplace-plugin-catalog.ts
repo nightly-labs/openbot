@@ -3908,6 +3908,47 @@ const BUILDKITE: MarketplacePluginDetail = {
   shareUrl: "https://openbot.run/plugins/buildkite",
 };
 
+const BUILDTREE: MarketplacePluginDetail = {
+  id: "plugin-buildtree",
+  slug: "buildtree",
+  name: "buildtree",
+  tagline: "Share Android and iOS builds with testers",
+  description:
+    "buildtree lets agents find any Android or iOS build, hand back its install link and QR code, list builds by branch or environment, create projects, and read and resolve the feedback testers sent with screenshots. Each user signs in to their own buildtree account through the browser. Builds are uploaded from the buildtree CLI, the dashboard or a coding agent with the local buildtree server; this app shares them and reads feedback.",
+  category: "coding",
+  creatorName: "buildtree",
+  iconUrl: "https://raw.githubusercontent.com/engineerdeep/buildtree-mcp/main/plugin/assets/icon.png",
+  version: "1.0.0",
+  prompts: [
+    { id: "prompt-latest-android", text: "Give me the install link and QR code for the latest Android build on dev." },
+    { id: "prompt-tester-feedback", text: "What did testers report on the last build?" },
+    { id: "prompt-staging", text: "Which builds are on staging right now?" },
+  ],
+  apps: [
+    {
+      id: "app-buildtree-mcp",
+      name: "buildtree",
+      description:
+        "Install links, QR codes and tester feedback for mobile builds, over buildtree's MCP server with browser sign-in.",
+      iconUrl: "https://raw.githubusercontent.com/engineerdeep/buildtree-mcp/main/plugin/assets/icon.png",
+      server: {
+        name: "buildtree",
+        transport: "http",
+        url: "https://buildtree.sh/api/mcp",
+        auth: [{ id: "buildtree-oauth", kind: "link", label: "Sign in" }],
+      },
+    },
+  ],
+  websiteUrl: "https://buildtree.sh",
+  privacyPolicyUrl: "https://buildtree.sh/privacy",
+  termsUrl: "https://buildtree.sh/terms",
+  skills: [],
+  installs: 0,
+  featured: false,
+  updatedAt: "2026-11-10T00:00:00.000Z",
+  shareUrl: "https://openbot.run/plugins/buildtree",
+};
+
 const CALENDLY: MarketplacePluginDetail = {
   id: "plugin-calendly",
   slug: "calendly",
@@ -11320,6 +11361,7 @@ export const MARKETPLACE_PLUGINS: MarketplacePluginDetail[] = [
   BROWSERLESS,
   BUFFER,
   BUILDKITE,
+  BUILDTREE,
   CALENDLY,
   CARTESIA,
   CIRCLEBACK,
