@@ -210,6 +210,55 @@ export function nextActions(
   return actions;
 }
 
+export function startOnlySkips(
+  graph: WorkflowGraph,
+  scope: { nodes: ReadonlySet<string>; reused: ReadonlySet<string> },
+  answered: ReadonlyMap<string, StoredWorkflowStep>,
+  fromNodeId: string,
+): boolean {
+  const kinds = new Map(graph.nodes.map((node) => [node.id, node.kind]));
+  const latest = new Map([...answered].filter(([id]) => scope.reused.has(id)));
+  let sequence = Math.max(0, ...[...latest.values()].map((step) => step.sequence));
+  let skippedFrom = false;
+  for (let round = 0; round <= scope.nodes.size; round += 1) {
+    const actions = nextActions(graph, scope.nodes, latest);
+    if (actions.some((action) => action.action === "run")) return false;
+    if (actions.length === 0) return skippedFrom;
+    if (actions.some((action) => action.nodeId === fromNodeId)) skippedFrom = true;
+    for (const { nodeId } of actions) {
+      const kind = kinds.get(nodeId);
+      sequence += 1;
+      if (kind) latest.set(nodeId, skippedStep(nodeId, kind, sequence));
+    }
+  }
+  return false;
+}
+
+function skippedStep(nodeId: string, kind: WorkflowNode["kind"], sequence: number): StoredWorkflowStep {
+  return {
+    id: `${nodeId}:skipped:${sequence}`,
+    workflowId: "",
+    runId: null,
+    nodeId,
+    attempt: 1,
+    agentId: null,
+    status: "skipped",
+    output: null,
+    branch: null,
+    error: null,
+    startedAt: null,
+    endedAt: null,
+    kind,
+    input: "",
+    settings: null,
+    sources: null,
+    deliveryId: null,
+    turnId: null,
+    createdAt: "",
+    sequence,
+  };
+}
+
 export function soloInputs(
   graph: WorkflowGraph,
   nodeId: string,

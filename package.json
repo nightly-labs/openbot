@@ -415,7 +415,7 @@
     "test:workflow-slack": "bun scripts/workflow-slack-e2e.ts",
     "test:workflow-email": "bun scripts/workflow-email-e2e.ts",
     "test:workflow-channel-output": "bun scripts/workflow-channel-output-e2e.ts",
-    "test:workflow-agent-tools": "bun scripts/workflow-agent-tools-e2e.ts",
+    "test:workflow-agent-tools": "bun scripts/workflow-agent-tools-e2e.ts && bun scripts/workflow-run-from-branch-e2e.ts",
     "test:workflow-join": "bun scripts/workflow-join-e2e.ts",
     "test:workflow-agent-step": "bun scripts/workflow-agent-step-e2e.ts",
     "test:workflow-answers": "bun scripts/workflow-answers-e2e.ts",
