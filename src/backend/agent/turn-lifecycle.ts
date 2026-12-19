@@ -74,6 +74,7 @@ import type { AgentMemories } from "./agent-memories";
 import { answerFilePaths } from "./answer-file-paths";
 import type { AttentionBrowserHost, AttentionRegistry, CodexSubagentParent } from "./attention-registry";
 import type { BrowserUploadTarget } from "./browser-uploads";
+import { isOfflineDiagnostic } from "./connection-check";
 import { type ContextCompaction, compactsOnRequest } from "./context-compaction";
 import type { ConversationRuntime } from "./conversation-runtime";
 import { HANDOFF_START } from "./delivery-content";
@@ -212,6 +213,7 @@ const BLOCKED_BACKUPS_TEXT = {
   "workspace-only": "error.agent.backupModelsWorkspaceOnly",
 } as const satisfies Record<BlockedBackups, string>;
 const QUIET_END_MS = 30_000;
+const OFFLINE_RUN_LIMIT = 3;
 const QUIET_END_MAX_MS = 2 * 60_000;
 const QUIET_REPEAT_POLL_MS = 1_000;
 const TURN_USAGE_MARGIN_MS = 60 * 60 * 1_000;
@@ -296,6 +298,7 @@ interface HeldProviderError {
   quiet?: boolean;
   link?: string;
   movesToBackup?: true;
+  offline?: true;
 }
 
 interface ImageLimitChat {
@@ -354,6 +357,8 @@ export interface TurnHooks {
   turnModel(agentId: string, turnId: string): string | null;
   turnAccount(agentId: string, turnId: string): RunAccount | undefined;
   mayFailOver(agentId: string): boolean;
+  computerOffline(): Effect.Effect<boolean>;
+  waitForConnection(): Effect.Effect<void>;
   backupReadyAt(agentId: string): number | null;
   blockedBackups(agentId: string): BlockedBackups | null;
   poolHasOtherAccount(agentId: string): boolean;
@@ -558,6 +563,8 @@ export class TurnLifecycle {
   readonly #compactionFailures = new Map<string, HeldProviderError & { stalled?: true; loop?: true; exited?: true }>();
   readonly #compactionDeadlines = new Map<string, NodeJS.Timeout>();
   readonly #failoverRetries = new Map<string, Set<string>>();
+  readonly #offlineRuns = new Map<string, number>();
+  readonly #offlineWaits = new Set<string>();
   readonly #emptyAnswerRetries = new Set<string>();
   readonly #refusedRetries = new Set<string>();
   readonly #stoppedTaskDeliveries = new Map<string, { agentId: string; threadId: string }>();
@@ -895,6 +902,7 @@ export class TurnLifecycle {
     this.#followUpTurns.clear();
     this.#failoverTurns.clear();
     this.#failoverRetries.clear();
+    this.#offlineRuns.clear();
     this.#emptyAnswerRetries.clear();
     this.#runningTurns.clear();
     this.#noUpdateTurns.clear();
@@ -1497,6 +1505,28 @@ export class TurnLifecycle {
     });
     this.#turnErrors.set(turnId, message);
     this.#turnCauses.set(turnId, context.causeCode);
+  }
+
+  #runAgainWhenOnline(agentId: string, provider: AgentProviderId, failover: HeldProviderError): void {
+    this.#hooks.emitError(
+      "agent_warning",
+      sourceText("error.agent.offlineRunsAgain", { provider: agentProviderName(provider) }),
+      agentId,
+      { ...failover.context, severity: "warning" },
+    );
+    const waiting = this.#offlineWaits.size > 0;
+    this.#offlineWaits.add(agentId);
+    if (waiting) return;
+    this.#hooks.waitForConnection().pipe(
+      Effect.andThen(
+        Effect.sync(() => {
+          for (const waiter of this.#offlineWaits) this.#hooks.scheduleDrain(waiter);
+        }),
+      ),
+      Effect.ensuring(Effect.sync(() => this.#offlineWaits.clear())),
+      Effect.forkIn(this.#scope, { startImmediately: true }),
+      Effect.runFork,
+    );
   }
 
   #showFailoverError(agentId: string, threadId: string, failover: HeldProviderError, showQuiet = false): void {
@@ -2890,7 +2920,13 @@ export class TurnLifecycle {
             isRefusedGeminiToken(source.provider, message) ||
             this.#mayHoldError(agentId, errorTurnId, context.causeCode))
         ) {
-          this.#failoverTurns.set(errorTurnId, { message: shownMessage, context, ...(link ? { link } : {}) });
+          const offline = isOfflineDiagnostic(shownMessage) && (yield* this.#hooks.computerOffline());
+          this.#failoverTurns.set(errorTurnId, {
+            message: shownMessage,
+            context,
+            ...(link ? { link } : {}),
+            ...(offline ? { offline } : {}),
+          });
           return;
         }
         if (notification.method === "warning" && userErrorMessage(message, "") === "") {
@@ -3584,19 +3620,23 @@ export class TurnLifecycle {
       const run = this.#hooks.turnAccount(agentId, turnId);
       const failedKey = this.#usageLimits.failureKey(agentId, model, run);
       const channelTask = this.#channelTask(snapshot.threadId, deliveries);
+      const localOutage =
+        failedOnProvider && !tokenRefused && failedKey !== null && deliveries.length > 0 && failover.offline === true;
       const backupTakes = () =>
         ((mayRunAgain || failedAfterWork) && this.#hooks.mayFailOver(agentId)) ||
         (spentAfterWork && this.#hooks.mayContinueOnBackup(agentId));
       const movesToBackup =
+        !localOutage &&
         (mayRunAgain || mayContinue) &&
         failedKey !== null &&
         deliveries.length > 0 &&
         !channelTask &&
         deliveries.every(({ delivery }) => !this.#failoverRetries.get(delivery.id)?.has(failedKey)) &&
         backupTakes();
-      const answeredDeliveries = movesToBackup
-        ? deliveries.filter(({ delivery }) => this.#answeredInTurn(agentId, turnId, delivery))
-        : [];
+      const answeredDeliveries =
+        movesToBackup || localOutage
+          ? deliveries.filter(({ delivery }) => this.#answeredInTurn(agentId, turnId, delivery))
+          : [];
       const openDeliveries = deliveries.filter((context) => !answeredDeliveries.includes(context));
       const failedOver = movesToBackup && openDeliveries.length > 0;
       const answeredOnly = movesToBackup && openDeliveries.length === 0;
@@ -3615,8 +3655,14 @@ export class TurnLifecycle {
         failover.context.causeCode === "empty_answer" &&
         (yield* this.#hooks.keepChannelDelivery(onlyDelivery.delivery.id, trace?.costUsd ?? null));
       const channelRunsAgain = channelRetry === "requeue";
+      const offlineRunsAgain =
+        localOutage &&
+        openDeliveries.length > 0 &&
+        this.#conversation.channelForThread(snapshot.threadId) === null &&
+        deliveries.every(({ delivery }) => (this.#offlineRuns.get(delivery.id) ?? 0) < OFFLINE_RUN_LIMIT);
       const runsAgainHere =
         channelRunsAgain ||
+        offlineRunsAgain ||
         (mayRunHere &&
           this.#conversation.channelForThread(snapshot.threadId) === null &&
           (tokenRefused ||
@@ -3718,15 +3764,19 @@ export class TurnLifecycle {
         if (failedOver && this.#showsRefusedCredential(agentId, threadId, failover))
           this.#hooks.emitError("agent_error", failover.message, agentId, failover.context, failover.link);
         else this.#hooks.emitFailure?.({ code: "agent_error", agentId, ...failover.context });
-        const runAgain = failedOver ? openDeliveries : deliveries;
+        const runAgain = failedOver || localOutage ? openDeliveries : deliveries;
         for (const { delivery } of runAgain) {
+          if (localOutage) {
+            this.#offlineRuns.set(delivery.id, (this.#offlineRuns.get(delivery.id) ?? 0) + 1);
+            continue;
+          }
           const failed = this.#failoverRetries.get(delivery.id) ?? new Set<string>();
           this.#failoverRetries.set(delivery.id, failed.add(failedKey));
           if (failover.context.causeCode === "empty_answer" && !channelTask && teammateReply(delivery))
             this.#emptyAnswerRetries.add(delivery.id);
           else this.#emptyAnswerRetries.delete(delivery.id);
         }
-        if (failedOver) yield* this.#closeAnswered(snapshot, answeredDeliveries);
+        if (failedOver || localOutage) yield* this.#closeAnswered(snapshot, answeredDeliveries);
         const marksFailure = failedOver || (channelRunsAgain && backupTakes());
         const windowReset = marksFailure ? yield* this.#spentWindowReset(agentId, model, run, failover) : null;
         yield* this.#requeueTurn(
@@ -3735,7 +3785,7 @@ export class TurnLifecycle {
           turnId,
           snapshot,
           runAgain,
-          (failedOver && (mayContinue || sentMessages.length > 0)) || (runsAgainHere && !mayRunAgain)
+          ((failedOver || localOutage) && (mayContinue || sentMessages.length > 0)) || (runsAgainHere && !mayRunAgain)
             ? yield* continuedWork
             : undefined,
           running?.failureReports,
@@ -3743,12 +3793,14 @@ export class TurnLifecycle {
         if (marksFailure) yield* this.#markFailed(agentId, model, run, failover, windowReset, running);
         if (failingSession) yield* this.#dropFailingSession(agentId, threadId, running.client.provider);
         if (failingSession && freshAfterLoop) this.#markLoopRestart(agentId, publicThreadId);
-        this.#hooks.scheduleDrain(agentId);
+        if (localOutage) this.#runAgainWhenOnline(agentId, running.client.provider, failover);
+        else this.#hooks.scheduleDrain(agentId);
         return;
       }
       if (
         failover &&
         failedKey !== null &&
+        !localOutage &&
         ((mayRunAgain && taskTurn && this.#hooks.mayFailOver(agentId)) ||
           (channelTask && channelRetry !== "scheduled" && backupTakes()) ||
           answeredOnly)
@@ -4009,6 +4061,7 @@ export class TurnLifecycle {
         for (const delivery of deliveries) {
           this.#refusedRetries.delete(delivery.delivery.id);
           this.#failoverRetries.delete(delivery.delivery.id);
+          this.#offlineRuns.delete(delivery.delivery.id);
           this.#emptyAnswerRetries.delete(delivery.delivery.id);
           if (continuation) {
             yield* this.#mailbox
@@ -4570,6 +4623,7 @@ export class TurnLifecycle {
     for (const { delivery } of answered) {
       this.#refusedRetries.delete(delivery.id);
       this.#failoverRetries.delete(delivery.id);
+      this.#offlineRuns.delete(delivery.id);
       this.#emptyAnswerRetries.delete(delivery.id);
       yield* this.#mailbox.markTerminal(delivery.id, "completed", null).pipe(toTurnOperationFailed);
       this.#mailboxSync.syncDeliveryMessage(snapshot, delivery.id);

@@ -1610,6 +1610,17 @@ A turn that a failed sign-in, a rate limit, a payment error (`billing`, such as 
 provider that does not answer, a dropped connection or a timeout ended after work started continues
 on the backup model, with the work steps of the turn, as after a usage limit, when the agent is set
 to switch without asking (#8406, #14512, #22000).
+A dropped connection that comes from this computer does not move the agent. When the provider error
+names a name lookup or network failure (`ENOTFOUND`, `EAI_AGAIN`, `ENETUNREACH`, `dns error` and
+similar, `isOfflineDiagnostic` in `agent/connection-check.ts`) and the system's DNS also cannot find
+`openbot.run` or `github.com`, the backup models cannot connect either. The turn end then closes the
+answered messages, queues the others again on the same model with the work steps of the turn, puts no
+hold on the model, and shows `error.agent.offlineRunsAgain`. The lookups run when the error arrives,
+while the turn still runs. The drain starts when a lookup works again, or after 10 minutes; one wait
+runs for all waiting agents. A message runs this way up to 3 times, and the count is separate from the backup
+retry guard, so a later provider error can still move it to a backup. After 3 times the error shows
+(#32049).
+A routing turn of a channel lead does not hold the lead's model in the same case.
 A timeout before the turn starts does the same for a message in the agent's own chat or in a task: a
 provider that does not answer a session or model setting (`TimeoutError`, such as
 `error.provider.acpSettingsTimedOut`) or a new session that does not open

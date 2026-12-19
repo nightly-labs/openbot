@@ -51,6 +51,7 @@ const BACKUP: AgentModelId = PRIMARY === "claude-sonnet-5-5" ? "claude-opus-5-5"
 const PROVIDER_ERROR =
   'API Error: 529 {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"},"request_id":"req_e2e"}';
 const CONNECTION_ERROR = "API Error: Connection error.";
+const OFFLINE_ERROR = "API Error: Unable to connect to API (ENOTFOUND)";
 const REFUSED_MODEL_SWITCH =
   "API error: 429 This request would exceed your account's rate limit. Please try again later \u00b7 model not changed";
 const REFUSED_REQUEST =
@@ -270,7 +271,7 @@ const turn = (message) => {
   }
   if (fails) {
     if (acts) assistant("Partial answer.");
-    result({ is_error: true, result: drops ? ${JSON.stringify(CONNECTION_ERROR)} : ${JSON.stringify(PROVIDER_ERROR)} });
+    result({ is_error: true, result: input.includes("offline-dns") ? ${JSON.stringify(OFFLINE_ERROR)} : drops ? ${JSON.stringify(CONNECTION_ERROR)} : ${JSON.stringify(PROVIDER_ERROR)} });
     return;
   }
   const caseId = /case:([a-z-]+)/.exec(input)?.[1];
@@ -740,6 +741,20 @@ const database = new OpenBotDatabase(userData);
 const clients: ClaudeStandIn[] = [];
 const events: AgentEvent[] = [];
 
+let computerOffline = false;
+let connectionLookups = 0;
+const connection = {
+  offline: () =>
+    Effect.sync(() => {
+      connectionLookups += 1;
+      return computerOffline;
+    }),
+  waitUntilOnline: () =>
+    Effect.gen(function* () {
+      while (computerOffline) yield* Effect.sleep(20);
+    }),
+};
+
 function startService(providerAccounts?: InstanceType<typeof ProviderAccountStore>) {
   const store = new AgentStore(userData, home, database);
   const mailbox = new MailboxStore(userData, store.sharedRoot, store.database);
@@ -747,6 +762,7 @@ function startService(providerAccounts?: InstanceType<typeof ProviderAccountStor
     store,
     mailbox,
     browser,
+    connection,
     ...(providerAccounts ? { providerAccounts } : {}),
     preferredProvider: "claude",
     offProviders: AGENT_PROVIDERS.filter(
@@ -1332,6 +1348,92 @@ try {
     failing([]);
     await restart();
     return { ran: ran.map((turn) => turn.model) };
+  });
+
+  await check("a turn that this computer's lost connection ended waits on its own model and runs again", async () => {
+    const waiter = await withBackup("OfflineWaiter");
+    failing([PRIMARY]);
+    computerOffline = true;
+    const since = events.length;
+    const before = turns().length;
+    const lookups = connectionLookups;
+    const sent = send(waiter.id, "offline-dns act-then-fail");
+    const warning = await waitFor("the offline warning", () =>
+      errorsFor(waiter.id, since).find((event) => event.type === "error" && event.code === "agent_warning"),
+    );
+    assert.ok(connectionLookups > lookups, "OpenBot checks whether this computer is offline.");
+    assert.deepEqual(
+      turns()
+        .slice(before)
+        .map((turn) => turn.model),
+      [PRIMARY],
+      "No backup runs while the computer is offline.",
+    );
+    assert.equal(agentOf(waiter.id).model, PRIMARY, "The agent keeps its own model while offline.");
+    const warnings = () =>
+      errorsFor(waiter.id, since).filter((event) => event.type === "error" && event.code === "agent_warning").length;
+    const second = send(waiter.id, "offline-dns second message");
+    await waitFor("the second offline warning", () => warnings() >= 2);
+    assert.deepEqual(
+      errorsFor(waiter.id, since).filter((event) => event.type === "error" && event.code === "agent_error"),
+      [],
+      "A message drained again while offline waits again and shows no error.",
+    );
+    failing([]);
+    computerOffline = false;
+    const secondOutcome = await second;
+    assert.equal(secondOutcome.status, "completed", `The second message completes: ${secondOutcome.error}`);
+    const outcome = await sent;
+    assert.equal(outcome.status, "completed", `The message completes: ${outcome.error}`);
+    const ran = turns().slice(before);
+    assert.ok(
+      ran.every((turn) => turn.model === PRIMARY),
+      `Every run used the own model: ${ran.map((turn) => turn.model).join(", ")}`,
+    );
+    assert.ok(
+      ran.some((turn) => !turn.failed && turn.input.includes("Continue the unfinished task")),
+      "The own model continues the work.",
+    );
+    assert.equal(agentOf(waiter.id).model, PRIMARY, "The agent is still on its own model.");
+    assert.deepEqual(
+      errorsFor(waiter.id, since).filter((event) => event.type === "error" && event.code === "agent_error"),
+      [],
+      "No error shows for the waiting turn.",
+    );
+    const backup = await withBackup("OfflineFollower");
+    const followerBefore = turns().length;
+    const followed = await send(backup.id, "work");
+    assert.equal(followed.status, "completed", `The other agent's message completes: ${followed.error}`);
+    assert.deepEqual(
+      turns()
+        .slice(followerBefore)
+        .map((turn) => turn.model),
+      [PRIMARY],
+      "The own model has no hold after the outage.",
+    );
+    await restart();
+    return { ran: ran.map((turn) => turn.model), warning: warning.type === "error" ? warning.message : null };
+  });
+
+  await check("a name lookup failure while this computer is online moves to the backup model", async () => {
+    const mover = await withBackup("LookupMover");
+    failing([PRIMARY]);
+    computerOffline = false;
+    const before = turns().length;
+    const outcome = await send(mover.id, "offline-dns");
+    assert.equal(outcome.status, "completed", `The message completes: ${outcome.error}`);
+    assert.deepEqual(
+      turns()
+        .slice(before)
+        .map((turn) => turn.model),
+      [PRIMARY, BACKUP],
+      "The message ran on the own model, then on the backup.",
+    );
+    const moved = agentOf(mover.id).model;
+    assert.equal(moved, BACKUP, "The agent is on the backup model.");
+    failing([]);
+    await restart();
+    return { moved };
   });
 
   await check("an agent that moves because another agent failed gets no error of that agent", async () => {
