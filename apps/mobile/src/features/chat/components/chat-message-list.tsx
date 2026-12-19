@@ -811,6 +811,19 @@ const MessageRow = memo(function MessageRow({
     };
     const chatAttachmentOf = (file: MessageFileTarget) =>
       onlyAttachmentNamed(chatAttachments(), messageTargetFileName(file));
+    const shownInMessage = (file: MessageFileTarget | null) =>
+      file !== null && fileAttachments?.some((attachment) => attachment.name === messageTargetFileName(file)) === true;
+    const link = (href: string) => {
+      const target = messageLinkFileTargets(href, fileAgentId);
+      if (!target) return null;
+      return () =>
+        void openFile(
+          target.file,
+          target.written,
+          (target.written && attachmentOf(target.written)) || attachmentOf(target.file),
+          (target.written && chatAttachmentOf(target.written)) || chatAttachmentOf(target.file),
+        );
+    };
     return {
       code: (text) => {
         const target = messageFileTarget(text, directory, fileAgentId);
@@ -818,16 +831,11 @@ const MessageRow = memo(function MessageRow({
           ? () => void openFile(target.file, target.written, attachmentOf(target.file), chatAttachmentOf(target.file))
           : null;
       },
-      link: (href) => {
+      link,
+      image: (href) => {
         const target = messageLinkFileTargets(href, fileAgentId);
-        if (!target) return null;
-        return () =>
-          void openFile(
-            target.file,
-            target.written,
-            (target.written && attachmentOf(target.written)) || attachmentOf(target.file),
-            (target.written && chatAttachmentOf(target.written)) || chatAttachmentOf(target.file),
-          );
+        if (!target || shownInMessage(target.file) || shownInMessage(target.written)) return null;
+        return link(href);
       },
     };
   }, [

@@ -270,13 +270,17 @@ function LinkFileReference({
   inRow = false,
 }: {
   href: string;
-  token: Tokens.Link;
+  token: Tokens.Link | Tokens.Image;
   presentation: TextPresentation;
   inRow?: boolean;
 }) {
-  const open = useOpenMessageFile()?.link(href) ?? null;
+  const actions = useOpenMessageFile();
+  const image = tokenIs(token, "image");
+  const open = (image ? actions?.image(href) : actions?.link(href)) ?? null;
   if (!open) {
-    const text = inline(token.tokens, { ...presentation, agents: [] });
+    const text = image
+      ? decodeHtmlEntities(token.text) || presentation.t("mobile.chat.markdown.image")
+      : inline(token.tokens, { ...presentation, agents: [] });
     return inRow ? (
       <Text
         selectable={presentation.selectable}
@@ -288,16 +292,9 @@ function LinkFileReference({
       text
     );
   }
-  const label = decodeHtmlEntities(markdownInlinePlainText(token.text)) || token.href;
-  return (
-    <FileReference
-      name={fileReferenceName(messageLinkFilePath(href))}
-      label={label}
-      open={open}
-      presentation={presentation}
-      inRow={inRow}
-    />
-  );
+  const name = fileReferenceName(messageLinkFilePath(href));
+  const label = decodeHtmlEntities(markdownInlinePlainText(token.text)) || (image ? name : token.href);
+  return <FileReference name={name} label={label} open={open} presentation={presentation} inRow={inRow} />;
 }
 
 function FileReference({
@@ -696,8 +693,8 @@ function inline(tokens: Token[], presentation: TextPresentation): ReactNode {
   });
 }
 
-function isFileLink(token: Token): token is Tokens.Link {
-  return tokenIs(token, "link") && isMessageFileLink(token.href);
+function isFileLink(token: Token): token is Tokens.Link | Tokens.Image {
+  return (tokenIs(token, "link") || tokenIs(token, "image")) && isMessageFileLink(token.href);
 }
 
 function ListParagraph({ tokens, presentation }: { tokens: Token[]; presentation: TextPresentation }) {
