@@ -15,8 +15,10 @@ import {
   MODEL_SWITCH_ITEM_TYPES,
 } from "@openbot/contracts/ipc";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
+import { translateFor } from "@openbot/i18n";
 import { sourceText } from "@openbot/i18n/source";
 import { redactPostText } from "@openbot/logging";
+import { notificationForAgentEvent } from "@openbot/team-client/agent-notifications";
 import { Effect } from "effect";
 import { THREAD_TITLE_MARKER } from "../src/backend/agent/thread-title";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
@@ -330,6 +332,7 @@ const { randomUUID } = require("node:crypto");
 if (process.argv.includes("--version")) { console.log("codex-cli 0.160.1"); process.exit(0); }
 const threads = new Map();
 const active = new Map();
+const pendingSends = new Map();
 let reset = false;
 let balanceOnly = false;
 const write = (message) => process.stdout.write(JSON.stringify(message) + "\\n");
@@ -405,9 +408,30 @@ const answer = (request) => {
           };
           return release();
         }
+        const sendMessage = (args, sent) => {
+          const id = randomUUID();
+          pendingSends.set(id, (result) => result?.success ? sent() : finish("failed"));
+          write({ id, method: "item/tool/call", params: { threadId: thread.id, turnId: turn.id, callId: id, namespace: "openbot", tool: "send_message", arguments: args } });
+        };
+        const ask = current.match(/ask-responder ([a-zA-Z0-9_-]+)/);
+        if (ask) return sendMessage({ recipientAgentIds: [ask[1]], text: "capacity-after-reply", expectsReply: true }, () => {
+          item({ type: "agentMessage", id: randomUUID(), phase: "final_answer", text: "Asked." });
+          finish("completed");
+        });
         if (current.includes("capacity-")) {
           const error = { message: "Reconnecting... 2/5", codexErrorInfo: { responseStreamDisconnected: { httpStatusCode: null } }, additionalDetails: "Selected model is at capacity. Please try a different model." };
-          write({ method: "error", params: { threadId: thread.id, turnId: turn.id, error, willRetry: true } });
+          const atCapacity = () => write({ method: "error", params: { threadId: thread.id, turnId: turn.id, error, willRetry: true } });
+          if (current.includes("capacity-after-reply")) {
+            const text = params.input.map(part => part.text ?? "").join(" ");
+            const recipient = text.split('recipientAgentIds ["').at(-1).split('"')[0];
+            const replyToMessageId = text.split('replyToMessageId "').at(-1).split('"')[0];
+            const afterReply = () => {
+              if (!fs.existsSync(${JSON.stringify(heldTurnFile)})) return setTimeout(afterReply, 25);
+              atCapacity();
+            };
+            return sendMessage({ recipientAgentIds: [recipient], text: "Result sent.", replyToMessageId, expectsReply: false }, afterReply);
+          }
+          atCapacity();
           if (current.includes("capacity-wait")) return;
         }
         if (limited) {
@@ -444,6 +468,11 @@ process.stdin.on("data", (chunk) => {
     const line = buffer.slice(0, newline); buffer = buffer.slice(newline + 1);
     if (!line) continue;
     const request = JSON.parse(line);
+    if (pendingSends.has(request.id)) {
+      pendingSends.get(request.id)(request.result);
+      pendingSends.delete(request.id);
+      continue;
+    }
     if (request.id !== undefined && request.method) answer(request);
   }
 });
@@ -1565,6 +1594,39 @@ try {
     assert.equal(moved.usageLimitReturn?.provider, "codex", "The agent can go back to its own model.");
     assert.deepEqual(errorsFor(agent.id, since), [], "No capacity notice or error shows.");
     return { outcome, model: moved.model };
+  });
+
+  await check("a capacity handoff after a teammate reply sends no failure notification", async () => {
+    await restart();
+    const responder = await createCodex("Responder", automaticBackups);
+    const requester = await createCodex("Requester");
+    const since = events.length;
+    const asked = await send(requester.id, `ask-responder ${responder.id}`);
+    assert.equal(asked.status, "completed");
+    const request = await waitFor("the teammate request", () =>
+      service.listQueue(responder.id).deliveries.find((delivery) => delivery.sender.kind === "agent"),
+    );
+    const replies = () =>
+      service.listQueue(requester.id).deliveries.filter((delivery) => delivery.replyToMessageId === request.messageId);
+    await waitFor("the requester to receive the reply", () => replies()[0]?.status === "completed");
+    writeFileSync(heldTurnFile, "release");
+    const ended = await waitFor("the responder to finish", () =>
+      events.slice(since).find((event) => event.type === "turn-completed" && event.agentId === responder.id),
+    );
+    assert.ok(ended.type === "turn-completed");
+    assert.equal(ended.status, "failed");
+    assert.ok(service.getRuntimeSnapshot().failedTurns.some((turn) => turn.turnId === ended.turnId));
+    const delivery = mailbox.getDelivery(request.id)?.delivery;
+    assert.equal(delivery?.status, "completed");
+    assert.equal(replies()[0]?.text, "Result sent.");
+    assert.ok(errorsFor(responder.id, since).length > 0);
+    assert.equal(ended.quiet, true);
+    assert.equal(notificationForAgentEvent(ended, service.listAgents(), translateFor("en"), "all"), null);
+    const next = await send(responder.id, "Next request.");
+    assert.equal(next.status, "completed");
+    assert.equal(agentOf(responder.id).provider, "claude");
+    assert.equal(replies().length, 1);
+    return { delivery: delivery?.status, replies: replies().length, status: ended.status, quiet: ended.quiet };
   });
 
   await check("a Codex turn that ends before the capacity hand-off keeps its answer and its model", async () => {

@@ -4240,6 +4240,7 @@ export class TurnLifecycle {
         !channelTurn &&
         !transientRoutine &&
         this.#answersUser(agentId, outcome, deliveries);
+      const answeredAtCapacity = ownLane && answeredOnly && failover?.movesToBackup;
       this.#hooks.emit({
         type: "turn-completed",
         agentId,
@@ -4247,7 +4248,7 @@ export class TurnLifecycle {
         turnId,
         status: outcome,
         origin: deliveries[0]?.delivery.sender.kind ?? "unknown",
-        ...(quiet || failedReminder ? { quiet: true as const } : {}),
+        ...(quiet || failedReminder || answeredAtCapacity ? { quiet: true as const } : {}),
         ...(continuation ? { continues: true as const } : {}),
         ...(answersUser ? { answersUser: true as const } : {}),
         ...(reportedTo
