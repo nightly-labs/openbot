@@ -986,8 +986,12 @@ const replaceTargets = Effect.fn("SkillMarketplace.replaceTargets")(function* (
   writes: ReadonlyArray<SkillFolderWrite>,
   options?: { moveToBackup: MoveFolder; removals: string[]; checked: CheckedCopies | undefined },
 ) {
-  const completed: Array<{ target: string; backup: string | null; previous?: SkillFolderContent; removed?: boolean }> =
-    [];
+  const completed: Array<{
+    target: string;
+    backup: string | null;
+    previous?: SkillFolderContent;
+    written?: SkillFolderContent["files"];
+  }> = [];
   const verify = Effect.fn("SkillMarketplace.verifyCopy")(function* (target: string, path: string) {
     if (!options?.checked) return;
     const hashes = options.checked.get(target);
@@ -1036,25 +1040,37 @@ const replaceTargets = Effect.fn("SkillMarketplace.replaceTargets")(function* (
             skillIO(() => rm(stage, { recursive: true, force: true, maxRetries: 5 })).pipe(Effect.ignore),
           ),
         );
-        completed.push(previous ? { target, backup: null, previous } : { target, backup });
+        completed.push(
+          previous ? { target, backup: null, previous, written: files } : { target, backup, written: files },
+        );
       }
       for (const target of options?.removals ?? []) {
         if (!(yield* pathExists(target))) continue;
         const backup = `${target}.openbot-backup-${randomUUID()}`;
         yield* renameSkillFolder(target, backup, options?.moveToBackup);
-        completed.push({ target, backup, removed: true });
+        completed.push({ target, backup });
         yield* verify(target, backup);
       }
     }),
   );
   if (Result.isFailure(outcome)) {
     for (const item of completed.reverse()) {
+      const backup = item.backup;
+      if (
+        options?.checked &&
+        item.written &&
+        (yield* pathExists(item.target)) &&
+        !(yield* copyHas(item.target, fileHashes(item.written)))
+      ) {
+        if (backup && Result.isSuccess(yield* Effect.result(verify(item.target, backup))))
+          yield* skillIO(() => rm(backup, { recursive: true, force: true }));
+        continue;
+      }
       if (item.previous) {
         yield* overwriteSkillFolder(item.target, item.previous).pipe(Effect.ignore);
         continue;
       }
-      if (!item.removed) yield* skillIO(() => rm(item.target, { recursive: true, force: true }));
-      const backup = item.backup;
+      if (item.written) yield* skillIO(() => rm(item.target, { recursive: true, force: true }));
       if (backup) yield* renameSkillFolder(backup, item.target).pipe(Effect.catch(() => Effect.void));
     }
     return yield* outcome.failure;
@@ -1096,7 +1112,8 @@ const hasUnexpectedSkillFiles = Effect.fn("SkillMarketplace.checkFiles")(functio
         if (entry.isDirectory()) {
           if (isRuntimeCacheFolder(entry.name)) continue;
           if (yield* visit(path)) return true;
-        } else if (!entry.isFile() || (!(name in expected) && entry.name !== FINDER_METADATA_FILE)) return true;
+        } else if (!entry.isFile() || (!Object.hasOwn(expected, name) && entry.name !== FINDER_METADATA_FILE))
+          return true;
       }
       return false;
     });
