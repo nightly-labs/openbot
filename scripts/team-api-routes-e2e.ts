@@ -26028,7 +26028,7 @@ try {
     );
 
     const agent = { id: "agent-ada", name: "Ada" };
-    const runTool = (requesters: string[], args: unknown) =>
+    const runTool = (requesters: string[] | null, args: unknown) =>
       Effect.runPromise(runUserComputerTool(clientComputer, requesters, agent, args));
     const text = (result: { contentItems: { type: string; text?: string }[] }) =>
       result.contentItems.map((item) => item.text ?? "").join("\n");
@@ -26100,19 +26100,27 @@ try {
 
     const notRequester = await runTool([adaId], { action: "screenshot" });
     const groupTurn = await runTool([adaId, bobId], { action: "screenshot" });
+    const unknownPerson = await runTool([], { action: "screenshot" });
+    const agentTurn = await runTool(null, { action: "screenshot" });
     const badArgs = await runTool([bobId], { action: "run" });
     const unknownAction = await runTool([bobId], { action: "format_disk" });
     check(
       "a person who did not request the turn, a turn of many people, a run with no command or an unknown action sends no command",
       !notRequester.success &&
         !groupTurn.success &&
-        text(notRequester) === text(groupTurn) &&
+        text(notRequester).includes("cannot reach a computer of the person") &&
+        text(groupTurn).includes("send the request again in their own message") &&
+        !text(groupTurn).includes("Share this computer with agents") &&
+        !unknownPerson.success &&
+        text(unknownPerson).includes("cannot reach a computer of the person") &&
+        !agentTurn.success &&
+        text(agentTurn) === text(groupTurn) &&
         !badArgs.success &&
         text(badArgs).startsWith("run needs command") &&
         !unknownAction.success &&
         text(unknownAction).startsWith("action must be one of") &&
         bobSocket.events.length === 4,
-      [notRequester, groupTurn, badArgs, unknownAction],
+      [notRequester, groupTurn, unknownPerson, agentTurn, badArgs, unknownAction],
     );
 
     const renameFrom = bobSocket.events.length;

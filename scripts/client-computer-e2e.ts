@@ -482,7 +482,10 @@ async function main() {
     const shareEnded = sharePid !== null && (await until(() => !alive(sharePid)));
     check(
       "turning sharing off after a failed presence post still stops a running command and its process, and the agent gets not-shared",
-      blipped && !sharingStopped.success && text(sharingStopped).includes("does not share a computer") && shareEnded,
+      blipped &&
+        !sharingStopped.success &&
+        text(sharingStopped).includes("cannot reach a computer of the person") &&
+        shareEnded,
       { sharingStopped, sharePid, shareEnded, blipped },
     );
 
@@ -506,7 +509,7 @@ async function main() {
         dialogClosed &&
         neverRan &&
         !stopped.success &&
-        text(stopped).includes("does not share a computer") &&
+        text(stopped).includes("cannot reach a computer of the person") &&
         shared() === null,
       { stopped, dialogOpen, dialogClosed, neverRan },
     );
