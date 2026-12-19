@@ -137,7 +137,7 @@ NorbiAI uses `gemini-4-neon` through Antigravity CLI (`agy`) on the runner Mac. 
 The [runner](scripts/norbiai-review.ts) lists the sensitive paths in `HIGH_EFFORT_PATHS`.
 
 The [workflow](.github/workflows/norbiai-review.yml) loads the runner, the
-[prompt](.github/norbiai-review-prompt.md) and the applicable nested `AGENTS.md` files from one
+[review profile](.github/norbiai-review-prompt.md) and the applicable nested `AGENTS.md` files from one
 commit. Automatic reviews use the PR base commit. Reviews requested in a comment use the default
 branch commit that triggered the workflow. The PR base still determines the full diff.
 Bun uses an empty config, `--no-env-file` and `--no-install`.
@@ -152,17 +152,21 @@ in existing non-English catalogs. It reviews English text and code changes in al
 A changed file with an open finding stays in the review.
 If there are no files to review and no open findings, it posts a pass without starting `agy`.
 
-The runner supplies the diff with line numbers on additions when they fit. If the diff exceeds
-200,000 bytes even with three lines of context, the runner includes the smallest complete file
-changes first. The reviewer must inspect the omitted changes and recheck all open findings.
-For other checks, it reads more code only when the diff lacks evidence for a specific risk.
+The runner supplies six lines of context on each side of a change and numbers added lines when
+they fit. If the diff exceeds 200,000 bytes even with three lines of context, the runner includes
+the smallest complete file changes first. The reviewer must inspect the omitted changes and
+recheck all open findings. For other checks, it reads only the missing lines for a specific risk.
+For PRs that use the template, the runner skips the verification, screenshot and council vote
+sections. It keeps the change summary, risks, exceptions and maintainer evidence.
 
 The JSON `meta` object records the reviewer commit (`reviewerSha`), effort, seconds, tokens and
 successful tool calls (`toolCalls`). `repeatReads` counts repeated successful reads, searches and
 commands with the same arguments, excluding tool summaries. It is `null` if tools ran but no read
 had comparable arguments. The report does not include the arguments.
 
-Antigravity CLI runs in a separate workspace without GitHub credentials. The terminal sandbox
+Antigravity CLI runs in a separate workspace without GitHub credentials. The `norbiai` profile
+replaces the general coding instructions and requests only `read_file`, `run_command` and
+`finish` for the structured result. The CLI can also manage a running command. The terminal sandbox
 has read-only access to the checkout. The runner denies file writes, URL access and MCP tools.
 Its own workspace hook blocks web searches, browser tools, subagents and workflows. It does
 not load the pull request's rules, skills, hooks, plugins or MCP servers.
