@@ -39,6 +39,7 @@ const RESTART_REASON_KEYS: Record<string, MobileTextKey> = {
   "file-transfer": "mobile.server.update.reason.fileTransfer",
   "browser-control": "mobile.server.update.reason.browserControl",
   "update-operation": "mobile.server.update.reason.updateOperation",
+  "temporary-space": "mobile.server.update.reason.temporarySpace",
   initialization: "mobile.server.update.reason.initialization",
 };
 
@@ -216,9 +217,11 @@ export function ServerUpdatesScreen() {
       {status.restart ? (
         <SettingsSection
           title={t(
-            status.restart.mode === "now"
-              ? "mobile.server.update.scheduledNowTitle"
-              : "mobile.server.update.scheduledTitle",
+            status.restart.mode === "when-idle"
+              ? "mobile.server.update.scheduledTitle"
+              : status.restart.waitingFor.includes("temporary-space")
+                ? "mobile.server.update.waitingTitle"
+                : "mobile.server.update.scheduledNowTitle",
             { name },
           )}
           footer={restartMessage(text, status, name)}

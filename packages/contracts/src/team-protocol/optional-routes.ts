@@ -112,6 +112,7 @@ import { HOST_SIGNAL_HOME_CODECS } from "./host-signal-home-v1";
 import { HOST_TIMEZONE_CODECS } from "./host-timezone-v1";
 import { HOST_TURN_LIMITS_CODECS } from "./host-turn-limits-v1";
 import { HOST_UPDATE_EARLY_ACCESS_CODECS } from "./host-update-early-access-v1";
+import { HOST_UPDATE_STATUS_V2_CODECS } from "./host-update-status-v2";
 import { HOST_UPDATE_CODECS } from "./host-update-v1";
 import { HOST_VOICE_MODEL_CODECS } from "./host-voice-model-v1";
 import { HOSTED_SITES_CODECS } from "./hosted-sites-v1";
@@ -278,6 +279,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...ACP_REGISTRY_CODECS,
   ...HOST_ADMIN_CODECS,
   ...HOST_UPDATE_CODECS,
+  ...HOST_UPDATE_STATUS_V2_CODECS,
   ...HOST_UPDATE_EARLY_ACCESS_CODECS,
   ...HOST_TIMEZONE_CODECS,
   ...HOST_VOICE_MODEL_CODECS,

@@ -1,9 +1,10 @@
 import { EventEmitter } from "node:events";
 import { writeFileSync } from "node:fs";
-import { readFile, stat, writeFile } from "node:fs/promises";
+import { readFile, stat, statfs, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { isNewerRelease } from "@openbot/contracts/release-version";
+import { Effect } from "effect";
 import type { ProgressInfo, UpdateInfo } from "electron-updater";
 import { fetchLatestLinuxRelease } from "./host-release-service";
 import type { UpdateAdapter, UpdateCancellationToken, UpdateCheckOutcome } from "./update-service";
@@ -31,6 +32,16 @@ export const CONTAINER_UPDATE_PATHS: HostedUpdatePaths = {
 };
 
 export const CONTAINER_UPDATE_TRIGGER = "/var/lib/openbot-update/status/enabled";
+
+const lowTemporarySpace = Effect.fn("HostedUpdate.lowTemporarySpace")((path: string) =>
+  Effect.tryPromise(() => statfs(path)).pipe(
+    Effect.map(
+      ({ bavail, bsize, blocks, files, ffree }) =>
+        (bavail * bsize < 2 * 1024 * 1024 && bavail * 4 < blocks) || (ffree < 16 && ffree * 4 < files),
+    ),
+    Effect.catch(() => Effect.succeed(false)),
+  ),
+);
 
 interface HostedUpdateOptions {
   currentVersion: string;
@@ -111,6 +122,15 @@ export class HostedUpdateAdapter implements UpdateAdapter {
       return;
     }
   }
+
+  readonly temporarySpaceBlocker = Effect.fn("HostedUpdate.temporarySpaceBlocker")(function* (
+    this: HostedUpdateAdapter,
+  ) {
+    if (this.#paths === CONTAINER_UPDATE_PATHS) return;
+    if (yield* lowTemporarySpace("/tmp")) return "/tmp" as const;
+    const folder = process.env.TMPDIR;
+    if (folder && folder !== "/tmp" && (yield* lowTemporarySpace(folder))) return "TMPDIR" as const;
+  }).bind(this);
 
   quitAndInstall(): void {
     writeFileSync(join(this.#paths.requests, "update-install"), "", { mode: 0o600 });

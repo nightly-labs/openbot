@@ -851,6 +851,7 @@ export const messages = {
   "server.update.reason.fileTransfer": "перенос файла",
   "server.update.reason.browserControl": "управление браузером со стороны агента",
   "server.update.reason.updateOperation": "ещё один шаг обновления",
+  "server.update.reason.temporarySpace": "свободное место для временных файлов на сервере",
   "server.update.reason.initialization": "запуск самого OpenBot",
   "server.update.reason.openQuestion": "ответ на вопрос агента",
   "server.update.reason.other": "прочие задачи",

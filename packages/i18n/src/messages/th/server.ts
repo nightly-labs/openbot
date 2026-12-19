@@ -825,6 +825,7 @@ export const messages = {
   "server.update.reason.fileTransfer": "การโอนไฟล์",
   "server.update.reason.browserControl": "การควบคุมเบราว์เซอร์โดยเอเจนต์",
   "server.update.reason.updateOperation": "ขั้นตอนอัปเดตอื่น",
+  "server.update.reason.temporarySpace": "พื้นที่ว่างสำหรับไฟล์ชั่วคราวบนเซิร์ฟเวอร์",
   "server.update.reason.initialization": "การเริ่มต้น OpenBot",
   "server.update.reason.openQuestion": "คำตอบสำหรับคำถามของเอเจนต์",
   "server.update.reason.other": "งานอื่น",

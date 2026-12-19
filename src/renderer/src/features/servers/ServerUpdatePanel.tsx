@@ -376,9 +376,11 @@ export function ServerUpdatePanel(
                   </AlertIcon>
                   <AlertContent>
                     <AlertTitle>
-                      {restart().mode === "now"
-                        ? t("server.update.scheduledNowTitle", { name: props.hostName })
-                        : t("server.update.scheduledTitle", { name: props.hostName })}
+                      {restart().mode === "when-idle"
+                        ? t("server.update.scheduledTitle", { name: props.hostName })
+                        : restart().waitingFor.includes("temporary-space")
+                          ? t("server.update.dialog.hiddenTitle", { name: props.hostName })
+                          : t("server.update.scheduledNowTitle", { name: props.hostName })}
                     </AlertTitle>
                     <AlertDescription>
                       {restart().requestedBy === null

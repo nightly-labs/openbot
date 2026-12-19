@@ -879,6 +879,7 @@ export const messages = {
   "server.update.reason.fileTransfer": "העברת קבצים",
   "server.update.reason.browserControl": "שליטה בדפדפן על ידי סוכן",
   "server.update.reason.updateOperation": "שלב עדכון אחר",
+  "server.update.reason.temporarySpace": "מקום פנוי לקבצים זמניים בשרת",
   "server.update.reason.initialization": "הפעלת OpenBot",
   "server.update.reason.openQuestion": "תשובה לשאלה של סוכן",
   "server.update.reason.other": "עבודה אחרת",

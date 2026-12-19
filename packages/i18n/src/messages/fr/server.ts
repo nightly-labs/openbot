@@ -815,6 +815,7 @@ export const messages = {
   "server.update.reason.fileTransfer": "un transfert de fichier",
   "server.update.reason.browserControl": "le contrôle du navigateur par un agent",
   "server.update.reason.updateOperation": "une autre étape de mise à jour",
+  "server.update.reason.temporarySpace": "de l’espace libre pour les fichiers temporaires du serveur",
   "server.update.reason.initialization": "le démarrage d’OpenBot",
   "server.update.reason.openQuestion": "une réponse à la question d’un agent",
   "server.update.reason.other": "d’autres travaux",
