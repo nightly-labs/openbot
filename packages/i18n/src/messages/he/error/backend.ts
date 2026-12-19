@@ -309,6 +309,8 @@ export const messages = {
   "error.backend.mcpSignInAppSecretMissing":
     "שרת ההתחברות צריך Client secret. יש להזין את ה-Client secret באפליקציית ההתחברות של השרת הזה, ואז להתחבר שוב.",
   "error.backend.mcpCommandNotFound": "הפקודה לא נמצאה: {command}",
+  "error.backend.mcpPaperDesktopMissing":
+    "OpenBot לא מצא את Paper. יש להתקין את Paper Desktop במחשב שבו פועל OpenBot. יש להפעיל את Paper Desktop, לפתוח קובץ ואז להתחבר שוב.",
   "error.backend.mcpProviderLimit":
     "הסוכן הזה יכול להשתמש רק במספר מוגבל של שרתי MCP. כדי להשתמש בשרת הזה, כבו שרת MCP שהסוכן לא צריך.",
   "error.backend.mcpRegistrationRefused":

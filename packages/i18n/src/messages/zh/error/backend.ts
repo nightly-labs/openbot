@@ -286,6 +286,8 @@ export const messages = {
   "error.backend.mcpSignInAppSecretMissing":
     "登录服务器需要客户端密钥。请在该服务器的登录应用中输入客户端密钥，然后重新登录。",
   "error.backend.mcpCommandNotFound": "找不到命令：{command}",
+  "error.backend.mcpPaperDesktopMissing":
+    "OpenBot 找不到 Paper。请在运行 OpenBot 的计算机上安装 Paper Desktop。启动 Paper Desktop，打开一个文件，然后重新连接。",
   "error.backend.mcpProviderLimit":
     "此智能体只能使用有限数量的 MCP 服务器。要使用此服务器，请关闭智能体不需要的 MCP 服务器。",
   "error.backend.mcpRegistrationRefused":

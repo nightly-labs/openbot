@@ -353,6 +353,8 @@ export const messages = {
   "error.backend.mcpSignInAppSecretMissing":
     "Le serveur de connexion demande un secret client. Saisissez le secret client dans l’app de connexion de ce serveur, puis reconnectez-vous.",
   "error.backend.mcpCommandNotFound": "Commande introuvable : {command}",
+  "error.backend.mcpPaperDesktopMissing":
+    "OpenBot ne trouve pas Paper. Installez Paper Desktop sur l’ordinateur qui exécute OpenBot. Lancez Paper Desktop, ouvrez un fichier, puis reconnectez-vous.",
   "error.backend.mcpProviderLimit":
     "Cet agent ne peut utiliser qu’un nombre limité de serveurs MCP. Pour utiliser ce serveur, désactivez un serveur MCP dont l’agent n’a pas besoin.",
   "error.backend.mcpRegistrationRefused":

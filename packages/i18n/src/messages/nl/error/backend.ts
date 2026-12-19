@@ -352,6 +352,8 @@ export const messages = {
   "error.backend.mcpSignInAppSecretMissing":
     "De inlogserver heeft een clientgeheim nodig. Voer het clientgeheim in bij de inlog-app van deze server en log daarna opnieuw in.",
   "error.backend.mcpCommandNotFound": "Opdracht niet gevonden: {command}",
+  "error.backend.mcpPaperDesktopMissing":
+    "OpenBot kan Paper niet vinden. Installeer Paper Desktop op de computer waarop OpenBot draait. Start Paper Desktop, open een bestand en maak opnieuw verbinding.",
   "error.backend.mcpProviderLimit":
     "Deze agent kan maar een beperkt aantal MCP-servers gebruiken. Zet een MCP-server uit die de agent niet nodig heeft om deze server te gebruiken.",
   "error.backend.mcpRegistrationRefused":

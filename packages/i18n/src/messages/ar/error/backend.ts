@@ -312,6 +312,8 @@ export const messages = {
   "error.backend.mcpSignInAppSecretMissing":
     "يحتاج خادم تسجيل الدخول إلى Client secret. أدخل Client secret في تطبيق تسجيل الدخول لهذا الخادم، ثم سجّل الدخول مرة أخرى.",
   "error.backend.mcpCommandNotFound": "لم يتم العثور على الأمر: {command}",
+  "error.backend.mcpPaperDesktopMissing":
+    "لم يعثر OpenBot على Paper. ثبّت Paper Desktop على الكمبيوتر الذي يعمل عليه OpenBot. شغّل Paper Desktop وافتح ملفًا، ثم أعد الاتصال.",
   "error.backend.mcpProviderLimit":
     "يمكن لهذا الوكيل استخدام عدد محدود فقط من خوادم MCP. لاستخدام هذا الخادم، أوقف خادم MCP لا يحتاجه الوكيل.",
   "error.backend.mcpRegistrationRefused":

@@ -41,6 +41,7 @@ import {
 import { insufficientScopeChallenge, notConnected } from "./mcp-oauth-proxy";
 import {
   clearMcpCommandCache,
+  isPaperDesktopServer,
   type McpShapeFailed,
   type McpToolRuntimes,
   mcpHandoffHeaders,
@@ -214,6 +215,8 @@ const probeMcpServerEffect = Effect.fnUntraced(function* (
   signInPlace: McpSignInPlace | null,
 ): Effect.fn.Return<McpProbeOutcome> {
   const { config } = server;
+  if (server.reason === "command_not_found" && isPaperDesktopServer(config))
+    return { toolCount: 0, error: sourceText("error.backend.mcpPaperDesktopMissing"), tools: [], needs: null };
   if (server.error !== undefined) return { toolCount: 0, error: boundedError(server.error), tools: [], needs: null };
   const seen: { challenge: McpChallenge | null } = { challenge: null };
   const record = (next: McpChallenge) => {
