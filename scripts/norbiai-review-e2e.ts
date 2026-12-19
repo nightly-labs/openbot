@@ -589,6 +589,21 @@ function main(): void {
         201,
         `<!-- norbiai-review -->\n\`\`\`\`json\n${JSON.stringify({ commit, findings, withdrawn: [withdrawn] })}\n\`\`\`\``,
       );
+    const duplicate = { ...blocker, line: 2 };
+    const renamed = { ...duplicate, id: "missing-guard-2" };
+    const legacy = run(commit2Sha, {
+      comments: [previous(commit2Sha, [blocker, duplicate])],
+      responses: [{ stdout: makeAgyStream({ ...pass, findings: [blocker, renamed] }, 0) }],
+      exitCode: 1,
+    });
+    assert(legacy.agyCalls[0]?.prompt.includes(renamed.id));
+    assert.deepEqual(legacy.posted().data.findings, [blocker, renamed]);
+    const duplicateOutput = run(commit2Sha, {
+      responses: [{ stdout: makeAgyStream({ ...pass, findings: [blocker, duplicate] }, 0) }],
+      exitCode: 1,
+    });
+    assert.equal(duplicateOutput.posted().data.status, "error");
+    check("legacy-ids", "Kept both findings in an old report with duplicate IDs. Rejected new duplicates.");
     const rebuttal = run(commit2Sha, {
       base: advancedBaseSha,
       comments: [
@@ -728,9 +743,11 @@ function main(): void {
     assert.equal(corrected.posted().data.status, "pass");
     check("resolve-skipped-file", "Showed the text correction for an open finding in a translation.");
 
-    const mixed = commit({
+    const unrelated = commit({
       [ENGLISH]: 'export const messages = {\n  "common.save": "Save",\n} as const;\n',
       "packages/i18n/src/messages/de/app.ts": "export const messages = loadMessages();\n",
+    });
+    const mixed = commit({
       "src/feature/[name].ts":
         'import { label } from "./app";\nexport const show = (name: string | null) => name === null ? "" : label(name);\n',
     });
@@ -752,6 +769,17 @@ function main(): void {
       line: 2,
       reason: "The only caller checks for null before it calls label.",
     };
+    assert.equal(git(repoDir, ["diff", notes, unrelated, "--", blocker.file, changedFile]), "");
+    for (const response of [
+      accepted,
+      resolution(crossFileFix),
+      { stdout: makeAgyStream({ ...pass, findings: [{ ...blocker, file: ENGLISH }] }, 0) },
+    ]) {
+      const dropped = run(unrelated, { comments: followUp, responses: [response], exitCode: 1 });
+      assert.equal(dropped.posted().data.status, "error");
+      assert.deepEqual(dropped.deletedCommentIds, []);
+    }
+    check("unrelated-push", "Kept the blocker when both the caller and the affected function stayed unchanged.");
     for (const response of [
       accepted,
       { stdout: makeAgyStream({ ...pass, findings: [{ ...blocker, severity: "advisory" }] }, 0) },
@@ -777,7 +805,15 @@ function main(): void {
     });
     assert.equal(forced.posted().data.status, "error");
     assert.deepEqual(forced.deletedCommentIds, []);
-    check("unrelated-push", "Kept an open blocker across unrelated changes, invalid citations and a full review.");
+    const replaced = run(unrelated, {
+      comments: followUp,
+      env: { FULL_REVIEW: "true" },
+      responses: [{ stdout: makeAgyStream({ ...pass, findings: [{ ...blocker, file: ENGLISH }] }, 0) }],
+      exitCode: 1,
+    });
+    assert.equal(replaced.posted().data.status, "error");
+    assert.deepEqual(replaced.deletedCommentIds, []);
+    check("invalid-citation", "Required evidence even when a push fixed the bug or the review covered all changes.");
 
     const fixed = run(mixed, { comments: followUp, responses: [resolution(crossFileFix)] });
     assert.equal(fixed.posted().data.status, "pass");
@@ -795,6 +831,43 @@ function main(): void {
     assert.equal(incomplete.posted().data.status, "error");
     assert.deepEqual(incomplete.deletedCommentIds, []);
     check("fix-evidence", "Checked each ID separately and accepted a fix at a changed line in a different file.");
+
+    const withCallerFrom = (sha: string) =>
+      commit({ [changedFile]: `${git(repoDir, ["show", `${sha}:${changedFile}`])}\n` });
+    const unsafe = withCallerFrom(notes);
+    const restored = withCallerFrom(mixed);
+    const reverted = run(restored, {
+      base: mixed,
+      comments: [previous(unsafe, [callBlocker])],
+      env: { FULL_REVIEW: "true" },
+      responses: [resolution(crossFileFix)],
+    });
+    assert.equal(git(repoDir, ["diff", mixed, restored]), "");
+    assert.equal(reverted.posted().data.status, "pass");
+    check("restored-caller", "Accepted a caller restored to its base version during a full review.");
+
+    const origin = join(sandbox, "prior");
+    git(repoDir, ["clone", "--quiet", "--no-hardlinks", repoDir, origin]);
+    git(origin, ["checkout", "--quiet", "--detach", unsafe]);
+    git(origin, ["commit", "--quiet", "--allow-empty", "-m", "Previous review"]);
+    const oldHead = git(origin, ["rev-parse", "HEAD"]);
+    git(repoDir, ["remote", "add", "origin", origin]);
+    assert.notEqual(spawnSync("git", ["cat-file", "-e", oldHead], { cwd: repoDir }).status, 0);
+    const recovered = run(restored, {
+      base: mixed,
+      comments: [previous(oldHead, [callBlocker])],
+      responses: [resolution(crossFileFix)],
+    });
+    assert.equal(recovered.posted().data.status, "pass");
+    assert.equal(git(repoDir, ["cat-file", "-t", oldHead]), "commit");
+    const missing = run(restored, {
+      comments: [previous("a".repeat(40), [callBlocker])],
+      responses: [resolution(crossFileFix)],
+      exitCode: 1,
+    });
+    assert.match(String(missing.posted().data.error), /Cannot fetch the previous review commit/);
+    assert.deepEqual(missing.deletedCommentIds, []);
+    check("rebase", "Fetched the prior commit from a local origin. Kept the report when the commit was unavailable.");
 
     const rebutted = { ...withdrawn, id: blocker.id };
     for (const [body, line, valid] of [
@@ -849,7 +922,7 @@ function main(): void {
 
     const large = commit({
       "src/feature/big-a.txt": "a".repeat(150_000),
-      "src/feature/big-b.txt": "b".repeat(85_000),
+      "src/feature/big-b.txt": `${"b".repeat(85_000)}\nBearer FICTITIOUS_TEST_VALUE\nconst password = "FICTITIOUS TEST VALUE";\nconst token: string = getToken();\n`,
       "src/feature/big-c.txt": "c".repeat(85_000),
     });
     const unrelatedRead = {
@@ -867,7 +940,13 @@ function main(): void {
         makeAgyStream(pass, 0),
       ].join("\n"),
     };
-    const complete = run(large, { base: sensitive, responses: [unrelatedRead, accepted] });
+    const complete = run(large, {
+      base: sensitive,
+      title: "Bearer FICTITIOUS_TITLE",
+      body: "token=FICTITIOUS_BODY",
+      comments: [{ ...command, body: "password=FICTITIOUS_COMMENT" }],
+      responses: [unrelatedRead, accepted],
+    });
     assert.equal(complete.agyCalls.length, 2);
     const prompts = complete.agyCalls.map((item) => item.prompt);
     assert(complete.agyCalls.every((item) => item.effort === "high" && !item.hasGhToken));
@@ -882,6 +961,20 @@ function main(): void {
     assert.equal(reviewed.meta.completed, 2);
     assert.equal(reviewed.data.status, "pass");
     check("all-diff-sections", "Sent each file inline even after a successful read of an unrelated file.");
+    assert(!prompts.join("").includes("FICTITIOUS"));
+    assert(prompts[1]?.includes("Bearer [REDACTED]"));
+    assert(prompts[1]?.includes('const password = "[REDACTED]";'));
+    assert(prompts[1]?.includes("const token: string = getToken();"));
+    check("prompt-redaction", "Masked secrets in a large patch, the PR and a maintainer response. Kept the type.");
+
+    const repeatedRead = run(large, { base: sensitive, responses: [unrelatedRead, unrelatedRead] });
+    assert.equal(repeatedRead.posted().meta.repeatReads, 1);
+    const partialReads = run(large, {
+      base: sensitive,
+      responses: [unrelatedRead, { stdout: makeAgyStream(pass, 1) }],
+    });
+    assert.equal(partialReads.posted().meta.repeatReads, 0);
+    check("section-reads", "Counted identical reads across sections and kept the count for a mix of tools.");
 
     for (const receipt of ["missing", "stale"] as const) {
       const unconfirmed = run(large, {
@@ -922,6 +1015,15 @@ function main(): void {
 
     const lateBlocker = { ...blocker, file: "src/feature/big-c.txt" };
     const rejection = { stdout: makeAgyStream({ ...pass, findings: [lateBlocker] }, 1) };
+    const displaced = run(large, {
+      comments: [previous(sensitive, [blocker])],
+      responses: [accepted, rejection],
+      exitCode: 1,
+    });
+    assert.equal(displaced.posted().data.status, "error");
+    assert.equal(displaced.agyCalls.length, 1);
+    assert.deepEqual(displaced.deletedCommentIds, []);
+    check("section-history", "Stopped before a later section could reuse a missing blocker ID.");
     for (const responses of [
       [unrelatedRead, rejection],
       [rejection, accepted],

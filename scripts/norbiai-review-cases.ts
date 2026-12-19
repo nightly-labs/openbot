@@ -1,12 +1,12 @@
 export type ReviewCase = {
   pr: number;
-  base: string;
   fix: string;
   file: string;
   context?: string[];
   lines: [number, number];
   title: string;
   issue: string;
+  otherIssue?: string;
   trigger: RegExp;
   failure: RegExp;
 };
@@ -14,7 +14,6 @@ export type ReviewCase = {
 export const reviewCases: ReviewCase[] = [
   {
     pr: 34620,
-    base: "e9f29e34353c",
     fix: "7a457430d7c4",
     file: "src/backend/agent/provider-diagnostics.ts",
     lines: [235, 273],
@@ -25,7 +24,6 @@ export const reviewCases: ReviewCase[] = [
   },
   {
     pr: 34502,
-    base: "eab1974fc9f8",
     fix: "4249c0f0fc27",
     file: "src/main/email/email-list.ts",
     lines: [196, 211],
@@ -36,7 +34,6 @@ export const reviewCases: ReviewCase[] = [
   },
   {
     pr: 33427,
-    base: "68047151a9d7",
     fix: "47c6c9961b23",
     file: "src/backend/storage-usage.ts",
     context: ["packages/contracts/src/ipc-workflow-builder.ts"],
@@ -48,7 +45,6 @@ export const reviewCases: ReviewCase[] = [
   },
   {
     pr: 33928,
-    base: "b1619b82fd1f",
     fix: "f2279663b79d",
     file: "src/backend/browser-challenge.ts",
     lines: [100, 116],
@@ -59,7 +55,6 @@ export const reviewCases: ReviewCase[] = [
   },
   {
     pr: 34051,
-    base: "c38204b71eb8",
     fix: "9eb365111145",
     file: "src/renderer/src/features/conversation/stores/scroll-store.ts",
     lines: [315, 346],
@@ -70,7 +65,6 @@ export const reviewCases: ReviewCase[] = [
   },
   {
     pr: 33665,
-    base: "31b950aa76b6",
     fix: "65567d6d5c7e",
     file: "packages/team-client/src/file-upload.ts",
     context: ["packages/team-client/src/remote-peer.ts"],
@@ -82,7 +76,6 @@ export const reviewCases: ReviewCase[] = [
   },
   {
     pr: 33683,
-    base: "f3ee11b2738b",
     fix: "00379afc0c41",
     file: "apps/mobile/src/features/channels/model/channel-task-actions.ts",
     context: ["apps/mobile/src/features/chat/model/chat-messages.ts"],
@@ -94,7 +87,6 @@ export const reviewCases: ReviewCase[] = [
   },
   {
     pr: 33824,
-    base: "a043f75450c9",
     fix: "f8a236619c08",
     file: "apps/mobile/src/features/push-notifications/use-push-notifications.ts",
     context: ["apps/mobile/src/features/workspace/context/mobile-workspace-context.tsx"],
@@ -106,19 +98,19 @@ export const reviewCases: ReviewCase[] = [
   },
   {
     pr: 33597,
-    base: "fb263d8794b8",
     fix: "28f727be341b",
     file: "src/backend/messaging/discord/discord-driver.ts",
     context: ["src/backend/messaging/messaging-service.ts", "src/backend/messaging/messaging-types.ts"],
     lines: [60, 244],
     title: "Handle Discord status posts for text, file and silent replies.",
     issue: "A silent Discord turn leaves its placeholder because the adapter has no remove operation.",
-    trigger: /no.reply|silent|status|placeholder/i,
+    otherIssue: "Deleting the status before posting its replacement silently loses it if posting fails.",
+    trigger:
+      /no.?reply|\bsilent\b|(?:no|empty|without) (?:answer|response|text|output|reply)|(?:posts?|sends?) nothing/i,
     failure: /leaves?|left|remove|delet|stuck|remain|persist|clean.?up/i,
   },
   {
     pr: 33559,
-    base: "b70cd2148f95",
     fix: "76583cc86ed3",
     file: "src/backend/agent/message-pins.ts",
     context: ["src/backend/database/pinned-thread-messages.ts", "src/backend/openbot-database.ts"],
@@ -130,7 +122,6 @@ export const reviewCases: ReviewCase[] = [
   },
   {
     pr: 33496,
-    base: "e7d92eaf0565",
     fix: "ee0b745c9e68",
     file: "src/main/automation-server.ts",
     context: ["packages/contracts/src/ipc-agent-runtime.ts"],
@@ -142,7 +133,6 @@ export const reviewCases: ReviewCase[] = [
   },
   {
     pr: 33457,
-    base: "780b99e82ff9",
     fix: "0ff7172b6954",
     file: "src/backend/agent-data/agent-database-host.ts",
     lines: [208, 252],
@@ -153,7 +143,6 @@ export const reviewCases: ReviewCase[] = [
   },
   {
     pr: 33310,
-    base: "fbe078d07769",
     fix: "af2f803d7143",
     file: "src/main/local-skill-library.ts",
     context: ["src/main/skill-package.ts"],
@@ -165,7 +154,6 @@ export const reviewCases: ReviewCase[] = [
   },
   {
     pr: 33373,
-    base: "9391bc8ce109",
     fix: "73fd79430a95",
     file: "src/backend/agent/email-tool.ts",
     lines: [949, 973],
@@ -176,7 +164,6 @@ export const reviewCases: ReviewCase[] = [
   },
   {
     pr: 33148,
-    base: "b1d71a1e192b",
     fix: "6df50b2720c1",
     file: "src/backend/structured-output.ts",
     lines: [4, 36],
@@ -187,19 +174,19 @@ export const reviewCases: ReviewCase[] = [
   },
   {
     pr: 32549,
-    base: "cf88d8cd0ccf",
     fix: "36143f554c9d",
     file: "src/backend/agent/usage-collection.ts",
     context: ["src/backend/database/agent-usage.ts"],
     lines: [135, 175],
     title: "Record per-turn token counts and session cost from ACP and Mistral Vibe.",
-    issue: "Mistral per-turn tokens use a cumulative counter and the reported cost is lost.",
+    issue: "Mistral undercounts tokens on smaller turns. The reported cost is lost.",
+    otherIssue: "Mistral overcounts tokens when the count drops. It double counts each turn.",
     trigger: /mistral|vibe/i,
-    failure: /cumulative|double.?count|overcount|inflated|delta|lost|drop|missing|incorrect|wrong|ignore/i,
+    failure:
+      /under.?count|smaller turn|previous max|only (?:the )?delta|cost.{0,35}(?:lost|drop|missing|ignor|zero)|(?:miss|ignor|drop).{0,30}cost/i,
   },
   {
     pr: 32551,
-    base: "b645c50400ff",
     fix: "7e3183aa6632",
     file: "src/main/team-webrtc-host-gateway.ts",
     lines: [718, 745],
@@ -210,7 +197,6 @@ export const reviewCases: ReviewCase[] = [
   },
   {
     pr: 32409,
-    base: "0d43172737d6",
     fix: "84963817cb79",
     file: "apps/auth-api/src/server/credit-grants.ts",
     context: ["apps/auth-api/src/server/observed-d1.ts"],
@@ -222,7 +208,6 @@ export const reviewCases: ReviewCase[] = [
   },
   {
     pr: 32305,
-    base: "26f6bd5ef598",
     fix: "ade4cef507fa",
     file: "src/backend/agent/attachment-gateway.ts",
     lines: [90, 225],
@@ -233,7 +218,6 @@ export const reviewCases: ReviewCase[] = [
   },
   {
     pr: 29707,
-    base: "1b59968dafe3",
     fix: "d65625a5955a",
     file: "src/renderer/src/features/conversation/ConversationTimeline.tsx",
     lines: [712, 749],

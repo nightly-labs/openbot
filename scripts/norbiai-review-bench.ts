@@ -24,36 +24,38 @@ function describesBug(sample: ReviewCase, text: string) {
   return sample.trigger.test(text) && sample.failure.test(text);
 }
 
-function targetLines(sample: ReviewCase, left: string, right: string, variant: Variant): number[] {
-  const diff = source("diff", "--no-color", "--no-ext-diff", "--no-textconv", "-U0", left, right, "--", sample.file);
-  const hits: number[] = [];
-  for (const match of diff.matchAll(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/gm)) {
-    const start = Number(variant === "before" ? match[1] : match[3]);
-    const count = Number((variant === "before" ? match[2] : match[4]) ?? 1);
-    for (let i = Math.max(start, sample.lines[0]); i < start + count && i <= sample.lines[1]; i++) hits.push(i);
-  }
-  return hits;
-}
-
 function prepare(sample: ReviewCase) {
   const fix = source("rev-parse", "--verify", `${sample.fix}^{commit}`);
   const before = source("rev-parse", `${fix}^`);
-  const base = source("rev-parse", "--verify", `${sample.base}^{commit}`);
-  source("merge-base", "--is-ancestor", base, before);
   assert(source("show", "-s", "--format=%s", fix).includes(`(#${sample.pr})`));
   assert(describesBug(sample, sample.issue), `Missing match for the known bug in #${sample.pr}.`);
   assert(!describesBug(sample, sample.title), `The title alone matches the bug in #${sample.pr}.`);
-  const anchor = (variant: Variant, head: string) => {
-    const added = new Set(targetLines(sample, base, head, "after"));
-    const line = targetLines(sample, before, fix, variant).find((value) => added.has(value));
-    assert(line, `#${sample.pr} has no changed target line in the ${variant} input.`);
-    return line;
+  if (sample.otherIssue) assert(!describesBug(sample, sample.otherIssue), `Wrong defect matched in #${sample.pr}.`);
+  const diff = source(
+    "diff",
+    "--no-ext-diff",
+    "--no-textconv",
+    "-U0",
+    "--inter-hunk-context=0",
+    before,
+    fix,
+    "--",
+    sample.file,
+  );
+  const anchor = (variant: Variant) => {
+    for (const hunk of diff.matchAll(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/gm)) {
+      const start = Number(variant === "before" ? hunk[1] : hunk[3]);
+      const count = Number((variant === "before" ? hunk[2] : hunk[4]) ?? 1);
+      const line = Math.max(start, sample.lines[0]);
+      if (line < start + count && line <= sample.lines[1]) return line;
+    }
+    throw new Error(`#${sample.pr} has no changed target line in the ${variant} input.`);
   };
-  return { sample, base, before, after: fix, lines: { before: anchor("before", before), after: anchor("after", fix) } };
+  return { sample, before, after: fix, lines: { before: anchor("before"), after: anchor("after") } };
 }
 
 function snapshot(dir: string, pair: ReturnType<typeof prepare>, variant: Variant, reviewer: ReviewerFiles) {
-  const { sample, base, before } = pair;
+  const { sample, before } = pair;
   const repo = join(dir, "repo");
   mkdirSync(repo);
   git(repo, ["init", "--quiet", "-b", "main"]);
@@ -74,9 +76,9 @@ function snapshot(dir: string, pair: ReturnType<typeof prepare>, variant: Varian
       write(file, contents);
     }
   }
-  if (source("ls-tree", base, "--", sample.file)) write(sample.file, blob(base, sample.file));
   for (const path of sample.context ?? []) write(path, blob(before, path));
   const baseSha = commit();
+  assert.equal(git(repo, ["ls-tree", baseSha, "--", sample.file]), "");
   for (const path of files) write(path, blob(pair[variant], path));
   const headSha = commit();
   for (const path of files) {
@@ -153,7 +155,7 @@ function review(pair: ReturnType<typeof prepare>, variant: Variant, index: numbe
       const prompt = readFileSync(join(dir, "input"), "utf8");
       const code = readFileSync(join(repo, sample.file), "utf8").split("\n")[line - 1];
       assert(code?.trim() && prompt.includes(`+${code}\n`), `Missing target line in #${sample.pr} ${variant}`);
-      for (const answer of [sample.issue, sample.fix, sample.base, `#${sample.pr}`, "case-finding"])
+      for (const answer of [sample.issue, sample.fix, pair.before.slice(0, 12), `#${sample.pr}`, "case-finding"])
         assert(!prompt.includes(answer));
       assert.equal(matched, expected === "target");
       assert.equal(passed, variant === "before" ? expected === "target" : ["clear", "advisory"].includes(expected));
@@ -194,7 +196,6 @@ function main() {
   const mode = live ? "live" : "verify";
   const results: {
     pr: number;
-    base: string;
     before: string;
     after: string;
     file: string;
@@ -230,11 +231,11 @@ function main() {
   };
   save();
   for (const [index, pair] of pairs.entries()) {
-    const { sample, base, before, after } = pair;
+    const { sample, before, after } = pair;
     const broken = review(pair, "before", index, files);
     const fixed = review(pair, "after", index, files);
     assert.equal(broken.baseTree, fixed.baseTree);
-    results.push({ pr: sample.pr, base, before, after, file: sample.file, issue: sample.issue, broken, fixed });
+    results.push({ pr: sample.pr, before, after, file: sample.file, issue: sample.issue, broken, fixed });
     save();
     process.stdout.write(`[${index + 1}/${pairs.length}] #${sample.pr} ${live ? "reviewed" : "verified"}\n`);
   }

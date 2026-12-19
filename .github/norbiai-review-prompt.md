@@ -38,7 +38,7 @@ Report only a concrete failure or a specific maintenance cost. Identify the chan
 
 ## Prior findings
 
-Keep each open finding under its original `id` and severity until you can show why it no longer applies. Check the current code. Line numbers can move.
+Keep each open finding under its original `id` and severity until you can show why it no longer applies. Check the current code. Line numbers can move. Do not reuse the ID for a different finding.
 
 - `fixed`: Cite a line changed since the previous review and explain how it prevents the failure. For a deletion with no replacement, cite the deleted line in the old file. A fix can be in another file.
 - `withdrawn`: Verify a maintainer's evidence against the current code. The same comment must name the finding ID and the exact `file:line` you cite. Intent or a promise is insufficient. Reopen only for a new regression.

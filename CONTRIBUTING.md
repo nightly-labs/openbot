@@ -121,7 +121,8 @@ Two ways past a finding:
 
 1. Fix it and push. For each resolved blocker, the reviewer gives the original ID, the file, the
    line and the reason in `fixed`. The runner checks the line against the changes since the last
-   review, including fixes in other files. For a deletion with no replacement, it checks the old line.
+   review, including changes that restore another file to its base version. For a deletion with no
+   replacement, it checks the old line. Neon checks how the cited change corrects the problem.
 2. Show it is wrong. Comment the finding `id` and the concrete code reason (the guard or contract
    with `file:line`), and include `/norbiai review` in the same comment when no push follows. The
    reviewer verifies the reason against the code and moves the finding to `withdrawn` so later
@@ -151,6 +152,9 @@ A review after a push inspects only the changes since the last completed review 
 previous active findings against the full current code. A rebuttal on an unchanged commit inspects
 no new diff. The first review, a rebase or base-branch merge, and `/norbiai full review` inspect
 the full pull request diff. A cancelled review or a review for an old head stops before publication.
+If a rebase removes the previous commit from the checkout and findings remain open, the runner
+tries to fetch that commit from `origin`. If it cannot, a maintainer can still give code evidence
+in a rebuttal. The runner keeps the previous report if it cannot verify a fix.
 
 The runner skips release notes, lockfiles, generated files, binary assets and changes to text alone
 in existing non-English catalogs. It reviews English text and code changes in all catalogs.
@@ -159,7 +163,8 @@ If there are no files to review and no open findings, it posts a pass without st
 
 The runner supplies six lines of context on each side of a change and numbers added lines when
 they fit. Each prompt has a limit of 180,000 bytes, including rules, PR details and review history.
-This leaves space for the CLI to add its own text. If three lines of context still do not fit, the
+This leaves space for the CLI to add its own text. The runner masks known keys, bearer tokens and
+quoted credential values before it divides a diff. If three lines of context still do not fit, the
 runner reviews the changes in sections, one at a time. It keeps file changes together when possible.
 The first section also checks open findings. All sections share a 15-minute limit. Each must return
 a valid result with the unique code at the end of its prompt. A missing code or a failed section
@@ -189,8 +194,8 @@ and the scoring rules with scripted replies. Neither command needs a model or wr
 Use a checkout with the recorded Git history.
 
 The [benchmark](scripts/norbiai-review-bench.ts) reads the affected source files from each fix and
-its first parent. It compares both versions with the same earlier version of the target file.
-It includes selected related files for context. Each run has a separate temporary repository
+its first parent. It adds each version of the target file to the same set of related files.
+This keeps the defect in the review scope. Each run has a separate temporary repository
 with a neutral title and no original commit messages, prior findings or expected answers.
 
 - Add `--case=34502` for one pair. By default, the benchmark reads the local runner, profile and
