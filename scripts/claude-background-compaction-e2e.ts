@@ -1,5 +1,5 @@
 import { EventEmitter } from "node:events";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -31,6 +31,7 @@ const CLAUDE_MODEL = defaultProviderModel("claude");
 const COPY_TOKENS = 40_000;
 const THRESHOLD = 800_000;
 const CACHE_EXPIRY_DELAY_MS = 4_000;
+const OVERSIZED_TRANSCRIPT_BYTES = 65 * 1024 * 1024;
 
 process.env.HOME = home;
 process.env.OPENBOT_CLAUDE_PATH = claudeExecutable;
@@ -367,7 +368,7 @@ async function historyOf(sessionId: string) {
   return turns.reverse();
 }
 
-type CaseMode = "turn" | "cacheExpiry" | "off";
+type CaseMode = "turn" | "cacheExpiry" | "off" | "oversized";
 
 interface CaseReport {
   mode: CaseMode;
@@ -393,6 +394,7 @@ interface CaseReport {
 
 async function runCase(mode: CaseMode): Promise<CaseReport> {
   const enabled = mode !== "off";
+  const prepares = enabled && mode !== "oversized";
   const viaCacheExpiry = mode === "cacheExpiry";
   let cacheExpiry = viaCacheExpiry;
   const dir = join(root, mode);
@@ -465,6 +467,11 @@ async function runCase(mode: CaseMode): Promise<CaseReport> {
     const first = database.activeProviderSession(threadId, "claude")?.externalSessionId;
     if (!first) throw new Error("The agent has no Claude session.");
     result.firstSession = first;
+    if (mode === "oversized") {
+      const padding = `${JSON.stringify({ type: "openbot-e2e-padding", text: "x".repeat(1024 * 1024) })}\n`;
+      for (let written = 0; written < OVERSIZED_TRANSCRIPT_BYTES; written += padding.length)
+        appendFileSync(join(projectsDir, `${first}.jsonl`), padding);
+    }
 
     if (viaCacheExpiry) writeFileSync(releasePath, "");
     await runTurn("Second message TOKENS=600000.");
@@ -481,14 +488,15 @@ async function runCase(mode: CaseMode): Promise<CaseReport> {
       );
       await runTurn("Third message on the copy TOKENS=300000.");
     } else {
-      if (enabled)
+      if (prepares)
         await waitFor("the copy to wait for its compaction", () =>
           readLog(logPath).some((e) => e.event === "compact-wait"),
         );
       await runTurn("Third message while the copy compacts TOKENS=700000.");
       sourceBefore = readFileSync(join(projectsDir, `${first}.jsonl`), "utf8");
       writeFileSync(releasePath, "");
-      if (enabled) await waitFor("the copy to be ready", () => calls.prepared.includes(true));
+      if (prepares) await waitFor("the copy to be ready", () => calls.prepared.includes(true));
+      if (mode === "oversized") await waitFor("the preparation to stop", () => calls.prepared.includes(false));
     }
     await runTurn("Fourth message TOKENS=150000.");
 
@@ -530,7 +538,7 @@ async function runCase(mode: CaseMode): Promise<CaseReport> {
         sessionIds: copied.map((entry) => String(entry.sessionId)),
       };
     }
-    if (enabled && result.copySession) result.copyHistory = await historyOf(result.copySession);
+    if (prepares && result.copySession) result.copyHistory = await historyOf(result.copySession);
 
     await runCauseEffect(agents.stop());
     ({ store, agents } = start());
@@ -545,7 +553,7 @@ async function runCase(mode: CaseMode): Promise<CaseReport> {
       .readConversationPage(agent.id, threadId, { type: "latest" }, 200)
       .messages.map((message) => `${message.id}|${message.author}|${message.text}`);
 
-    if (enabled) {
+    if (prepares) {
       if (!calls.prepared.includes(true)) failures.push("Claude did not prepare a compacted copy.");
       if (result.copyCompactions !== 1) failures.push(`The copy got ${result.copyCompactions} compactions, not 1.`);
       if (!result.copySession || result.copySession === first) failures.push("No copy session started.");
@@ -582,15 +590,19 @@ async function runCase(mode: CaseMode): Promise<CaseReport> {
       if (result.compaction?.status !== "completed") failures.push("The chat shows no completed compaction.");
       if (result.usageAfter !== 150000) failures.push(`The context after the fourth turn is ${result.usageAfter}.`);
     } else {
-      if (calls.prepared.length !== 0) failures.push(`Claude prepared ${calls.prepared.length} copies.`);
-      if (result.copySession) failures.push("A copy session started while the switch was off.");
-      if (result.copyCompactions !== 0) failures.push("A copy was compacted while the switch was off.");
-      if (result.activeSession !== first) failures.push("The active session changed while the switch was off.");
+      const when = mode === "off" ? "while the switch was off" : "for the oversized session";
+      if (mode === "off" && calls.prepared.length !== 0)
+        failures.push(`Claude prepared ${calls.prepared.length} copies.`);
+      if (mode === "oversized" && calls.prepared.join() !== "false")
+        failures.push(`The oversized session got the preparations ${JSON.stringify(calls.prepared)}.`);
+      if (result.copySession) failures.push(`A copy session started ${when}.`);
+      if (result.copyCompactions !== 0) failures.push(`A copy was compacted ${when}.`);
+      if (result.activeSession !== first) failures.push(`The active session changed ${when}.`);
     }
     if (result.liveCompactions !== 0) failures.push("The live session got a compact command.");
-    if (enabled && result.sourceUnchanged !== true)
+    if (prepares && result.sourceUnchanged !== true)
       failures.push("The source transcript changed after the third turn.");
-    if (!enabled && log.find((entry) => entry.event === "turn" && entry.tokens === 150000)?.session !== first)
+    if (!prepares && log.find((entry) => entry.event === "turn" && entry.tokens === 150000)?.session !== first)
       failures.push("The fourth turn did not run on the first session.");
     const before = result.messagesBefore ?? [];
     const after = result.messagesAfterRestart ?? [];
@@ -616,6 +628,7 @@ try {
   report.cases.push(await runCase("turn"));
   report.cases.push(await runCase("cacheExpiry"));
   report.cases.push(await runCase("off"));
+  report.cases.push(await runCase("oversized"));
   report.passed = report.cases.every((entry) => entry.failures.length === 0);
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

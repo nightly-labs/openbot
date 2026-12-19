@@ -581,6 +581,15 @@ const CLAUDE_COPY_COMPACTION_TIMEOUT = "20 minutes";
 
 const CLAUDE_COPY_EXIT_WAIT = "10 seconds";
 
+const CLAUDE_COMPACTION_MAX_TRANSCRIPT_BYTES = 64 * 1024 * 1024;
+
+function claudeTranscriptFitsCompaction(file: string) {
+  return providerCall(() => stat(file)).pipe(
+    Effect.map((transcript) => transcript.size <= CLAUDE_COMPACTION_MAX_TRANSCRIPT_BYTES),
+    Effect.orElseSucceed(() => false),
+  );
+}
+
 const CLAUDE_CACHE_TTL_MS = { short: 5 * 60_000, long: 60 * 60_000 } as const;
 
 const CLAUDE_TURN_STALL_MS = 15 * 60_000;
@@ -2636,26 +2645,34 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
       yield* this.discardPreparedCompaction(threadId);
       return null;
     }
+    const sourceFile = yield* claudeTranscriptFile(threadId, config.cwd, this.#historyOptions);
+    if (sourceFile && !(yield* claudeTranscriptFitsCompaction(sourceFile))) {
+      queryLogger.info("Claude compacts in the turn, because its session file is too large to adopt the copy.", {
+        threadId,
+      });
+      yield* this.discardPreparedCompaction(threadId);
+      return null;
+    }
     this.#prepared.delete(threadId);
     if (runtime) {
       yield* this.#threads.releaseNow(runtime);
       if (runtime.consume) yield* Fiber.await(runtime.consume);
     }
-    const sourceFile = yield* claudeTranscriptFile(threadId, config.cwd, this.#historyOptions);
     const files = sourceFile
       ? yield* providerCall(() => Promise.all([readFile(sourceFile, "utf8"), readFile(copyFile, "utf8")]))
       : null;
-    const lines = files
-      ? claudePreparedCompactionTail({
-          source: files[0],
-          copy: files[1],
-          sourceSessionId: threadId,
-          copySessionId: copyId,
-          cutPoint: cut,
-          copiedCut,
-          newUuid: randomUUID,
-        })
-      : null;
+    const lines =
+      files && files[0].length <= CLAUDE_COMPACTION_MAX_TRANSCRIPT_BYTES
+        ? claudePreparedCompactionTail({
+            source: files[0],
+            copy: files[1],
+            sourceSessionId: threadId,
+            copySessionId: copyId,
+            cutPoint: cut,
+            copiedCut,
+            newUuid: randomUUID,
+          })
+        : null;
     if (!files || !lines || Buffer.byteLength(files[1]) !== preparation.copyBytes) {
       queryLogger.info("Claude keeps its session, because the compacted copy no longer matches it.", { threadId });
       yield* this.#deleteCopy(preparation);
@@ -2688,7 +2705,15 @@ export class ClaudeAgentClient extends EventEmitter<ClientEvents> {
   ): Effect.fn.Return<boolean, ProviderClientOperationError> {
     const file = yield* claudeTranscriptFile(preparation.sourceId, runtime.config.cwd, this.#historyOptions);
     if (!file) return false;
-    const sourceText = yield* providerCall(() => readFile(file, "utf8"));
+    const sourceText = (yield* claudeTranscriptFitsCompaction(file))
+      ? yield* providerCall(() => readFile(file, "utf8"))
+      : null;
+    if (sourceText === null || sourceText.length > CLAUDE_COMPACTION_MAX_TRANSCRIPT_BYTES) {
+      queryLogger.info("Claude compacts in the turn, because its session file is too large to prepare a copy.", {
+        threadId: preparation.sourceId,
+      });
+      return false;
+    }
     const sourceEntries = parseClaudeTranscript(sourceText, true);
     const cut = claudeCompactionCutPoint(sourceText);
     if (!sourceEntries || !cut) return false;
