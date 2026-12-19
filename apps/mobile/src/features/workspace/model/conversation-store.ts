@@ -2,6 +2,7 @@ import {
   type AgentEvent,
   type ConversationMessage,
   type ConversationPage,
+  isAgentAnswer,
   keepsEarlierMessages,
   openExchangesOutside,
 } from "@openbot/contracts/ipc";
@@ -367,7 +368,7 @@ export class MobileConversationStore {
       const old = oldById.get(message.id);
       if (!old) return message;
       if (cursor) return old;
-      return replaceEqualDeep(old, message);
+      return replaceEqualDeep(old, shownAnswer(old, message));
     });
     const fetchedById = new Map(fetched.map((message) => [message.id, message]));
     const fetchedIds = new Set(fetchedById.keys());
@@ -567,6 +568,12 @@ export class MobileConversationStore {
       this.#publish(agentId, streamed.entry, streamed.added);
     }
   }
+}
+
+function shownAnswer(old: ConversationMessage, message: ConversationMessage): ConversationMessage {
+  if (message.itemType !== "commentary" || !isAgentAnswer(old)) return message;
+  const { itemType: _commentary, ...answer } = message;
+  return old.itemType === undefined ? answer : { ...answer, itemType: old.itemType };
 }
 
 function indexOf(messages: ConversationMessage[]) {
