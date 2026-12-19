@@ -547,6 +547,7 @@ try {
       }),
     ),
     "proactive mode",
+    "proactivity",
     "proactivité",
     "follow ups",
     "如何设置主动性",
@@ -560,7 +561,9 @@ try {
   for (const [index, setting] of settings.entries()) {
     const match = await logged(setting, searchStart + index);
     assert.ok(match.success, setting);
-    assert.equal(JSON.parse(match.text).matches[0]?.id, "proactivity.enabled", setting);
+    const result = JSON.parse(match.text);
+    assert.equal(result.status, "matches", setting);
+    assert.equal(result.matches[0]?.id, "proactivity.enabled", setting);
   }
   const shown = await logged("show Proactivity", searchStart + settings.length);
   assert.ok(shown.success);
