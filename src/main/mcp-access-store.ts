@@ -197,6 +197,19 @@ export class McpAccessStore {
     );
   }).bind(this);
 
+  readonly removeAgent = Effect.fn("McpAccessStore.removeAgent")(function* (this: McpAccessStore, agentId: string) {
+    yield* this.#replace((servers) => {
+      if (this.#closed) return null;
+      let next: Map<string, McpServerAccess> | null = null;
+      for (const [mcpServerId, access] of servers) {
+        if (!access.agents?.includes(agentId)) continue;
+        next ??= new Map(servers);
+        next.set(mcpServerId, { ...access, agents: access.agents.filter((id) => id !== agentId) });
+      }
+      return next;
+    }, 1);
+  }).bind(this);
+
   readonly remove = Effect.fn("McpAccessStore.remove")(function* (this: McpAccessStore, mcpServerId: string) {
     yield* this.#replace((servers) => {
       if (this.#closed || !servers.has(mcpServerId)) return null;
