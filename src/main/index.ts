@@ -224,6 +224,7 @@ import { TeardownRegistry } from "./teardown-registry";
 import type { TraceFile } from "./trace-file";
 import { setIpcCallObserver } from "./trusted-ipc";
 import { macShipItDirectory, shipItInstallInProgress } from "./update-install-guard";
+import { holdWakeOverUpdateRestart } from "./update-restart-wake-hold";
 import { UPDATE_INSTALL_TIMEOUT_MS } from "./update-service";
 import { setInitialNativeFrameTheme, setInitialWindowGlass, setWindowAppearance } from "./window-appearance";
 import { placeWindowButtons } from "./window-buttons";
@@ -245,6 +246,7 @@ let previousStartHalt: StartHaltRecord | null = null;
 let startHaltExitCode: number | null = null;
 let serverSafeMode: ServerSafeMode | null = null;
 let openStartRecovery: StartRecovery | null = null;
+let activeKeepAwake: KeepAwake | null = null;
 const SERVER_SAFE_MODE_LIFETIME_MS = 60 * 60 * 1_000;
 process.on("unhandledRejection", (reason) => reportMainProcessFailure("unhandledRejection", reason));
 process.on("uncaughtExceptionMonitor", (error, origin) => reportMainProcessFailure(origin, error));
@@ -2233,6 +2235,7 @@ if (!hasSingleInstanceLock) {
         stop: (id) => powerSaveBlocker.stop(id),
         log: (message) => logger.info(message),
       });
+      activeKeepAwake = keepAwake;
       const syncKeepAwake = () => keepAwake.sync();
       syncKeepAwake();
       const unsubscribeKeepAwake = appBehavior.subscribe(syncKeepAwake);
@@ -2466,7 +2469,17 @@ function holdRoutinesOverUpdateRestart(): void {
   }
 }
 
+function holdWakeOverUpdateRestartWhenKeptAwake(shutdownDeadlineMs: number): void {
+  holdWakeOverUpdateRestart({
+    platform: process.platform,
+    keptAwake: activeKeepAwake?.holding === true,
+    shutdownDeadlineMs,
+    onError: (error) => logger.warn("The wake hold for the update restart did not start.", toLogValue(error)),
+  });
+}
+
 async function prepareForUpdateInstall(deadlineMs = UPDATE_INSTALL_TIMEOUT_MS): Promise<void> {
+  holdWakeOverUpdateRestartWhenKeptAwake(deadlineMs);
   holdRoutinesOverUpdateRestart();
   recordExit("update");
   if (services) await runCauseEffect(services.browser.flushPersistentStorage());
