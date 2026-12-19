@@ -1,0 +1,48 @@
+{
+  "slug": "seedvr2",
+  "name": "SeedVR2",
+  "tagline": "Cloud 4K AI video restoration and upscaling",
+  "description": "SeedVR2 lets agents estimate video restoration credits, pick the right restoration engine, submit cloud 4K AI video upscaling jobs with 0 GB local VRAM, and retrieve completed downloads with 100% auto-refund on failure. Each user signs in to their own SeedVR2 account through OAuth 2.1.",
+  "category": "design",
+  "creatorName": "SeedVR2",
+  "iconUrl": "https://seedvr2.net/images/icons/android-chrome-512x512.png",
+  "version": "1.0.0",
+  "prompts": [
+    {
+      "id": "prompt-estimate",
+      "text": "Estimate credits to upscale a 20-second blurry iPhone video to 4K on SeedVR2."
+    },
+    {
+      "id": "prompt-balance",
+      "text": "Check my SeedVR2 credit balance."
+    },
+    {
+      "id": "prompt-upscale",
+      "text": "Submit a 4K video restoration job on SeedVR2 and poll until ready."
+    }
+  ],
+  "apps": [
+    {
+      "id": "app-seedvr2-mcp",
+      "name": "SeedVR2",
+      "description": "Cloud 4K AI video restoration, engine recommendation, credit estimation, and async job submission over SeedVR2's remote MCP server with OAuth 2.1.",
+      "iconUrl": "https://seedvr2.net/images/icons/android-chrome-512x512.png",
+      "server": {
+        "name": "seedvr2",
+        "transport": "http",
+        "url": "https://seedvr2.net/api/mcp",
+        "auth": [
+          {
+            "id": "seedvr2-oauth",
+            "kind": "link",
+            "label": "Sign in"
+          }
+        ]
+      }
+    }
+  ],
+  "skills": [],
+  "websiteUrl": "https://seedvr2.net",
+  "privacyPolicyUrl": "https://seedvr2.net/privacy",
+  "termsUrl": "https://seedvr2.net/terms"
+}

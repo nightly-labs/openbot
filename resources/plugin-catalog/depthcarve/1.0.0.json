@@ -1,0 +1,33 @@
+{
+  "slug": "depthcarve",
+  "name": "DepthCarve",
+  "tagline": "True 16-bit CNC and laser relief depth maps",
+  "description": "DepthCarve lets makers and CNC/laser shops look up Vectric Aspire, VCarve, and LightBurn 16-bit depth presets, model blank scrap-waste ROI, and generate production 16-bit relief depth maps from images over OAuth 2.1.",
+  "category": "design",
+  "creatorName": "DepthCarve",
+  "iconUrl": "https://depthcarve.com/logo.svg",
+  "version": "1.0.0",
+  "prompts": [
+    { "id": "prompt-preset", "text": "Get the DepthCarve 16-bit depth preset for a LightBurn fiber laser." },
+    { "id": "prompt-roi", "text": "Estimate CNC scrap-waste ROI for brass coin blanks costing $18." },
+    { "id": "prompt-generate", "text": "Generate a 16-bit CNC relief depth map on DepthCarve." }
+  ],
+  "apps": [
+    {
+      "id": "app-depthcarve-mcp",
+      "name": "DepthCarve",
+      "description": "16-bit CNC router and fiber/CO2 laser depth-map generation and machine presets over DepthCarve's remote MCP server with OAuth 2.1.",
+      "iconUrl": "https://depthcarve.com/logo.svg",
+      "server": {
+        "name": "depthcarve",
+        "transport": "http",
+        "url": "https://depthcarve.com/api/mcp",
+        "auth": [{ "id": "depthcarve-oauth", "kind": "link", "label": "Sign in" }]
+      }
+    }
+  ],
+  "websiteUrl": "https://depthcarve.com",
+  "privacyPolicyUrl": "https://depthcarve.com/privacy",
+  "termsUrl": "https://depthcarve.com/terms",
+  "skills": []
+}
