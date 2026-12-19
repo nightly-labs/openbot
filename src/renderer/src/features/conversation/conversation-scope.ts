@@ -2227,7 +2227,17 @@ export function createConversationViewScope(props: ConversationProps) {
       addToSideDraft(thread, (draft) => `${draft}${draft && !/\s$/u.test(draft) ? " " : ""}${quote} `);
       return;
     }
+    revealMainComposer();
     setQuoteRequest((current) => ({ id: (current?.id ?? 0) + 1, messageId, text: quoted }));
+  }
+
+  function revealMainComposer() {
+    if (!sidePanelOpen() || sideThreadOpen()) return;
+    if (sidePanelCoversChat(conversationPanel?.clientWidth ?? 0)) closeSidePanel();
+    else if (sidePanel().maximized) {
+      setSidePanelMaximized(false);
+      flush();
+    }
   }
 
   function quotesShownPreview(quoteId: string): boolean {
