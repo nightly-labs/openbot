@@ -679,8 +679,7 @@ function rangeIntersectsInteractiveContent(range: Range, root: HTMLElement): boo
     if (
       root.matches(MESSAGE_TEXT_SELECTOR) &&
       element.matches(".message-citation, .message-citation-mark, .message-reference-chip") &&
-      !element.contains(range.startContainer) &&
-      !element.contains(range.endContainer)
+      !element.contains(range.commonAncestorContainer)
     )
       return false;
     try {

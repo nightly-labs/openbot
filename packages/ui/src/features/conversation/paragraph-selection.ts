@@ -37,15 +37,21 @@ export function bindParagraphSelection(
 
 export function messageParagraphRange(target: Element, caret: CaretPosition): Range | null {
   const message = target.closest("[data-selection-message-id]");
-  if (!message || target.closest("pre, table, .message-code-block, .message-citation, [data-selection-file-quote]"))
-    return null;
-  const block = target.closest("p, li, .message-markdown-task-body, .message-markdown-heading");
-  if (!block || !message.contains(block) || !block.contains(caret.offsetNode)) return null;
+  const { offsetNode, offset } = caret;
+  const element = offsetNode instanceof Element ? offsetNode : offsetNode.parentElement;
+  const excluded = "pre, table, .message-code-block, .message-citation, [data-selection-file-quote]";
+  if (!message || !element || target.closest(excluded) || element.closest(excluded)) return null;
+  const blocks = "p, li, .message-markdown-task-body, .message-markdown-heading";
+  const block = element.closest(blocks);
+  if (!block || !message.contains(block) || !target.closest(blocks)?.contains(block)) return null;
   const range = block.ownerDocument.createRange();
   range.selectNodeContents(block);
+  const point = block.ownerDocument.createRange();
+  point.setStart(offsetNode, offset);
+  point.collapse(true);
   for (const boundary of block.querySelectorAll("br, :scope > :is(ul, ol, p, pre, blockquote, div, section, table)")) {
-    if (!range.intersectsNode(boundary)) continue;
-    if (boundary.compareDocumentPosition(caret.offsetNode) & Node.DOCUMENT_POSITION_FOLLOWING) {
+    if (boundary.contains(offsetNode) || !range.intersectsNode(boundary)) continue;
+    if (point.comparePoint(boundary, 0) < 0) {
       range.setStartAfter(boundary);
     } else {
       range.setEndBefore(boundary);

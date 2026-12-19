@@ -72,6 +72,26 @@ try {
   await step.waitFor();
   assert.equal(await clickWord(step, "step", 3), item);
   checks.push("The selection stops before a nested list.");
+  await updateStoryArgs(page, review, {
+    message: {
+      id: "task",
+      author: "agent",
+      time: "10:00",
+      body: `- [ ] Task with ${link} and trail  \n  Another ${link} here.\n\n- Other task`,
+    },
+  });
+  const task = page.locator(".message-markdown-task-body").filter({ hasText: "Task with" });
+  await task.scrollIntoViewIfNeeded();
+  const gap = await task.evaluate((element) => {
+    const body = element.getBoundingClientRect();
+    const checkbox = element.previousElementSibling?.getBoundingClientRect();
+    if (!checkbox) throw new Error("Missing task checkbox");
+    return { x: (checkbox.right + body.left) / 2, y: body.top + body.height / 4 };
+  });
+  await page.mouse.click(gap.x, gap.y, { clickCount: 3 });
+  assert.equal(await page.evaluate(() => getSelection()?.getRangeAt(0).toString()), "Task with guide and trail");
+  assert.equal(await clickWord(task, "Another", 3), "Another guide here.");
+  checks.push("A triple-click in the task gap selects the first line. Neither line crosses the explicit break.");
 
   const conversation = "conversation-conversation--rich-conversation";
   const quote = serializeChatTagReference("quote", "quoted words", "review");
@@ -99,6 +119,18 @@ try {
   assert.equal(await clickWord(quoted, "here", 3), "Check the quoted words here.");
   await page.getByRole("button", { name: "Quote", exact: true }).waitFor();
   checks.push("The Quote button appears for the full paragraph with a quote.");
+  await page.keyboard.press("Escape");
+  const citation = cited.locator(".message-citation-mark");
+  const mark = await citation.boundingBox();
+  const line = await cited.boundingBox();
+  assert.ok(mark && line);
+  await page.mouse.move(Math.round(line.x + 5), Math.round(line.y + line.height / 2));
+  await page.mouse.down();
+  await page.mouse.move(Math.round(mark.x + mark.width * 0.8), Math.round(mark.y + mark.height / 2), { steps: 10 });
+  await page.mouse.up();
+  assert.ok(await citation.evaluate((element) => element.contains(getSelection()?.getRangeAt(0).endContainer ?? null)));
+  await page.getByRole("button", { name: "Quote", exact: true }).waitFor();
+  checks.push("The Quote button appears after a drag from text into a citation.");
 
   const composer = "conversation-composereditor--empty";
   await page.goto(`${storybook}/iframe.html?id=${composer}&viewMode=story`);
