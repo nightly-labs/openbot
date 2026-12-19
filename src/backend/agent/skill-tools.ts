@@ -16,7 +16,12 @@ import { z } from "zod";
 import { ToolOperationFailed, toolStep } from "./tool-operation";
 
 const sourcePath = z.string().min(1).max(INPUT_LIMITS.path);
-const skillId = z.string().regex(/^local-skill-[\da-f-]{36}$/u);
+const skillId = z
+  .string()
+  .regex(
+    /^local-skill-[\da-f-]{36}$/u,
+    "Use the full id from list_local_skills: local-skill- and a 36-character UUID.",
+  );
 const revision = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 export const createSkillSchema = z.object({ sourcePath }).strict();
 export const reviseSkillSchema = z.object({ skillId, expectedRevision: revision, sourcePath }).strict();
