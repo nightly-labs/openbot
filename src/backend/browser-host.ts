@@ -4845,7 +4845,27 @@ export class BrowserHost {
           this.#schedulePersist();
           const created = popup;
           void runCauseEffect(
-            enqueueTabOperation(created, () => created.engine.setEnvironment(created.environment), true),
+            enqueueTabOperation(
+              created,
+              (current, keepQueueBlocked) =>
+                boundEngineOperation(
+                  current,
+                  current.engine.setEnvironment(current.environment).pipe(
+                    Effect.tapError(() =>
+                      Effect.sync(() => {
+                        if (current.closing) return;
+                        current.environment = defaultBrowserEnvironment();
+                        this.#emitChanged();
+                        this.#schedulePersist();
+                      }),
+                    ),
+                  ),
+                  10_000,
+                  "Browser environment change timed out.",
+                  keepQueueBlocked,
+                ),
+              true,
+            ),
           ).catch((error) => {
             logger.warn("Unable to apply popup environment", { error: toLogValue(error) });
           });

@@ -4416,7 +4416,80 @@ async function runAgentTabBackgroundScenario(browser: BrowserHost, origin: strin
   process.stdout.write(`BrowserHost: ${cases.length} agent tab background cases passed.\n`);
 }
 
+async function runStalledPopupScenario(browser: BrowserHost, origin: string): Promise<void> {
+  const { tab: parent, contents } = await openTabWithContents(
+    browser,
+    `${origin}/popup-parent`,
+    "smoke-thread",
+    "smoke-bot",
+  );
+  let stalled = false;
+  let detached = false;
+  const stallSetup = (_event: ElectronEvent, popup: WebContents) => {
+    const send = popup.debugger.sendCommand.bind(popup.debugger);
+    popup.debugger.sendCommand = (method, params, sessionId) => {
+      if (method !== "Emulation.setEmulatedMedia") return send(method, params, sessionId);
+      popup.debugger.sendCommand = send;
+      stalled = true;
+      return new Promise((_resolve, reject) => {
+        popup.debugger.once("detach", () => {
+          detached = true;
+          reject(new Error("Popup debugger detached."));
+        });
+      });
+    };
+  };
+  try {
+    const configured = await callBrowserTool(browser, "set_environment", { tabId: parent.id, preset: "tablet" });
+    assert(configured.success, "Could not set the opener size.");
+    await runCauseEffect(browser.beginTakeover(parent.id));
+    app.once("web-contents-created", stallSetup);
+    await contents.executeJavaScript("document.querySelector('button').click()", true);
+    const popup = await waitForValue(() =>
+      browser
+        .listTabs()
+        .find((tab) => tab.openerTabId === parent.id && tab.url.endsWith("/popup-login") && !tab.loading),
+    );
+    browser.endTakeover(parent.id, true);
+    assert(stalled, "Popup setup did not stall.");
+    const listed = await callBrowserTool(browser, "list_tabs", {});
+    assert(JSON.stringify(toolTextPayload(listed)).includes(popup.id), "Missing popup after takeover.");
+    const started = Date.now();
+    const snapshot = await Promise.race([
+      callBrowserTool(browser, "snapshot", { tabId: popup.id, image: "never" }),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 20_000)),
+    ]);
+    const waitMs = Date.now() - started;
+    assert(snapshot?.success, "Popup snapshot stayed blocked after setup stalled.");
+    assert(detached, "The snapshot bypassed the stalled setup.");
+    const page = toolTextPayload(snapshot);
+    assert(JSON.stringify(page).includes("Use test account"), "The sign-in page was lost.");
+    assert(isDynamicRecord(page?.viewport) && page.viewport.mode === "fill", "Popup reported the opener size.");
+    const clicked = await callBrowserTool(browser, "click", {
+      tabId: popup.id,
+      target: { kind: "role", role: "button", name: "Use test account", exact: true },
+    });
+    assert(clicked.success, "Could not finish sign-in after popup setup timed out.");
+    await waitFor(
+      async () =>
+        browser.activeTabId === parent.id &&
+        !browser.listTabs().some((tab) => tab.id === popup.id) &&
+        (await contents.executeJavaScript("document.querySelector('#result').textContent")) === "Signed in",
+      "sign-in callback after popup setup timed out",
+    );
+    await mkdir(".openbot-build", { recursive: true });
+    await writeFile(
+      ".openbot-build/browser-stalled-popup.json",
+      JSON.stringify({ stalled, detached, waitMs, viewport: page.viewport, signedIn: true }, null, 2),
+    );
+  } finally {
+    app.off("web-contents-created", stallSetup);
+    await runCauseEffect(browser.close(parent.id));
+  }
+}
+
 async function runPopupScenario(browser: BrowserHost, origin: string): Promise<void> {
+  await runStalledPopupScenario(browser, origin);
   const { tab: parent, contents } = await openTabWithContents(
     browser,
     `${origin}/popup-parent`,
