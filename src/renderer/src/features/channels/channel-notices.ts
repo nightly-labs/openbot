@@ -42,9 +42,10 @@ export function createChannelNotices() {
   }
 
   function markSeen(ids: readonly string[]) {
+    if (!key) return;
     let changed = false;
     for (const id of ids) {
-      if (seen.get(id) !== false) continue;
+      if (seen.get(id) === true) continue;
       seen.set(id, true);
       changed = true;
     }

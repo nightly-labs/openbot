@@ -441,8 +441,8 @@ export function createSidebarDataStore(deps: {
   createEffect(
     () => {
       const ids = props.newChannelIds;
-      if (!ids?.size || props.channelPreviewsPending) return [];
-      return [...ids].filter((id) => {
+      if (!ids?.size || props.channelPreviewsPending) return null;
+      const visible = [...ids].filter((id) => {
         if (!channelById().has(id) || !chatShown(id)) return false;
         if (chatWaits(id) || chatInUnreadGroup(id)) return true;
         if (pinnedKeys().has(sidebarPinnedItemKey({ kind: "channel", id }))) return true;
@@ -451,9 +451,10 @@ export function createSidebarDataStore(deps: {
           !sectionBodyCollapsed(section) && !sidebarFolderAncestors(folderParents(), section).some(sectionBodyCollapsed)
         );
       });
+      return visible.length ? { visible, markSeen: props.onChannelsSeen } : null;
     },
-    (ids) => {
-      if (ids.length) props.onChannelsSeen?.(ids);
+    (notice) => {
+      notice?.markSeen?.(notice.visible);
     },
   );
 
