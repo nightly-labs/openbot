@@ -643,6 +643,16 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
     deps.props.onActivateBrowserTab(tabId);
   }
 
+  function browserTabWithAddress(address: string): BrowserTab | undefined {
+    if (!browserInteractionAvailable()) return;
+    const url = canonicalBrowserUrl(browserAddressUrl(address.trim()));
+    const reusable = (tab: BrowserTab) =>
+      !closingBrowserTabIds.has(tab.id) && !browserControlForTab(tab) && canonicalBrowserUrl(tab.url) === url;
+    const active = activeBrowserTab();
+    if (active && reusable(active)) return active;
+    return browserTabs().find(reusable);
+  }
+
   function showBrowserTabOf(agent: Pick<AgentProfile, "id" | "threadId">, tabId: string) {
     if (!browserInteractionAvailable() || closingBrowserTabIds.has(tabId)) return false;
     const index = tabsOwnedBy(agent).findIndex((tab) => tab.id === tabId);
@@ -980,6 +990,7 @@ export function createBrowserStore(deps: BrowserStoreDeps) {
     openBrowserAddress,
     closeBrowserTab,
     activateBrowserTab,
+    browserTabWithAddress,
     showBrowserTabOf,
     browserTabOwner,
     reloadBrowserTab,
