@@ -1,5 +1,5 @@
 import type { ChannelSummary } from "@openbot/contracts/ipc";
-import { createSignal } from "solid-js";
+import { createSignal, onSettled } from "solid-js";
 import { z } from "zod";
 
 const seenChannels = z.record(z.string(), z.boolean());
@@ -18,8 +18,24 @@ export function createChannelNotices() {
   let connection: number | undefined;
   let seen = new Map<string, boolean>();
 
-  function publish() {
+  function syncSeen() {
+    const stored = readSeen(key);
+    for (const [id, visited] of seen) {
+      if (!visited && stored.get(id)) seen.set(id, true);
+    }
     setNewIds(new Set([...seen].flatMap(([id, visited]) => (visited ? [] : [id]))));
+  }
+
+  onSettled(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === key) syncSeen();
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  });
+
+  function publish() {
+    syncSeen();
     try {
       window.localStorage.setItem(key, JSON.stringify(Object.fromEntries(seen)));
     } catch {}

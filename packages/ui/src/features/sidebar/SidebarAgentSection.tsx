@@ -12,8 +12,7 @@ export function SidebarAgentSection(sectionProps: { sectionId: string; depth: nu
     customSectionById,
     dragOffset,
     filteredChatsBySection,
-    listFiltered,
-    props,
+    sectionHasHeader,
     sectionChildren,
     sectionDragClasses,
     sectionIsCollapsed,
@@ -26,8 +25,7 @@ export function SidebarAgentSection(sectionProps: { sectionId: string; depth: nu
   const children = () => (custom() ? sectionChildren(sectionId()) : []);
   const name = () =>
     sectionId() === SIDEBAR_UNASSIGNED_SECTION_ID ? t("sidebar.section.unassigned") : (custom()?.name ?? "");
-  const headed = () =>
-    (Boolean(custom()) || props.layout.sections.length > 0) && !(listFiltered() && custom() && chats().length === 0);
+  const headed = () => sectionHasHeader(sectionId());
   const collapsed = () => headed() && sectionIsCollapsed(sectionId());
   return (
     <Show when={name() && (chats().length > 0 || custom())}>

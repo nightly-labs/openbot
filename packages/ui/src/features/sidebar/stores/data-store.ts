@@ -423,6 +423,15 @@ export function createSidebarDataStore(deps: {
     return sectionChatIdsDeep(sectionId).length;
   }
 
+  function sectionHasHeader(sectionId: string): boolean {
+    if (!customSectionById().has(sectionId)) return props.layout.sections.length > 0;
+    return !listFiltered() || filteredChatsBySection().has(sectionId);
+  }
+
+  function sectionBodyCollapsed(sectionId: string): boolean {
+    return sectionHasHeader(sectionId) && sectionIsCollapsed(sectionId);
+  }
+
   function sectionNewChannelCount(sectionId: string): number {
     const ids = props.newChannelIds;
     if (!ids?.size) return 0;
@@ -435,11 +444,11 @@ export function createSidebarDataStore(deps: {
       if (!ids?.size || props.channelPreviewsPending) return [];
       return [...ids].filter((id) => {
         if (!channelById().has(id) || !chatShown(id)) return false;
-        if (!props.layout.sections.length || chatWaits(id) || chatInUnreadGroup(id)) return true;
+        if (chatWaits(id) || chatInUnreadGroup(id)) return true;
         if (pinnedKeys().has(sidebarPinnedItemKey({ kind: "channel", id }))) return true;
         const section = sectionOfChat()(id);
         return (
-          !sectionIsCollapsed(section) && !sidebarFolderAncestors(folderParents(), section).some(sectionIsCollapsed)
+          !sectionBodyCollapsed(section) && !sidebarFolderAncestors(folderParents(), section).some(sectionBodyCollapsed)
         );
       });
     },
@@ -569,6 +578,7 @@ export function createSidebarDataStore(deps: {
     sectionAcceptsChat,
     sectionCanNest,
     sectionChatCount,
+    sectionHasHeader,
     sectionNewChannelCount,
     sectionChildren,
     sectionIsCollapsed,
