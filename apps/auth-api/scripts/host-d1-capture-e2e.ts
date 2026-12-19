@@ -80,13 +80,20 @@ const settleDeferred = async () => {
   await Promise.all(deferred.splice(0));
 };
 
-function countingD1(database: D1Database, counter: { calls: number }): D1Database {
+function countingD1(
+  database: D1Database,
+  counter: { calls: number },
+  beforePrepare?: (query: string) => void,
+): D1Database {
   const counted = <T>(result: T): T => {
     counter.calls += 1;
     return result;
   };
   return {
-    prepare: (query) => counted(database.prepare(query)),
+    prepare: (query) => {
+      beforePrepare?.(query);
+      return counted(database.prepare(query));
+    },
     batch: (statements) => counted(database.batch(statements)),
     exec: (query) => counted(database.exec(query)),
     withSession: (constraintOrBookmark) => counted(database.withSession(constraintOrBookmark)),
@@ -725,6 +732,7 @@ try {
       report.backfill.done === HOST_D1_TABLES.length &&
       report.settled &&
       report.same === false &&
+      !report.comparisonReady &&
       report.compare.totals.different === 1 &&
       report.differences.length === 1,
     {
@@ -753,6 +761,68 @@ try {
       replicaD1(sampled) === replicaView &&
       (await pendingCompares()).length === 0,
     { queued: viewQueued, tick: viewCompare },
+  );
+
+  const failingTableRead = "SELECT name FROM remote_hosts WHERE host_id = ?1";
+  let interrupted = 0;
+  const interruptedCompare = {
+    ...compare,
+    HOST_DB: countingD1(hosts, compareCalls, (query) => {
+      if (query === failingTableRead) {
+        interrupted += 1;
+        throw new Error("D1_ERROR: Network connection lost");
+      }
+    }),
+  };
+  const enqueueRead = (key: string, query: string, attempts = 0) =>
+    hosts
+      .prepare(
+        `INSERT INTO host_d1_compare_pending (query_key, sql, params, tables, created_at, attempts)
+       VALUES (?1, ?2, '["host-shadow"]', '["remote_hosts"]', ?3, ?4)`,
+      )
+      .bind(key, query, now, attempts);
+  const initialCounts = await compareCounts();
+  await hosts.batch([
+    enqueueRead("retry", failingTableRead),
+    ...Array.from({ length: 26 }, (_, index) => enqueueRead(`read-${index}`, hostRead)),
+  ]);
+  now += 60_000;
+  const busy = await Effect.runPromise(tickHostD1(interruptedCompare, now));
+  const retry = await hosts
+    .prepare("SELECT attempts FROM host_d1_compare_pending WHERE query_key = 'retry'")
+    .first<number>("attempts");
+  check(
+    "a network error leaves one sample for the next run and other samples with the same time finish",
+    interrupted === 1 && busy?.compared === 26 && retry === 1 && (await pendingCompares()).length === 1,
+    { interrupted, compared: busy?.compared, retry },
+  );
+  now += 60_000;
+  const recovered = await Effect.runPromise(tickHostD1(compare, now));
+  const afterRetry = await compareCounts();
+  check(
+    "a read after recovery records the match once and keeps earlier differences",
+    recovered?.compared === 1 &&
+      initialCounts !== null &&
+      afterRetry?.same === initialCounts.same + 27 &&
+      afterRetry.failed === initialCounts.failed &&
+      afterRetry.different === initialCounts.different &&
+      (await pendingCompares()).length === 0,
+    { initialCounts, afterRetry },
+  );
+  await hosts.batch([
+    enqueueRead("exhausted", failingTableRead, 1),
+    enqueueRead("broken", "SELECT no_such_column FROM remote_hosts WHERE host_id = ?1"),
+  ]);
+  now += 60_000;
+  const permanent = await Effect.runPromise(tickHostD1(interruptedCompare, now));
+  const failedCounts = await compareCounts();
+  check(
+    "a second network failure and a schema error each count as a failed comparison",
+    permanent?.compared === 2 &&
+      afterRetry !== null &&
+      failedCounts?.failed === afterRetry.failed + 2 &&
+      (await pendingCompares()).length === 0,
+    { afterRetry, failedCounts },
   );
 
   const readCuts = productionCuts;
@@ -885,6 +955,74 @@ try {
   check(
     "in read, while one host table is not backfilled for the current epoch, the display reads keep the main D1 handle",
     partial.first === main && partial.handle === main,
+  );
+
+  const checkedAt = Date.now();
+  const days = Array.from({ length: 9 }, (_, index) =>
+    new Date(checkedAt - (7 - index) * 86_400_000).toISOString().slice(0, 10),
+  );
+  const dayRow = (day: string) =>
+    hosts
+      .prepare("INSERT INTO host_d1_compare_counts (day, table_name, same) VALUES (?1, 'remote_hosts', 1)")
+      .bind(day);
+  const checkWindow = () => checkHostD1({ config, env: null, local: true, persistTo: state }, checkedAt);
+  const gap = days[0];
+  if (!gap) throw new Error("Missing test day");
+  await hosts.batch(days.filter((day) => day !== gap).map(dayRow));
+  const incomplete = await checkWindow();
+  check(
+    "the check requires seven full UTC days and excludes tomorrow even with seven matching dates",
+    incomplete.settled &&
+      incomplete.same === true &&
+      !incomplete.comparisonReady &&
+      incomplete.compare.totals.same === 7 &&
+      incomplete.compare.daily.length === 8 &&
+      incomplete.compare.daily[0]?.day === gap &&
+      incomplete.compare.daily[0].same === 0,
+    incomplete.compare.daily,
+  );
+  await dayRow(gap).run();
+  const fullWeek = await checkWindow();
+  check(
+    "the check accepts a settled copy with matches for seven full UTC days and today",
+    fullWeek.comparisonReady &&
+      fullWeek.compare.totals.same === 8 &&
+      fullWeek.compare.tables.length === 1 &&
+      fullWeek.compare.tables[0]?.same === 8,
+    { comparisonReady: fullWeek.comparisonReady, daily: fullWeek.compare.daily },
+  );
+  await hosts.prepare("UPDATE host_d1_state SET closed = 1 WHERE id = 1").run();
+  const rolledBack = await checkWindow();
+  check(
+    "a completed rollback keeps the secondary closed and can pass the comparison check",
+    rolledBack.truth === "main" && rolledBack.splitState.closed === 1 && rolledBack.comparisonReady,
+  );
+  await main.prepare("UPDATE host_d1_capture SET closed = 1 WHERE id = 1").run();
+  const switching = await checkWindow();
+  check("a closed primary blocks readiness during a switch", !switching.comparisonReady && switching.same === true);
+  await main.prepare("UPDATE host_d1_capture SET closed = 0 WHERE id = 1").run();
+  await hosts.prepare("UPDATE host_d1_state SET closed = 0 WHERE id = 1").run();
+  await enqueueRead("deferred", failingTableRead, 1).run();
+  const deferredRead = await checkWindow();
+  check(
+    "a sample that awaits a retry keeps the comparison open after a full week of matches",
+    deferredRead.same === true && !deferredRead.comparisonReady && deferredRead.splitState.compare_deferred === 1,
+  );
+  await hosts.prepare("DELETE FROM host_d1_compare_pending WHERE query_key = 'deferred'").run();
+  await main.prepare("UPDATE host_d1_capture SET last_failure_at = ?1 WHERE id = 1").bind(checkedAt).run();
+  const failedCopy = await checkWindow();
+  check(
+    "a copy failure after the last sync blocks the switch even when the last sync is recent",
+    failedCopy.settled && failedCopy.same === true && !failedCopy.comparisonReady,
+  );
+  await main.prepare("UPDATE host_d1_capture SET last_failure_at = NULL WHERE id = 1").run();
+  const today = new Date(checkedAt).toISOString().slice(0, 10);
+  await hosts.prepare("UPDATE host_d1_compare_counts SET unsettled = 1 WHERE day = ?1").bind(today).run();
+  const unresolved = await checkWindow();
+  check(
+    "the check keeps incomplete comparisons separate from matching results and blocks the switch",
+    unresolved.same === true && !unresolved.comparisonReady && unresolved.compare.totals.unsettled === 1,
+    unresolved.compare.totals,
   );
 
   const offCalls = { calls: 0 };

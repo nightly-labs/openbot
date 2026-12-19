@@ -397,6 +397,8 @@ export const messages = {
   "error.provider.kimiNotStarted": "Kimi เริ่มทำงานไม่ได้ รัน `kimi --version` ในเทอร์มินัล",
   "error.provider.kimiVersionUnreadable": "อ่านเวอร์ชันของ Kimi CLI ไม่ได้",
   "error.provider.kimiSignIn": "ลงชื่อเข้าใช้ด้วย Kimi Code เพื่อใช้ Kimi",
+  "error.provider.kimiAccessDenied": "Kimi ปฏิเสธการเข้าถึง (HTTP 403) ตรวจสอบว่าแพ็กเกจของคุณมี Kimi Code และโมเดลที่เลือกหรือไม่",
+  "error.provider.kimiRejectedRequest": "Kimi ปฏิเสธคำขอ (HTTP {status}) ตรวจสอบโมเดล ไฟล์ และแอปที่เชื่อมต่อก่อนลองอีกครั้ง",
   "error.provider.devinSignIn": "ลงชื่อเข้าใช้ด้วย Devin เพื่อใช้ Devin",
   "error.provider.copilotSignIn": "ลงชื่อเข้าใช้ด้วย GitHub หรือตั้งค่า COPILOT_GITHUB_TOKEN เพื่อใช้ GitHub Copilot",
   "error.provider.mistralSignIn": "ลงชื่อเข้าใช้ด้วย Mistral หรือตั้งค่า MISTRAL_API_KEY เพื่อใช้ Mistral",
@@ -404,6 +406,8 @@ export const messages = {
   "error.provider.hermesNotStarted": "Hermes Agent เริ่มทำงานไม่ได้ รัน `hermes --version` ในเทอร์มินัล",
   "error.provider.hermesVersionUnreadable": "อ่านเวอร์ชันของ Hermes Agent ไม่ได้",
   "error.provider.hermesSignIn": "ลงชื่อเข้าใช้ด้วย Nous Portal หรือรัน `hermes setup` ในเทอร์มินัล เพื่อใช้ Hermes",
+  "error.provider.hermesImageRejected": "โมเดลใช้รูปภาพในแชตนี้ไม่ได้ ส่งรูปภาพที่เล็กลงหรือใช้ไฟล์อื่น",
+  "error.provider.hermesRequestInvalid": "โมเดลปฏิเสธรูปแบบคำขอของ Hermes เริ่มแชตใหม่หรือเลือกโมเดลอื่น",
   "error.provider.hermesTurnFailed":
     "Hermes ทำรอบนี้ไม่เสร็จ หากคำตอบระบุสาเหตุ ให้ทำตามนั้น หากไม่ระบุ เซิร์ฟเวอร์ MCP ของเอเจนต์นี้อาจใช้งานไม่ได้: ตรวจสอบใน มาร์เก็ตเพลส → แอป แล้วส่งข้อความอีกครั้ง",
   "error.provider.hermesProviderFailed":

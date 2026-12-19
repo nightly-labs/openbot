@@ -96,6 +96,7 @@ import { hermesSettingsEnvironment } from "./hermes-settings";
 import { carryKimiSignIn, kimiCodeCarriedSessionId } from "./kimi-code-carry-over";
 import { isPythonKimiCli, kimiPythonLoginEnv, kimiPythonSavedRegionEnv, type SignInRegion } from "./kimi-region";
 import { kimiSavedSignInCheck, kimiSavedSignInVersion } from "./kimi-sign-in-check";
+import { kimiTurnFailure } from "./kimi-turn-failure";
 import { readKimiUsage } from "./kimi-usage";
 import type { McpOAuthAuthority } from "./mcp-oauth-provider";
 import type { McpOAuthProxySettingsStore } from "./mcp-oauth-proxy";
@@ -687,7 +688,7 @@ export interface BuiltInProviderDriver {
   hasSavedSignIn?(): boolean;
   codeSignIn?: ProviderCodeSignIn;
   accounts?: ProviderAccountSupport;
-  signOut?: ProviderCliCommand;
+  signOut?: ProviderCliCommand | ((cli: AgentCliInfo) => ProviderCliCommand);
   cliProvider?: AgentProviderId;
   catalog?: ProviderModelCatalog;
   resolveCli(options?: {
@@ -1389,7 +1390,11 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         timeoutMs: CLI_LOGIN_TIMEOUT_MS,
       },
     },
-    signOut: { argv: ["logout"], env: () => ({ ...KIMI_ENV }), timeoutMs: 30_000 },
+    signOut: (cli) => ({
+      ...(isPythonKimiCli(cli) ? { argv: ["logout"] } : { argv: ["acp"], acpLogout: true }),
+      env: () => ({ ...KIMI_ENV }),
+      timeoutMs: 30_000,
+    }),
     catalog: { thinkingVariantFirst: true },
     resolveCli: resolveKimiCli,
     createClient: (cli, timeout, context, confinement) =>
@@ -1425,8 +1430,18 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
           readKimiUsage(isPythonKimiCli(cli), { ...process.env, ...context.agentEnvironment?.() }).pipe(
             Effect.mapError((failure) => providerFailure(failure.cause)),
           ),
+        diagnoseTurnFailure: (session, sentAt, requestCode) =>
+          kimiTurnFailure(
+            { ...process.env, ...context.agentEnvironment?.() },
+            isPythonKimiCli(cli),
+            session,
+            sentAt,
+            requestCode,
+          ),
         ...(isPythonKimiCli(cli)
-          ? { savedSignInCheck: kimiSavedSignInCheck(() => ({ ...process.env, ...context.agentEnvironment?.() })) }
+          ? {
+              savedSignInCheck: kimiSavedSignInCheck(() => ({ ...process.env, ...context.agentEnvironment?.() })),
+            }
           : {
               carriedSessionId: kimiCodeCarriedSessionId(cli, () => ({
                 ...process.env,

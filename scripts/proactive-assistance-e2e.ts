@@ -9,6 +9,7 @@ import {
   CONTACT_FREQUENCIES,
   decodeAssistanceResponse,
 } from "@openbot/contracts/team-protocol/proactive-assistance-v1";
+import { TRANSLATED_LOCALES, type TranslatedLocale, translateFor } from "@openbot/i18n";
 import { Effect } from "effect";
 import { sideSessionUsageObserver } from "../src/backend/agent/usage-collection";
 import { runCauseEffect } from "../src/backend/effect-boundary";
@@ -17,6 +18,7 @@ import { DAY, HOUR, iso, MINUTE } from "../src/backend/follow-ups/policy";
 import { FollowUps, type FollowUpsOptions } from "../src/backend/follow-ups/service";
 import type { MailCheck } from "../src/backend/follow-ups/sources";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
+import { otherSchedules, schedules } from "./proactive-assistance-languages";
 
 const output = resolve(import.meta.dirname, "../.openbot-build/proactive-assistance");
 mkdirSync(output, { recursive: true });
@@ -1484,7 +1486,8 @@ try {
   assert.equal(await scheduled(), ifIgnored);
   assert.ok(service.chatGuidance(agent.id, agent.threadId, owner, "yes", firstPost)?.includes("specification"));
   const ifAnswered = await scheduled();
-  assert.ok(ifAnswered < ifIgnored);
+  assert.equal(ifAnswered - firstContact, 30 * MINUTE);
+  assert.equal(ifIgnored - firstContact, HOUR);
   assert.equal(service.nextDueAt(), iso(ifAnswered));
   await fire(ifAnswered - now - 1);
   assert.equal(posts.length, pacePosts + 1);
@@ -1494,7 +1497,7 @@ try {
   const usefulAt = now;
   await suggest(803);
   const ifUseful = await scheduled();
-  assert.ok(ifUseful - usefulAt < ifAnswered - firstContact);
+  assert.equal(ifUseful - usefulAt, 15 * MINUTE);
   await fire(ifUseful - now);
   assert.equal(posts.length, pacePosts + 3);
   assert.equal(starts.length, paceReviews + 3);
@@ -1644,6 +1647,10 @@ try {
       await act("accept");
     }
     assert.equal(new Set(delivered.map((at) => at.slice(0, 10))).size, 1);
+    const [first, second] = delivered;
+    assert.ok(first && second);
+    const baseMinutes = { quiet: 60, normal: 30, active: 15 };
+    assert.equal(Date.parse(second) - Date.parse(first), (baseMinutes[frequency] * MINUTE) / 2);
     assert.equal(starts.length, startReviews + delivered.length);
     assert.equal((await snapshot()).usage.reviews, delivered.length);
     days.push({ frequency, delivered, elapsedMs: now - dayStart, reviews: starts.length - startReviews });
@@ -1653,6 +1660,34 @@ try {
   assert.ok(quietDay.elapsedMs > normalDay.elapsedMs && normalDay.elapsedMs > activeDay.elapsedMs);
   pass(
     "Each pace can deliver 13 useful suggestions in one day. The standard review limit does not stop the primary agent",
+  );
+
+  await freshDay("2027-05-21T09:00:00.000Z");
+  const engagedPosts = posts.length;
+  for (const id of [981, 982, 983]) {
+    await suggest(id);
+    if (id !== 981) await fire((await scheduled()) - now);
+    await act("accept");
+  }
+  await suggest(984);
+  await fire((await scheduled()) - now);
+  const lastSuggestion = posts.at(-1);
+  assert.ok(lastSuggestion);
+  assert.equal(posts.length, engagedPosts + 4);
+  const sentAt = now;
+  await suggest(985);
+  const engagedReviews = starts.length;
+  const afterSilence = await scheduled();
+  assert.ok(afterSilence - sentAt > ifAnswered - firstContact, "Old ratings must not cancel a missed reply");
+  assert.equal(posts.length, engagedPosts + 4);
+  assert.ok(service.chatGuidance(agent.id, agent.threadId, owner, "yes", lastSuggestion)?.includes("specification"));
+  const afterReply = await scheduled();
+  assert.ok(afterReply - sentAt < ifAnswered - firstContact);
+  await fire(afterReply - now);
+  assert.equal(posts.length, engagedPosts + 5);
+  assert.equal(starts.length, engagedReviews);
+  pass(
+    "A missed reply slows suggestions after a run of Useful ratings. A direct reply restores the pace without a review",
   );
 
   await freshDay("2027-05-24T10:00:00.000Z");
@@ -2210,6 +2245,371 @@ try {
   assert.equal(starts.length, beforeFailure + 2);
   pass("A change to the original mail invalidates a reply that still needs confirmation");
 
+  await freshDay("2028-01-03T10:00:00.000Z");
+  await choose({ contact: false });
+  const lyonTrip = "My train arrives in Lyon at 14:20 tomorrow.";
+  const lyonMeeting = "I'm meeting Kai at Lyon station at 13:35 tomorrow.";
+  const privatePosts = posts.length;
+  const privateReviews = starts.length;
+  reply = () => ({
+    conflict: {
+      message: "您明天13:35在里昂见面，但您的火车14:20才到。",
+      draft: "Kai你好，我的火车明天14:20才抵达里昂。我们可以晚点见面吗？",
+    },
+  });
+  say(lyonTrip);
+  say(lyonMeeting);
+  await fire();
+  const translated = (await snapshot()).offers[0];
+  assert.ok(translated);
+  assert.match(translated.message, /13:35.*14:20/u);
+  assert.match(translated.draft, /14:20.*[Cc]an we meet/u);
+  assert.doesNotMatch(translated.message + translated.draft, /\p{Script=Han}/u);
+  assert.equal(starts.length, privateReviews + 1);
+  assert.equal(posts.length, privatePosts);
+  pass("An English conflict keeps the verified times and an English draft after a wrong-language reply. No retry");
+
+  for (const update of [
+    "Mia and I moved it to 15:10.",
+    "Kai and I haven't moved it to 15:10.",
+    "Kai and I moved it to 1:35 pm.",
+  ]) {
+    say(update);
+    await fire();
+    assert.deepEqual((await snapshot()).offers, [translated]);
+    assert.equal(starts.length, privateReviews + 1);
+  }
+  say("Kai and I moved it to 15:10.");
+  assert.deepEqual((await snapshot()).offers, []);
+  await fire();
+  assert.deepEqual((await snapshot()).offers, []);
+  assert.equal(starts.length, privateReviews + 1);
+  pass("A short change with one matching person removes the old draft immediately without a new review");
+
+  await freshDay("2028-01-10T10:00:00.000Z");
+  await choose({ contact: false });
+  const possibleReviews = starts.length;
+  reply = conflict;
+  say(lyonTrip);
+  await fire();
+  for (const plan of [
+    "I'm thinking about meeting Kai at Lyon station at 13:35 tomorrow.",
+    "I'm considering meeting Kai at Lyon station at 13:35 tomorrow.",
+    "I'm hoping to meet Kai at Lyon station at 13:35 tomorrow.",
+  ]) {
+    say(plan);
+    await fire();
+    assert.equal(starts.length, possibleReviews, plan);
+    assert.deepEqual((await snapshot()).offers, []);
+  }
+  pass("Plans under consideration do not cause a conflict review");
+
+  await freshDay("2028-01-17T10:00:00.000Z");
+  await choose({ contact: false });
+  const jointReviews = starts.length;
+  const jointPlan = `${lyonTrip} ${lyonMeeting}`;
+  const usefulReply = {
+    message: "You meet Kai 45 minutes before your train arrives.",
+    draft: "Hi Kai, can we meet after my train arrives?",
+  };
+  reply = ({ prompt }) => {
+    const data = JSON.parse(prompt.split("\n").at(-1) ?? "{}");
+    assert.equal(data.arrival.text, lyonTrip);
+    assert.equal(data.meeting.text, lyonMeeting);
+    assert.equal(data.arrivalMinutesAfterMeeting, 45);
+    return { conflict: usefulReply };
+  };
+  const jointSource = say(jointPlan);
+  await fire();
+  const combined = (await snapshot()).offers[0];
+  assert.equal(combined?.draft, usefulReply.draft);
+  assert.deepEqual(combined.sources, [{ messageId: jointSource.id, evidence: jointPlan, at: jointSource.createdAt }]);
+  assert.equal(starts.length, jointReviews + 1);
+  database.close();
+  database = new OpenBotDatabase(checkpoint);
+  await runCauseEffect(database.initialize());
+  service = open();
+  assert.deepEqual((await snapshot()).offers, [combined]);
+  say(lyonTrip.replace("14:20", "2:20 pm"));
+  say(lyonMeeting);
+  await fire();
+  assert.deepEqual((await snapshot()).offers, [combined]);
+  say("I moved my meeting with Kai at Lyon station to 15:10 tomorrow.");
+  assert.deepEqual((await snapshot()).offers, []);
+  await fire();
+  assert.deepEqual((await snapshot()).offers, []);
+  assert.equal(starts.length, jointReviews + 1);
+  assert.equal(posts.length, privatePosts);
+  pass("Two plans in one message produce one source. Restart, repeats and a correction need no extra review");
+
+  await freshDay("2028-01-24T10:00:00.000Z");
+  await choose({ contact: false });
+  const updatedReviews = starts.length;
+  const reversedSource = say(`${lyonMeeting} ${lyonTrip}`);
+  await fire();
+  const reversedDraft = (await snapshot()).offers[0];
+  assert.ok(reversedDraft);
+  assert.equal(reversedDraft.sources.length, 1);
+  const changedTime = "I moved my meeting with Kai at Lyon station to 14:05 tomorrow.";
+  reply = ({ prompt }) => {
+    const data = JSON.parse(prompt.split("\n").at(-1) ?? "{}");
+    assert.equal(data.arrival.text, lyonTrip);
+    assert.equal(data.meeting.text, changedTime);
+    assert.equal(data.arrivalMinutesAfterMeeting, 15);
+    assert.ok(!prompt.includes("13:35"));
+    return { conflict: { ...usefulReply, message: "Your train arrives 15 minutes after the meeting starts." } };
+  };
+  const changeSource = say(changedTime);
+  assert.deepEqual((await snapshot()).offers, []);
+  await fire();
+  const revised = (await snapshot()).offers;
+  assert.equal(revised.length, 1);
+  assert.deepEqual(
+    revised[0]?.sources.map((source) => [source.messageId, source.evidence]),
+    [
+      [reversedSource.id, lyonTrip],
+      [changeSource.id, changedTime],
+    ],
+  );
+  assert.equal(starts.length, updatedReviews + 2);
+  assert.equal(posts.length, privatePosts);
+  pass("A changed meeting that still conflicts uses the original arrival and the new time only");
+
+  for (const [index, order] of ["trip first", "meeting first"].entries()) {
+    await freshDay(iso(Date.parse("2028-01-31T10:00:00.000Z") + index * 7 * DAY));
+    await choose({ contact: false });
+    const before: number = starts.length;
+    const mia = lyonMeeting.replace("Kai", "Mia");
+    const itinerary = `${lyonTrip} ${lyonMeeting.replace("13:35", "15:35")}`;
+    reply = ({ prompt }) => {
+      assert.ok(!prompt.includes("Kai"));
+      return { conflict: { message: "Your train arrives after the meeting with Mia.", draft: "How about 14:45?" } };
+    };
+    for (const line of order === "trip first" ? [itinerary, mia] : [mia, itinerary]) {
+      say(line);
+      await fire();
+    }
+    const original = (await snapshot()).offers;
+    assert.equal(original.length, 1);
+    assert.ok(original[0]?.sources.every((source) => !source.evidence.includes("Kai")));
+    say("I moved my meeting with Kai at Lyon station to 15:40 tomorrow.");
+    assert.deepEqual((await snapshot()).offers, original);
+    await fire();
+    assert.deepEqual((await snapshot()).offers, original);
+    assert.equal(starts.length, before + 1);
+    assert.equal(original[0]?.draft, "How about 14:45?");
+  }
+  pass("Changing a separate meeting in the arrival message keeps the correct draft in either message order");
+
+  await freshDay("2028-02-14T10:00:00.000Z");
+  await choose({ contact: false });
+  const sharedReviews = starts.length;
+  reply = () => ({ conflict: usefulReply });
+  say("Tomorrow my train arrives in Lyon at 2:20 p.m. and I'm meeting Kai at Lyon station at 1:35 p.m.");
+  await fire();
+  const sharedOffer = (await snapshot()).offers[0];
+  assert.equal(sharedOffer?.sources.length, 1);
+  say("I agreed to meet Kai at Lyon station at 12:05 on Friday.");
+  await fire();
+  say("Kai and I moved it to 15:10.");
+  await fire();
+  assert.deepEqual((await snapshot()).offers, [sharedOffer]);
+  assert.equal(starts.length, sharedReviews + 1);
+  pass("One date can apply to two connected plans. A short change cannot select between two meetings with Kai");
+
+  await freshDay("2028-02-21T10:00:00.000Z");
+  await choose({ contact: false });
+  const separateReviews = starts.length;
+  for (const line of [
+    "My train arrives in Paris at 14:20 tomorrow. I'm meeting Kai in Paris at 13:35 on Friday.",
+    "My train arrives in Lyon at 14:20 tomorrow. My colleague is meeting Kai in Lyon at 13:35 tomorrow.",
+    "My train arrives in Lille at 14:20 tomorrow. I'm thinking about meeting Kai in Lille at 13:35 tomorrow.",
+    "My train arrives in Rome at 14:20. I'm meeting Kai in Rome at 13:35 tomorrow.",
+  ]) {
+    say(line);
+    await fire();
+    assert.deepEqual((await snapshot()).offers, []);
+    assert.equal(starts.length, separateReviews);
+  }
+  pass("Two times alone do not prove a conflict. Check the date, person and certainty of each statement");
+
+  await freshDay("2028-02-28T10:00:00.000Z");
+  await choose({ contact: false });
+  const polishReviews = starts.length;
+  const validPolish = "Spotkanie zaczyna się pół godziny przed przyjazdem pociągu.";
+  reply = () => ({ conflict: { message: validPolish, draft: "Can we meet after my train arrives?" } });
+  say(`${plTrain} ${plMeet}`);
+  await fire();
+  const localized = (await snapshot()).offers[0];
+  assert.equal(localized?.message, validPolish);
+  assert.match(localized.draft, /10:30.*Czy możemy/u);
+  assert.equal(starts.length, polishReviews + 1);
+  assert.equal(posts.length, privatePosts);
+  pass("When only the draft uses the wrong language, keep the original Polish explanation");
+
+  let calendarDate = Date.parse("2028-03-06T08:00:00Z");
+  type Wording = { message: string; draft: string };
+  async function reviewPlans(
+    lines: string[],
+    language: string,
+    result: Wording | null,
+    expected: Wording | null,
+    needsReview = true,
+  ) {
+    await freshDay(iso(calendarDate));
+    calendarDate += 14 * DAY;
+    await choose({ contact: false });
+    const before = starts.length;
+    const label = lines.join(" ");
+    let reviewPrompt = "";
+    reply = ({ prompt }) => {
+      reviewPrompt = prompt;
+      return { conflict: result && { message: result.message, draft: result.draft } };
+    };
+    for (const [index, line] of lines.entries()) {
+      say(line);
+      await fire();
+      if (index < lines.length - 1) assert.equal(starts.length, before, line);
+    }
+    const { offers, pending } = await snapshot();
+    assert.equal(pending, 0, label);
+    assert.equal(starts.length, before + Number(needsReview), label);
+    assert.equal(posts.length, privatePosts);
+    if (needsReview) {
+      assert.ok(reviewPrompt.startsWith("Check this schedule conflict."), label);
+      const name = new Intl.DisplayNames("en", { type: "language" }).of(language);
+      assert.ok(reviewPrompt.includes(`both fields in ${name}.`), label);
+      const evidence = JSON.parse(reviewPrompt.split("\n").at(-1) ?? "{}");
+      assert.equal(evidence.arrivalMinutesAfterMeeting, 45, label);
+    }
+    assert.equal(offers.length, Number(!!expected), label);
+    if (expected) {
+      assert.equal(offers[0]?.message, expected.message, label);
+      assert.equal(offers[0]?.draft, expected.draft, label);
+      assert.equal(offers[0]?.sources.length, lines.length, label);
+    }
+  }
+
+  async function moveAfterArrival(meeting: string) {
+    const calls = starts.length;
+    const later = meeting.replace("13", "15").replace("١٣", "١٥").replace("๑๓", "๑๕").replace("१३", "१५");
+    assert.notEqual(meeting, later);
+    say(later);
+    assert.deepEqual((await snapshot()).offers, [], later);
+    await fire();
+    assert.deepEqual((await snapshot()).offers, [], later);
+    assert.equal(starts.length, calls, later);
+  }
+
+  function corrected(locale: TranslatedLocale) {
+    const t = translateFor(locale);
+    return {
+      message: t("followUps.conflictTiming", { meeting: "13:35", arrival: "14:20" }),
+      draft: t("followUps.conflictRequest", { arrival: "14:20" }),
+    };
+  }
+  for (const locale of TRANSLATED_LOCALES) {
+    const example = schedules[locale];
+    const { arrival, meeting, message, place, elsewhere, tentative } = example;
+    const language = locale === "zh" ? "zh-Hans" : locale;
+    const wrong = locale === "en" ? schedules.fr : schedules.en;
+    const fixed = corrected(locale);
+    await reviewPlans([arrival, meeting], language, wrong, fixed);
+    await moveAfterArrival(meeting);
+    await reviewPlans([`${arrival} ${meeting}`], language, example, example);
+    await reviewPlans([meeting, arrival], language, { message, draft: wrong.draft }, { ...fixed, message });
+    await reviewPlans([`${arrival} ${meeting.replace(place, elsewhere)}`], language, example, null, false);
+    await reviewPlans([arrival, tentative], language, example, null, false);
+    await reviewPlans([example.joined], language, wrong, fixed);
+    await reviewPlans(example.another, language, wrong, fixed);
+    pass(
+      `${locale} plans keep correct wording, fix only incorrect fields, and skip other cities and tentative meetings`,
+    );
+  }
+
+  for (const [language, example] of Object.entries(otherSchedules)) {
+    const { arrival, meeting, place, elsewhere } = example;
+    await reviewPlans([arrival, meeting], language, example, example);
+    await moveAfterArrival(meeting);
+    await reviewPlans([`${meeting} ${arrival}`], language, example, example);
+    await reviewPlans([arrival, meeting.replace(place, elsewhere)], language, example, null, false);
+    await reviewPlans([meeting, arrival], language, schedules.en, null);
+    await reviewPlans([`${arrival} ${meeting}`], language, null, null);
+    pass(`${language} plans can use the chat language without an app translation or an English fallback`);
+  }
+
+  await reviewPlans([schedules.en.arrival, schedules.fr.meeting], "fr", schedules.en, corrected("fr"));
+  await reviewPlans([schedules.fr.meeting, schedules.en.arrival], "en", schedules.fr, corrected("en"));
+  await reviewPlans([schedules.en.arrival, schedules.es.meeting], "es", schedules.en, corrected("es"));
+  for (const locale of ["zh", "zh-Hant"] as const) {
+    const { arrival, meeting } = schedules[locale];
+    const wrong = locale === "zh" ? schedules["zh-Hant"] : schedules.zh;
+    await reviewPlans([arrival, meeting], locale === "zh" ? "zh-Hans" : locale, wrong, corrected(locale));
+  }
+  pass("Use the latest plan in a mixed chat. Keep Simplified Chinese and Traditional Chinese distinct");
+
+  const shortItalian = { message: schedules.it.message, draft: "Va bene alle 15?" };
+  await reviewPlans([schedules.it.joined], "it", shortItalian, shortItalian);
+  const shortReply = { message: schedules.ja.message, draft: "Can we meet later?" };
+  await reviewPlans([schedules.ja.joined], "ja", shortReply, { ...shortReply, draft: corrected("ja").draft });
+  pass("Keep an ambiguous short draft. Correct a different script without changing the explanation");
+  await reviewPlans([schedules.es.joined.replace("y tengo", "pero mi hermana tiene")], "es", schedules.es, null, false);
+  await reviewPlans([schedules.fr.joined.replace("et j’ai", "et ma sœur a")], "fr", schedules.fr, null, false);
+  await reviewPlans([schedules.zh.joined.replace("但我", "但我昨天")], "zh", schedules.zh, null, false);
+  pass("Do not use a relative's meeting or a past appointment as today's conflict");
+
+  for (const [locale, relative] of [
+    ["es", "mi hermana"],
+    ["fr", "ma sœur"],
+  ] as const) {
+    const example = schedules[locale];
+    await reviewPlans(
+      [example.arrival, example.meeting.replace("Kai", relative)],
+      locale,
+      schedules.en,
+      corrected(locale),
+    );
+  }
+  pass("A meeting with a relative belongs to the user");
+
+  for (const [locale, confirmation, denial] of [
+    ["de", "keine Verspätung", schedules.de.arrival.replace("in Berlin", "nicht in Berlin")],
+    ["fr", "pas de retard", schedules.fr.arrival.replace("arrive", "n’arrive pas")],
+  ] as const) {
+    const example = schedules[locale];
+    await reviewPlans([example.arrival, example.meeting], locale, example, example);
+    const { offers } = await act("later");
+    const calls: number = starts.length;
+    say(example.arrival.replace(".", `, ${confirmation}.`));
+    assert.deepEqual((await snapshot()).offers, offers, confirmation);
+    await fire();
+    assert.deepEqual((await snapshot()).offers, offers, confirmation);
+    say(denial);
+    assert.deepEqual((await snapshot()).offers, [], denial);
+    await fire();
+    assert.deepEqual((await snapshot()).offers, [], denial);
+    assert.equal(starts.length, calls);
+  }
+  pass("An on-time confirmation keeps a snoozed draft without another review");
+
+  const german = schedules.de;
+  const miaMeeting = german.meeting.replace("Kai", "Mia").replace("13:35", "16:35");
+  await reviewPlans([german.meeting, german.arrival], "de", german, german);
+  const beforeMia = (await snapshot()).offers;
+  const beforeMiaReviews = starts.length;
+  say(miaMeeting);
+  assert.deepEqual((await snapshot()).offers, beforeMia);
+  await fire();
+  assert.deepEqual((await snapshot()).offers, beforeMia);
+  assert.equal(starts.length, beforeMiaReviews);
+  await moveAfterArrival(german.meeting);
+  pass("A separate appointment in the same city keeps the earlier meeting until its own time changes");
+
+  const swedish = otherSchedules.sv;
+  await reviewPlans([swedish.arrival, swedish.meeting], "sv", swedish, swedish);
+  await moveAfterArrival(`${swedish.arrival} ${swedish.meeting}`);
+  pass("A message with both revised plans hides a stale draft before review");
+
   writeFileSync(
     join(output, "report.json"),
     JSON.stringify(
@@ -2225,6 +2625,8 @@ try {
             unanswered: ifIgnored - firstContact,
             answered: ifAnswered - firstContact,
             useful: ifUseful - usefulAt,
+            afterSilence: afterSilence - sentAt,
+            afterReply: afterReply - sentAt,
           },
           activeWaitMs: { oneUnanswered: onceIgnored - unseenStart, twoUnanswered: twiceIgnored - onceIgnored },
           conflict: { optional: iso(routineAt), urgent: iso(urgentAt), beforeClose: iso(beforeClose) },

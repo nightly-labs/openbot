@@ -49,7 +49,7 @@ const PUSH: LiveActivityRelayPush = {
 
 type PushReply = "answer" | "silent" | "close";
 
-type Mode = "accept" | 401 | 403 | 404 | 503;
+type Mode = "accept" | 401 | 403 | 404 | 429 | 500 | 503;
 
 interface Attempt {
   readonly at: number;
@@ -70,6 +70,7 @@ function check(name: string, passed: boolean, detail?: unknown) {
 }
 
 let mode: Mode = "accept";
+let retryAfter: string | null = null;
 let answerPings = true;
 let pings = 0;
 const attempts: Attempt[] = [];
@@ -88,7 +89,7 @@ const server = Bun.serve({
     const authorization = request.headers.get("authorization");
     if (mode !== "accept") {
       attempts.push({ at: Date.now(), path: url.pathname, authorization, status: mode });
-      return new Response("refused", { status: mode });
+      return new Response("refused", { status: mode, headers: retryAfter ? { "Retry-After": retryAfter } : {} });
     }
     attempts.push({ at: Date.now(), path: url.pathname, authorization, status: 101 });
     if (bunServer.upgrade(request)) return undefined;
@@ -354,10 +355,55 @@ try {
   mode = "accept";
   await waitLive();
 
+  for (const [failure, hint, minimum] of [
+    [503, "1", 1_000],
+    [429, "1", 1_000],
+    [500, "1", 1_000],
+    [503, "2s", 0],
+  ] as const) {
+    const first = attempts.length;
+    mode = failure;
+    retryAfter = hint;
+    await refresh(true);
+    await waitFor(
+      "retry after a refused upgrade",
+      async () => attempts.length > first && (await status()) === "waiting",
+    );
+    mode = "accept";
+    retryAfter = null;
+    await waitLive();
+    const gap = (attempts[first + 1]?.at ?? 0) - (attempts[first]?.at ?? 0);
+    check(
+      `uses the server delay only for valid retry hints on HTTP ${failure} with ${hint}`,
+      attempts[first]?.status === failure &&
+        attempts[first + 1]?.status === 101 &&
+        gap >= Math.max(minimum - POLL_MS, FAILURE_BASE_MS / 2 - POLL_MS) &&
+        gap <= minimum + FAILURE_BASE_MS + TIMER_SLACK_MS,
+      { gap },
+    );
+  }
+  mode = 503;
+  retryAfter = "120";
+  const beforeCancel = attempts.length;
+  await refresh(true);
+  await waitFor(
+    "waiting for the retry hint",
+    async () => attempts.length > beforeCancel && (await status()) === "waiting",
+  );
+  target = null;
+  await refresh(false);
+  check("sign-out cancels a delayed reconnect", (await status()) === "idle");
+  target = { hostId: HOST_ID, credential: FIRST_CREDENTIAL };
+  mode = "accept";
+  await refresh(false);
+  await waitLive();
+  check("a new sign-in can connect during the old delay", attempts[beforeCancel + 1]?.status === 101);
+
   mode = 404;
   await closeFromServer(1001);
   await waitStatus("disabled");
   const afterDisabled = await quiet();
+  retryAfter = null;
   check("does not reconnect fast after 404", afterDisabled === 0, afterDisabled);
 
   mode = "accept";

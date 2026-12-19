@@ -460,6 +460,10 @@ export const messages = {
   "error.provider.kimiNotStarted": "Impossibile avviare Kimi. Esegui `kimi --version` in un terminale.",
   "error.provider.kimiVersionUnreadable": "Impossibile leggere la versione della CLI di Kimi.",
   "error.provider.kimiSignIn": "Accedi con Kimi Code per usare Kimi.",
+  "error.provider.kimiAccessDenied":
+    "Kimi ha negato l’accesso (HTTP 403). Verifica se il piano include Kimi Code e il modello selezionato.",
+  "error.provider.kimiRejectedRequest":
+    "Kimi ha rifiutato la richiesta (HTTP {status}). Controlla il modello, i file e le app collegate prima di riprovare.",
   "error.provider.devinSignIn": "Accedi con Devin per usare Devin.",
   "error.provider.copilotSignIn": "Accedi con GitHub o imposta COPILOT_GITHUB_TOKEN per usare GitHub Copilot.",
   "error.provider.mistralSignIn": "Accedi con Mistral o imposta MISTRAL_API_KEY per usare Mistral.",
@@ -467,6 +471,10 @@ export const messages = {
   "error.provider.hermesNotStarted": "Impossibile avviare Hermes Agent. Esegui `hermes --version` in un terminale.",
   "error.provider.hermesVersionUnreadable": "Impossibile leggere la versione di Hermes Agent.",
   "error.provider.hermesSignIn": "Accedi con Nous Portal o esegui `hermes setup` in un terminale per usare Hermes.",
+  "error.provider.hermesImageRejected":
+    "Il modello non ha potuto usare un’immagine di questa chat. Invia un’immagine più piccola o usa un altro file.",
+  "error.provider.hermesRequestInvalid":
+    "Il modello ha rifiutato il formato della richiesta di Hermes. Avvia una nuova chat o scegli un altro modello.",
   "error.provider.hermesTurnFailed":
     "Hermes non è riuscito a completare questo turno. Se la risposta indica un motivo, segui le sue indicazioni. Altrimenti un server MCP di questo agente potrebbe non essere disponibile: controllalo in Marketplace, App, poi invia di nuovo il messaggio.",
   "error.provider.hermesProviderFailed":

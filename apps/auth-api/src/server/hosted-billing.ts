@@ -15,7 +15,7 @@ import {
   type EmailDeliveryError,
 } from "./email-delivery";
 import type { LicenseEmailInput } from "./email-templates";
-import { hostD1Rows, hostD1WriteTruth } from "./host-d1";
+import { hostD1Mode, hostD1Rows, hostD1WriteTruth } from "./host-d1";
 import { createHostedPoolAlert } from "./hosted-pool-alert";
 import {
   type HostedServerBindings,
@@ -83,6 +83,7 @@ export function createHostedBilling(
     options.schedule,
   );
   const hostTruth = hostD1WriteTruth(bindings);
+  const hostMode = hostD1Mode(bindings);
   const secretKey = bindings.STRIPE_SECRET_KEY?.trim();
   const sales =
     bindings.OPENPANEL_CLIENT_ID?.trim() && bindings.OPENPANEL_CLIENT_SECRET?.trim()
@@ -98,6 +99,7 @@ export function createHostedBilling(
         database: bindings.DB,
         hosts: hostD1Rows(bindings),
         hostTruth,
+        checkHostFence: hostMode === "read" || hostMode === "write",
         billing: billingD1(bindings),
         billingReads: billingD1Reads(bindings),
         walletCopy: billingWalletCopy(bindings, options.schedule),

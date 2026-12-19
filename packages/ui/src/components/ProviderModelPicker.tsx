@@ -128,6 +128,7 @@ const RAIL_TOOLTIP = {
   openDelay: 150,
   closeDelay: 0,
   skipDelayDuration: 300,
+  ignoreSafeArea: true,
 } as const;
 
 const MAX_TIMER_DELAY_MS = 2_147_483_647;
@@ -170,6 +171,7 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
   const [open, setOpen] = createSignal(false);
   const [search, setSearch] = createSignal("");
   let trigger: HTMLButtonElement | undefined;
+  let menuAnchor: HTMLDivElement | undefined;
   const providerButtons = new Map<RailKey, HTMLButtonElement>();
   let root: HTMLDivElement | undefined;
   let popover: HTMLElement | undefined;
@@ -580,7 +582,8 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
     props.modelOptions.find((model) => model.provider === props.foreignProvider && model.id === props.value)?.name;
   const triggerModelName = () =>
     displayModelName(props.foreignProvider === undefined ? selectedModel()?.name : foreignModelName(), props.value);
-  const field = () => props.variant === "field";
+  const field = createMemo(() => props.variant === "field");
+  const anchorRef = () => (field() || props.portalClass !== undefined ? trigger : menuAnchor);
   const showsReasoningEffort = () => props.reasoningEffort !== undefined && props.onReasoningEffortChange !== undefined;
   const selectedHasVariants = createMemo(
     () =>
@@ -653,6 +656,7 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
         onKeyDown={(event) => {
           if (event.key !== "Escape") return;
           event.preventDefault();
+          trigger?.focus({ preventScroll: true });
           setOpen(false);
         }}
       >
@@ -661,8 +665,16 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
         {content.children}
       </Popover.Content>
     );
+    const inlinePanel = () =>
+      field() ? (
+        panel()
+      ) : (
+        <div ref={menuAnchor} class="provider-model-menu-anchor">
+          {panel()}
+        </div>
+      );
     return (
-      <Show when={props.portalClass !== undefined} fallback={panel()}>
+      <Show when={props.portalClass !== undefined} fallback={inlinePanel()}>
         <Popover.Portal>{panel()}</Popover.Portal>
       </Show>
     );
@@ -673,7 +685,14 @@ export function ProviderModelPicker(props: ProviderModelPickerProps) {
       ref={(element) => (root = element)}
       class={["provider-model-picker", { "provider-model-picker-field": field() }]}
     >
-      <Popover.Root open={open()} onOpenChange={setPickerOpen} placement="bottom-end" gutter={8} sameWidth={field()}>
+      <Popover.Root
+        open={open()}
+        onOpenChange={setPickerOpen}
+        placement="bottom-end"
+        gutter={8}
+        sameWidth={field()}
+        anchorRef={anchorRef}
+      >
         <Popover.Trigger
           ref={trigger}
           type="button"

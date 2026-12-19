@@ -143,7 +143,13 @@ export async function checkD1Split(spec: D1SplitCheckSpec, target: D1SplitCheckT
 }
 
 export async function runD1SplitCheck<
-  Report extends { truth: string; same: boolean | null; settled: boolean; differences: readonly unknown[] },
+  Report extends {
+    truth: string;
+    same: boolean | null;
+    settled: boolean;
+    differences: readonly unknown[];
+    comparisonReady?: boolean;
+  },
 >(name: string, check: (target: D1SplitCheckTarget) => Promise<Report>) {
   const { values } = parseArgs({
     options: {
@@ -166,11 +172,17 @@ export async function runD1SplitCheck<
   await writeFile(out, `${JSON.stringify(report, null, 2)}\n`);
   console.log(
     JSON.stringify(
-      { truth: report.truth, same: report.same, settled: report.settled, differences: report.differences.length },
+      {
+        truth: report.truth,
+        same: report.same,
+        settled: report.settled,
+        comparisonReady: report.comparisonReady,
+        differences: report.differences.length,
+      },
       null,
       2,
     ),
   );
   console.log(`Report: ${out}`);
-  if (report.same === false) process.exitCode = 1;
+  if (report.same === false || (report.truth === "main" && report.comparisonReady === false)) process.exitCode = 1;
 }

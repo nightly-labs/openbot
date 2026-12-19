@@ -183,6 +183,8 @@ export const messages = {
   "error.backend.routineCheckScriptInvalid":
     "チェックスクリプトは、エージェントの scripts フォルダー内のファイル名である必要があります。",
   "error.backend.routineRunGone": "このルーティンの実行はもう存在しません。",
+  "error.backend.routineProviderFailures":
+    "「{name}」の直近 3 回の定期実行でプロバイダーへのリクエストが失敗しました。スケジュールは有効なままです。実行履歴とエージェントのモデルを確認してください。",
   "error.backend.routineRunFailedNoReason":
     "実行はエラーで停止しましたが、理由は届いていません。実行を開いて、エージェントが何をしたかを確認してください。",
   "error.backend.turnNotStarted": "プロバイダーはこのターンを開始しませんでした。",
@@ -385,6 +387,8 @@ export const messages = {
   "error.backend.mcpServerFailedToStart": "サーバーが起動しませんでした: {reason}",
   "error.backend.mcpServerProgramMissing":
     "MCP サーバー {name} のプログラムが OpenBot を実行しているコンピューターにインストールされていないため、OpenBot は起動できませんでした。そのコンピューターに {name} を提供するアプリをインストールするか、マーケットプレイス、アプリで {name} をオフにしてください。",
+  "error.backend.mcpServerToolNameUnsupported":
+    "{provider} はツール名 {tool} を受け付けないため、MCP サーバー {name} を使用できません。他のプロバイダーは引き続き {name} を使用できます。",
   "error.backend.mcpServerToolSchemaUnsupported":
     "{provider} は MCP サーバー {name} を使えません。ツール {tool} の入力形式に {provider} が対応していないためです。{provider} のエージェントは {name} なしで動作します。ほかのプロバイダーのエージェントは引き続き使えます。",
   "error.backend.mcpServerToolCheckPending":

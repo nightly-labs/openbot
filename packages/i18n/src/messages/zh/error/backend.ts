@@ -142,6 +142,8 @@ export const messages = {
   "error.backend.routineGone": "这个自动化任务已不存在。",
   "error.backend.routineCheckScriptInvalid": "检查脚本必须是智能体 scripts 文件夹中的文件名。",
   "error.backend.routineRunGone": "该自动化任务的此次运行已不存在。",
+  "error.backend.routineProviderFailures":
+    "“{name}”最近三次定时运行时，向提供商发送的请求均失败。计划仍处于启用状态。请检查运行历史记录和智能体的模型。",
   "error.backend.routineRunFailedNoReason": "运行因错误而停止，但没有收到原因。打开这次运行，查看智能体做了什么。",
   "error.backend.turnNotStarted": "服务商没有开始这一轮。",
   "error.backend.turnStartUnconfirmed":
@@ -314,6 +316,8 @@ export const messages = {
   "error.backend.mcpServerFailedToStart": "服务器没有启动：{reason}",
   "error.backend.mcpServerProgramMissing":
     "OpenBot 无法启动 MCP 服务器 {name}，因为运行 OpenBot 的电脑上没有安装它的程序。请在那台电脑上安装提供 {name} 的应用，或在 市场、应用 中关闭 {name}。",
+  "error.backend.mcpServerToolNameUnsupported":
+    "{provider} 不接受工具名称 {tool}，因此无法使用 MCP 服务器 {name}。其他提供商仍可使用 {name}。",
   "error.backend.mcpServerToolSchemaUnsupported":
     "{provider} 无法使用 MCP 服务器 {name}，因为它的工具 {tool} 的输入格式不受 {provider} 支持。{provider} 智能体会在没有 {name} 的情况下工作。使用其他提供方的智能体仍可使用它。",
   "error.backend.mcpServerToolCheckPending":

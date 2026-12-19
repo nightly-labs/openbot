@@ -6,6 +6,7 @@ import {
   type AccountLiveClient,
   type AccountLiveSocket,
   accountLivePresenceUrl,
+  liveRetryAfterMs,
   startAccountLiveClient,
 } from "@openbot/team-client/account-live";
 import { Effect } from "effect";
@@ -58,7 +59,7 @@ class DesktopAccountLiveSocket implements AccountLiveSocket {
   onopen: (() => void) | null = null;
   onmessage: ((event: { readonly data: unknown }) => void) | null = null;
   onclose: ((event: { readonly code: number }) => void) | null = null;
-  onerror: (() => void) | null = null;
+  onerror: AccountLiveSocket["onerror"] = null;
   #socket: WebSocket | null = null;
   #closed = false;
 
@@ -97,11 +98,11 @@ class DesktopAccountLiveSocket implements AccountLiveSocket {
       ...(target.proxyUrl ? { agent: new HttpsProxyAgent(target.proxyUrl) } : {}),
     });
     this.#socket = socket;
-    socket.on("unexpected-response", (request, response) => {
+    socket.on("unexpected-response", (_request, response) => {
       if (response.statusCode === 401) refused(target.bearer);
       response.resume();
-      request.destroy();
-      if (this.#socket === socket) this.onerror?.();
+      if (this.#socket === socket)
+        this.onerror?.(liveRetryAfterMs(response.statusCode, response.headers["retry-after"]));
     });
     socket.on("open", () => this.onopen?.());
     socket.on("message", (data, isBinary) => this.onmessage?.({ data: messageText(data, isBinary) }));

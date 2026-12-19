@@ -127,7 +127,8 @@ Two ways past a finding:
 
 A rebuttal needs checkable evidence. "Intended", "out of scope", or a promise to fix it later
 leaves the finding active. Only comments from someone with `write` or `admin` access are read, and
-only those written after the last review plus the triggering comment.
+only those written after the last review plus the triggering comment. A review command alone
+starts a review and supplies no evidence for a withdrawal.
 
 ### The reviewer
 
@@ -135,10 +136,11 @@ NorbiAI uses `gemini-4-neon` through Antigravity CLI (`agy`) on the runner Mac. 
 `medium` effort. Sensitive paths, partial diffs, open blockers and `/norbiai full review` use `high`.
 The [runner](scripts/norbiai-review.ts) lists the sensitive paths in `HIGH_EFFORT_PATHS`.
 
-The [workflow](.github/workflows/norbiai-review.yml) loads the runner,
-[`.github/norbiai-review-prompt.md`](.github/norbiai-review-prompt.md), and touched nested
-`AGENTS.md` files from the base commit, and runs Bun with an empty config, `--no-env-file`, and
-`--no-install`.
+The [workflow](.github/workflows/norbiai-review.yml) loads the runner, the
+[review profile](.github/norbiai-review-prompt.md) and the applicable nested `AGENTS.md` files from one
+commit. Automatic reviews use the PR base commit. Reviews requested in a comment use the default
+branch commit that triggered the workflow. The PR base still determines the full diff.
+Bun uses an empty config, `--no-env-file` and `--no-install`.
 
 A review after a push inspects only the changes since the last completed review and rechecks
 previous active findings against the full current code. A rebuttal on an unchanged commit inspects
@@ -149,9 +151,22 @@ The runner skips release notes, lockfiles, generated files, binary assets and ch
 in existing non-English catalogs. It reviews English text and code changes in all catalogs.
 A changed file with an open finding stays in the review.
 If there are no files to review and no open findings, it posts a pass without starting `agy`.
-The JSON `meta` object records the effort, seconds, tokens and successful tool calls (`toolCalls`).
 
-Antigravity CLI runs in a separate workspace without GitHub credentials. The terminal sandbox
+The runner supplies six lines of context on each side of a change and numbers added lines when
+they fit. If the diff exceeds 200,000 bytes even with three lines of context, the runner includes
+the smallest complete file changes first. The reviewer must inspect the omitted changes and
+recheck all open findings. For other checks, it reads only the missing lines for a specific risk.
+For PRs that use the template, the runner skips the verification, screenshot and council vote
+sections. It keeps the change summary, risks, exceptions and maintainer evidence.
+
+The JSON `meta` object records the reviewer commit (`reviewerSha`), effort, seconds, tokens and
+successful tool calls (`toolCalls`). `repeatReads` counts repeated successful reads, searches and
+commands with the same arguments, excluding tool summaries. It is `null` if tools ran but no read
+had comparable arguments. The report does not include the arguments.
+
+Antigravity CLI runs in a separate workspace without GitHub credentials. The `norbiai` profile
+replaces the general coding instructions and requests only `read_file`, `run_command` and
+`finish` for the structured result. The CLI can also manage a running command. The terminal sandbox
 has read-only access to the checkout. The runner denies file writes, URL access and MCP tools.
 Its own workspace hook blocks web searches, browser tools, subagents and workflows. It does
 not load the pull request's rules, skills, hooks, plugins or MCP servers.

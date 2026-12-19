@@ -29,7 +29,7 @@ function timingForKind(saved: AssistanceState, kind: OfferKind, lastContact = 0,
   const pressure = unanswered + (dismissed ? 2 * strength : 0);
   const interest = last?.accepted ? Math.sqrt(strength) : 0;
   const pace = PACE[saved.settings.frequency] / (kind === "nextStep" ? 1 : 2);
-  const interval = (pace * (1 + pressure)) / (1 + interest);
+  const interval = pace / (1 + interest) + pace * pressure;
   return { anchor, after: anchor + Math.ceil(interval), dismissed };
 }
 

@@ -2,22 +2,40 @@ import { APP_LANGUAGE_OPTIONS } from "@openbot/i18n/languages";
 import { DAY } from "./policy";
 
 function digits(quote: string) {
-  return quote.normalize("NFKC").replace(/[٠-٩]/gu, (digit) => String(digit.charCodeAt(0) - 0x660));
+  return quote.normalize("NFKC").replace(/\p{Decimal_Number}/gu, (digit) => {
+    const code = digit.codePointAt(0);
+    if (!code || code <= 57) return digit;
+    let start = code;
+    while (/\p{Decimal_Number}/u.test(String.fromCodePoint(start - 1))) start--;
+    return String((code - start) % 10);
+  });
+}
+
+const clockPattern =
+  /(?<!\d)(?:(上午|早上|午前|오전|下午|晚上|午後|오후)\s*)?([01]?\d|2[0-3])(?:[:h]([0-5]\d)|([時时点點시])(?!間|间|간)(?:\s*([0-5]?\d)[分분]?|半| 반)?)?(?:\s*([ap]\.?m\.?|[صم](?!\p{L})))?(?!\d)/gu;
+
+export function withoutClockTime(quote: string) {
+  return digits(quote)
+    .toLowerCase()
+    .replace(clockPattern, (value) => (/^\d+$/u.test(value) ? value : ""))
+    .trim();
 }
 
 export function clockTime(quote: string): string | null {
   const time = digits(quote);
   if (/\b(?:UTC|GMT|[PMCE][DS]T|CEST|CET|BST|IST|JST|PT|ET)\b|\dZ\b|[A-Za-z]+\/[A-Za-z_]+/.test(time)) return null;
   let found: string | null = null;
-  for (const match of time
-    .toLowerCase()
-    .matchAll(/(?:^|[^\d])([01]?\d|2[0-3])(?:[:h時点]([0-5]\d)分?)?\s*(a\.?m\.?|p\.?m\.?)?(?!\d)/g)) {
-    const hour = Number(match[1]);
-    const period = match[3]?.[0];
-    if (!match[2] && !period) continue;
+  for (const match of time.toLowerCase().matchAll(clockPattern)) {
+    const [, before, hours, minutes, marker, localMinutes, after] = match;
+    if (before && after) return null;
+    const hour = Number(hours);
+    const period = before ?? after;
+    if (!minutes && !marker && !period) continue;
     if (period && (hour < 1 || hour > 12)) return null;
-    const value = period ? (hour % 12) + (period === "p" ? 12 : 0) : hour;
-    const candidate = `${String(value).padStart(2, "0")}:${match[2] ?? "00"}`;
+    const afternoon = period && /^(?:p|م|下午|晚上|午後|오후)/u.test(period);
+    const value = period ? (hour % 12) + (afternoon ? 12 : 0) : hour;
+    const minute = minutes ?? localMinutes ?? (/[半반]/u.test(match[0]) ? "30" : "00");
+    const candidate = `${String(value).padStart(2, "0")}:${minute.padStart(2, "0")}`;
     if (found && found !== candidate) return null;
     found = candidate;
   }
@@ -28,16 +46,16 @@ export function clockMatches(quote: string, clock: string): boolean {
   return clockTime(quote) === clock;
 }
 
-export function statedTimeWithinSevenDays(quote: string, sourceDay: string): string | null {
+export function statedTimeWithinSevenDays(quote: string, sourceDay: string, language?: string): string | null {
   const time = clockTime(quote);
-  const day = time && statedDayWithinSevenDays(quote, sourceDay);
+  const day = time && statedDayWithinSevenDays(quote, sourceDay, language);
   return day ? `${day}T${time}` : null;
 }
 
-export function statedDayWithinSevenDays(quote: string, sourceDay: string): string | null {
+export function statedDayWithinSevenDays(quote: string, sourceDay: string, language?: string): string | null {
   for (let offset = 0; offset < 7; offset++) {
     const day = new Date(Date.parse(sourceDay) + offset * DAY).toISOString().slice(0, 10);
-    if (dateMatches(quote, sourceDay, day)) return day;
+    if (dateMatches(quote, sourceDay, day, language)) return day;
   }
   return null;
 }
@@ -51,7 +69,7 @@ function words(text: string) {
     .trim();
 }
 
-function calendarTerms() {
+function calendarTerms(language?: string) {
   const relative = new Map<string, number>([
     ["day after tomorrow", 2],
     ["tonight", 0],
@@ -60,9 +78,13 @@ function calendarTerms() {
   ]);
   const weekdays = new Map<string, number>();
   const months = new Map<string, number>();
-  for (const { lang } of APP_LANGUAGE_OPTIONS) {
+  const past = new Set<string>();
+  if (language === "sv") relative.set("i morgon", 1);
+  if (language === "hi") relative.set("कल", 1);
+  for (const { lang } of language ? [{ lang: language }] : APP_LANGUAGE_OPTIONS) {
     if (!lang) continue;
     const days = new Intl.RelativeTimeFormat(lang, { numeric: "auto" });
+    for (const shift of [-2, -1]) past.add(words(days.format(shift, "day")));
     for (const shift of [0, 1, 2]) relative.set(words(days.format(shift, "day")), shift);
     for (const style of ["long", "short"] as const) {
       const weekday = new Intl.DateTimeFormat(lang, { timeZone: "UTC", weekday: style });
@@ -77,18 +99,44 @@ function calendarTerms() {
       }
     }
   }
-  return { relative: [...relative].sort(([a], [b]) => b.length - a.length), weekdays, months };
+  return { relative: [...relative].sort(([a], [b]) => b.length - a.length), weekdays, months, past };
 }
 
-let terms: ReturnType<typeof calendarTerms> | undefined;
+const calendars = new Map<string | undefined, ReturnType<typeof calendarTerms>>();
+
+function calendarFor(language?: string) {
+  const saved = calendars.get(language);
+  if (saved) return saved;
+  const calendar = calendarTerms(language);
+  calendars.set(language, calendar);
+  return calendar;
+}
+
+function containsTerm(phrase: string, name: string) {
+  return /[\p{Script=Han}\p{Script=Hangul}\p{Script=Thai}]/u.test(name)
+    ? phrase.includes(name)
+    : phrase.includes(` ${name} `);
+}
 
 export function calendarDayWord(value: string) {
-  terms ??= calendarTerms();
+  const terms = calendarFor();
   const word = words(value);
-  return terms.weekdays.has(word) || terms.relative.some(([name]) => name === word);
+  const phrase = ` ${word} `;
+  return terms.weekdays.has(word) || terms.relative.some(([name]) => containsTerm(phrase, name));
 }
 
-export function dateMatches(quote: string, sourceDay: string, day: string) {
+export function outerDay(text: string) {
+  const phrase = ` ${words(text)} `;
+  const calendar = calendarFor();
+  for (const name of calendar.past) if (containsTerm(phrase, name)) return null;
+  for (const [name] of calendar.relative) {
+    if (!containsTerm(phrase, name)) continue;
+    if (phrase.startsWith(` ${name}`) || phrase.endsWith(`${name} `)) return name;
+  }
+  return null;
+}
+
+export function dateMatches(quote: string, sourceDay: string, day: string, language?: string) {
   const text = digits(quote);
   const target = new Date(day);
   const year = target.getUTCFullYear();
@@ -107,14 +155,12 @@ export function dateMatches(quote: string, sourceDay: string, day: string) {
   }
   const eastAsian = text.match(/(\d{1,2})[月월]\s*(\d{1,2})[日일]/u);
   if (eastAsian) return Number(eastAsian[1]) === month && Number(eastAsian[2]) === date;
-  const phrase = ` ${words(text.replace(/\b\d{1,2}:\d{2}\b/g, ""))} `.replace(/ (?:por|de) la mañana(?= )/gu, "");
-  const has = (name: string) =>
-    /[\p{Script=Han}\p{Script=Hangul}\p{Script=Thai}]/u.test(name)
-      ? phrase.includes(name)
-      : phrase.includes(` ${name} `);
+  const phrase = ` ${words(text.replace(/\b\d{1,2}:\d{2}\b/g, ""))} `
+    .replace(/ (?:por|de) la mañana(?= )/gu, "")
+    .replace(/ mon (?=train |vol |bus |avion |arrivée |rendez vous )/gu, " ");
+  const has = (name: string) => containsTerm(phrase, name);
   const offset = (target.getTime() - Date.parse(sourceDay)) / DAY;
-  terms ??= calendarTerms();
-  const calendar = terms;
+  const calendar = calendarFor(language);
   const relative = calendar.relative.find(([name]) => has(name));
   const weekdays = new Set<number>();
   for (const [name, weekday] of calendar.weekdays) if (has(name)) weekdays.add(weekday);

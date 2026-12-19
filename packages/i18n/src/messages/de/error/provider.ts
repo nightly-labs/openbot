@@ -461,6 +461,10 @@ export const messages = {
   "error.provider.kimiNotStarted": "Kimi konnte nicht starten. Führe `kimi --version` in einem Terminal aus.",
   "error.provider.kimiVersionUnreadable": "Die Version von Kimi CLI konnte nicht gelesen werden.",
   "error.provider.kimiSignIn": "Melde dich mit Kimi Code an, um Kimi zu verwenden.",
+  "error.provider.kimiAccessDenied":
+    "Kimi hat den Zugriff verweigert (HTTP 403). Prüfe, ob dein Tarif Kimi Code und das ausgewählte Modell enthält.",
+  "error.provider.kimiRejectedRequest":
+    "Kimi hat die Anfrage abgelehnt (HTTP {status}). Prüfe vor dem nächsten Versuch das Modell, die Dateien und die verbundenen Apps.",
   "error.provider.devinSignIn": "Melde dich mit Devin an, um Devin zu verwenden.",
   "error.provider.copilotSignIn":
     "Melde dich mit GitHub an oder setze COPILOT_GITHUB_TOKEN, um GitHub Copilot zu verwenden.",
@@ -471,6 +475,10 @@ export const messages = {
   "error.provider.hermesVersionUnreadable": "Die Version von Hermes Agent kann nicht gelesen werden.",
   "error.provider.hermesSignIn":
     "Melde dich mit Nous Portal an oder führe `hermes setup` in einem Terminal aus, um Hermes zu verwenden.",
+  "error.provider.hermesImageRejected":
+    "Das Modell konnte ein Bild in diesem Chat nicht verwenden. Sende ein kleineres Bild oder verwende eine andere Datei.",
+  "error.provider.hermesRequestInvalid":
+    "Das Modell hat das Format der Hermes-Anfrage abgelehnt. Starte einen neuen Chat oder wähle ein anderes Modell.",
   "error.provider.hermesTurnFailed":
     "Hermes konnte diesen Durchlauf nicht abschließen. Wenn die Antwort einen Grund nennt, folge ihm. Sonst ist vielleicht ein MCP-Server dieses Agenten nicht erreichbar: Prüfe ihn unter Marketplace, Apps und sende deine Nachricht erneut.",
   "error.provider.hermesProviderFailed":

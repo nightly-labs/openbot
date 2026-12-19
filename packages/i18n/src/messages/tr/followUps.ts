@@ -28,6 +28,11 @@ export const messages = {
   "followUps.waitingDetail": "“Maya bütçeyi onayladı mı?”",
   "followUps.goalDetail": "“Lansman için bir kontrol listesi ister misin?”",
   "followUps.ideaDetail": "Önerileri bildirim göndermeden daha sonra bakmak üzere kaydet.",
+  "followUps.agentChats": "Ajan sohbetleri",
+  "followUps.checkNow": "Şimdi kontrol et",
+  "followUps.sourceNotice":
+    "Model sağlayıcınız mesajlarınızın bazı bölümlerini ve önceliklerinizi görür. Kontroller planınızı veya kredilerinizi kullanabilir. OpenBot taslakları asla göndermez.",
+  "followUps.checksPerServer": "Her sunucu günde en fazla {limit} standart kontrol yapabilir.",
   "followUps.sourcesPaused": "Yanıtlar kapalıyken e-posta ve GitHub kontrolleri duraklar.",
   "followUps.reviewRecent": "Son 7 gün içindeki mesajlarımdan en fazla 12 tanesini incele",
   "followUps.review": "Son mesajları incele",
@@ -106,6 +111,15 @@ export const messages = {
   "followUps.total": "Bugün tüm sunuculardaki incelemeler · {used}",
 
   "followUps.primary": "Birincil ajan",
+  "followUps.agent": "Ajan",
+  "followUps.alertFrequency": "Bildirim sıklığı",
+  "followUps.reachOut": "Mesaj sıklığı",
+  "followUps.paceHint": "Yanıt vermezseniz ajanınız daha uzun süre bekler.",
+  "followUps.listOnlyHint": "Öneriler Takip listesinde kalır. Mesaj gönderilmez.",
+  "followUps.budgetButton": "Bütçe",
+  "followUps.usageLimits": "Kullanım ve sınırlar",
+  "followUps.primaryInfo":
+    "Bu ajan kendi sohbetlerini ve kendisine atanan e-postaları kontrol eder. Taslaklar gizli kalır. Varsayılan olarak harcama sınırı yoktur.",
   "followUps.smart":
     "Bu ajan kendi sohbetlerinde ve atanan e-postalarda çakışmaları ve sonraki adımları arar. Taslaklar gizli kalır. Günlük kontrol sınırı yoktur. Ayrıntılar bölümünde harcama sınırı belirleyebilirsiniz.",
   "followUps.selectModel": "Kaydetmeden önce bir ajan seç ve modeli kontrol et.",
@@ -120,6 +134,14 @@ export const messages = {
     "Acil takvim çakışmaları önceliklidir. Önerileri reddederseniz veya yanıt vermezseniz daha az öneri alırsınız. Günlük mesaj sınırı yoktur.",
   "followUps.contactFrom": "Uyarı başlangıç saati",
   "followUps.contactTo": "Uyarı bitiş saati",
+  "followUps.dailyBudget": "Günlük bütçeniz (USD)",
+  "followUps.sharedBudget": "Ortak günlük bütçe (USD)",
+  "followUps.noLimit": "Sınır yok",
+  "followUps.invalidBudget":
+    "{min} ile {max} arasında, en fazla 2 ondalık basamaklı bir tutar girin veya alanı boş bırakın.",
+  "followUps.keepAvailable": "Diğer görevler için ayır",
+  "followUps.budgetEstimate": "OpenBot önce tahmini maliyeti kontrol eder. Gerçek maliyet daha yüksek olabilir.",
+  "followUps.spentToday": "Bugün harcanan · {amount}",
   "followUps.limit": "Günlük sınır (ABD senti)",
   "followUps.accountLimit": "Paylaşılan hesabın günlük sınırı (ABD senti)",
   "followUps.reserve": "Plan rezervi (%)",
@@ -137,6 +159,8 @@ export const messages = {
   "followUps.modelPause": "Kontrollere devam etmek için ajanı ve modeli tekrar seç.",
   "followUps.reviewFailed": "Model bu kontrolü tamamlayamadı.",
   "followUps.conflict": "Zaman çakışması",
+  "followUps.conflictTiming": "Görüşmen saat {meeting} itibarıyla başlıyor. Varış saatin {arrival}.",
+  "followUps.conflictRequest": "Saat {arrival} gibi orada olacağım. Daha sonra buluşabilir miyiz?",
   "followUps.unblocked": "Devam edebilirsin",
   "followUps.later": "Daha sonra",
   "followUps.useful": "Yararlı",
@@ -149,5 +173,6 @@ export const messages = {
   "followUps.mailAgent": "Bu posta kutusunun ajanı",
   "followUps.invalidLimit": "1 ile 1.000.000 arasında bir tam sayı gir veya alanı boş bırak.",
   "followUps.alerts": "Takip uyarıları",
+  "followUps.alertsTab": "Uyarılar",
   "followUps.frequency": "Öneri sıklığı",
 } as const satisfies PartialTranslation<typeof source>;

@@ -29,6 +29,11 @@ export const messages = {
   "followUps.waitingDetail": "«Майя утвердила бюджет?»",
   "followUps.goalDetail": "«Составить список задач для запуска?»",
   "followUps.ideaDetail": "Сохранять предложения на потом без уведомлений.",
+  "followUps.agentChats": "Чаты с агентами",
+  "followUps.checkNow": "Проверить",
+  "followUps.sourceNotice":
+    "Провайдер модели видит фрагменты ваших сообщений и ваши приоритеты. Проверки могут расходовать лимит тарифа или кредиты. OpenBot никогда не отправляет черновики.",
+  "followUps.checksPerServer": "Каждый сервер может выполнять до {limit} стандартных проверок в день.",
   "followUps.sourcesPaused": "Если отключить «Ответы», проверки почты и GitHub приостановятся.",
   "followUps.reviewRecent": "Проверить до 12 моих сообщений за последние 7 дней",
   "followUps.review": "Проверить недавние сообщения",
@@ -107,6 +112,15 @@ export const messages = {
   "followUps.total": "Проверок сегодня на всех серверах · {used}",
 
   "followUps.primary": "Основной агент",
+  "followUps.agent": "Агент",
+  "followUps.alertFrequency": "Частота уведомлений",
+  "followUps.reachOut": "Как часто писать",
+  "followUps.paceHint": "Если вы не отвечаете, агент ждёт дольше.",
+  "followUps.listOnlyHint": "Предложения остаются в разделе «На контроле». Сообщения не приходят.",
+  "followUps.budgetButton": "Бюджет",
+  "followUps.usageLimits": "Расходы и лимиты",
+  "followUps.primaryInfo":
+    "Агент проверяет свои чаты и назначенную ему почту. Черновики видны только вам. По умолчанию лимита расходов нет.",
   "followUps.smart":
     "Агент проверяет свои чаты и назначенную ему почту, находит конфликты и предлагает следующие шаги. Черновики видны только вам. Число проверок в день не ограничено. В разделе «Подробности» можно задать лимит расходов.",
   "followUps.selectModel": "Выберите агента и проверьте модель перед сохранением.",
@@ -121,6 +135,14 @@ export const messages = {
     "Срочные конфликты в расписании имеют приоритет. Если вы отклоняете предложения или не отвечаете, они приходят реже. Дневного лимита сообщений нет.",
   "followUps.contactFrom": "Начало оповещений",
   "followUps.contactTo": "Конец оповещений",
+  "followUps.dailyBudget": "Ваш бюджет на день (USD)",
+  "followUps.sharedBudget": "Общий бюджет на день (USD)",
+  "followUps.noLimit": "Без лимита",
+  "followUps.invalidBudget":
+    "Введите сумму от {min} до {max} с точностью до двух знаков после запятой или оставьте поле пустым.",
+  "followUps.keepAvailable": "Оставить для других задач",
+  "followUps.budgetEstimate": "OpenBot сначала проверяет расчётную стоимость. Фактическая стоимость может быть выше.",
+  "followUps.spentToday": "Потрачено сегодня · {amount}",
   "followUps.limit": "Дневной лимит в центах США",
   "followUps.accountLimit": "Дневной лимит общего аккаунта в центах США",
   "followUps.reserve": "Резерв тарифа (%)",
@@ -137,6 +159,8 @@ export const messages = {
   "followUps.modelPause": "Чтобы возобновить проверки, снова выберите агента и модель.",
   "followUps.reviewFailed": "Модель не смогла завершить проверку.",
   "followUps.conflict": "Пересечение в расписании",
+  "followUps.conflictTiming": "Встреча начинается в {meeting}. Вы прибудете в {arrival}.",
+  "followUps.conflictRequest": "Я буду на месте в {arrival}. Можем встретиться после этого?",
   "followUps.unblocked": "Можно продолжить",
   "followUps.later": "Позже",
   "followUps.useful": "Полезно",
@@ -150,5 +174,6 @@ export const messages = {
   "followUps.mailAgent": "Агент для этого ящика",
   "followUps.invalidLimit": "Введите целое число от 1 до 1 000 000 или оставьте поле пустым.",
   "followUps.alerts": "Оповещения о делах",
+  "followUps.alertsTab": "Оповещения",
   "followUps.frequency": "Частота предложений",
 } as const satisfies PartialTranslation<typeof source>;

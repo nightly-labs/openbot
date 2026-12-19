@@ -2,6 +2,7 @@ import { withEnv } from "cloudflare:workers";
 import { type HostKeyHandover, hostKeyHandoverStatement } from "@openbot/contracts/host-key-handover";
 import { Effect, Exit } from "effect";
 import { AccountLive } from "../src/server/account-live-object";
+import { HostListCopy } from "../src/server/host-list-copy";
 import { hostListResponse } from "../src/server/host-list-route";
 import { RemoteControlPlane } from "../src/server/remote-control-plane";
 import type { AuthUser, WorkerBindings } from "../src/server/types";
@@ -160,6 +161,7 @@ export type ProbeRequest =
   | { op: "overload-object"; userId: string; on: boolean }
   | { op: "set-clock-offset"; userId: string; offsetMs: number }
   | { op: "object-host-list"; user: AuthUser }
+  | { op: "ordered-reads"; user: AuthUser; hostId: string }
   | {
       op: "handover-statement";
       handover: Pick<HostKeyHandover, "hostId" | "issuedAt" | "previousPublicKey" | "publicKey">;
@@ -225,6 +227,56 @@ async function probe(request: ProbeRequest, env: ProbeBindings): Promise<ProbeRe
     return { ok: true };
   }
   const plane = new RemoteControlPlane(env);
+  if (request.op === "ordered-reads") {
+    const snapshot = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    let reads = 0;
+    const copy = new HostListCopy({
+      async read(user, bookmark) {
+        const first = ++reads === 1;
+        const body = await Effect.runPromise(plane.listHostsWithTransfers(user));
+        if (first) {
+          snapshot.resolve();
+          await release.promise;
+        }
+        return { body, bookmark };
+      },
+    });
+    const { user, hostId } = request;
+    const rename = (name: string) =>
+      env.DB.prepare("UPDATE remote_hosts SET name = ? WHERE host_id = ?").bind(name, hostId).run();
+    const earlier = copy.list(user, null, Date.now());
+    const joined = copy.list(user, null, Date.now());
+    const next = "00000000-00000002";
+    try {
+      await Promise.race([
+        snapshot.promise,
+        earlier.then(() => {
+          throw new Error("The first list failed.");
+        }),
+      ]);
+      await rename("New name");
+      const recent = await copy.list(user, next, Date.now());
+      release.resolve();
+      const original = await earlier;
+      const cached = await copy.list(user, null, Date.now());
+      const repeated = await copy.list(user, next, Date.now());
+      return {
+        ok: true,
+        value: {
+          reads,
+          joined: joined === earlier,
+          original: original.kind === "list" && !original.text.includes("New name"),
+          recent: recent.kind === "list" && recent.text.includes("New name"),
+          cached: cached.kind === "list" && recent.kind === "list" && cached.text === recent.text,
+          repeated: repeated.kind === "list" && recent.kind === "list" && repeated.text === recent.text,
+        },
+      };
+    } finally {
+      release.resolve();
+      await rename(hostId);
+    }
+  }
   if (request.op === "register")
     return planeResult(
       plane.registerHost(request.user, {

@@ -7,6 +7,7 @@ import {
   codexTag,
   cursorPackageUrl,
   kimiAssetName,
+  kimiTag,
   OPENCODE_CLI_PACKAGE,
   providerRuntimeDescriptor,
   type RuntimeSpec,
@@ -356,21 +357,32 @@ const LATEST_RELEASES: Record<
   }),
   kimi: Effect.fn("ProviderRelease.kimi")(function* ({ target, lock, fetch }: LatestReleaseContext) {
     const pinned = providerRuntimeDescriptor("kimi").spec(target, lock);
-    const release = yield* fetchJsonEffect(fetch, "https://api.github.com/repos/MoonshotAI/kimi-cli/releases/latest", {
-      Accept: "application/vnd.github+json",
-    });
-    const version = isString(release.tag_name) && VERSION.test(release.tag_name) ? release.tag_name : null;
-    const assetName = version ? kimiAssetName(version, target) : null;
+    const channel = yield* fetchJsonEffect(fetch, "https://registry.npmjs.org/@moonshot-ai/kimi-code/latest");
+    const version = channel.version;
+    if (channel.name !== "@moonshot-ai/kimi-code" || !isString(version) || !/^2\.\d+\.\d+$/u.test(version))
+      return yield* new ProviderRuntimeFailure({ cause: new Error(sourceText("error.provider.nativeArchiveInvalid")) });
+    if (version === pinned.version) return pinned;
+    const tag = `@moonshot-ai/kimi-code@${version}`;
+    const release = yield* fetchJsonEffect(
+      fetch,
+      `https://api.github.com/repos/MoonshotAI/kimi-code/releases/tags/${encodeURIComponent(tag)}`,
+      {
+        Accept: "application/vnd.github+json",
+      },
+    );
+    const assetName = kimiAssetName(target);
     const asset = Array.isArray(release.assets)
       ? release.assets.find((entry: unknown) => isDynamicRecord(entry) && entry.name === assetName)
       : null;
     if (
-      !version ||
-      !assetName ||
+      release.tag_name !== tag ||
+      release.draft !== false ||
+      release.prerelease !== false ||
       !isDynamicRecord(asset) ||
       !isString(asset.digest) ||
       !/^sha256:[a-f0-9]{64}$/u.test(asset.digest) ||
       !isNumber(asset.size) ||
+      !Number.isSafeInteger(asset.size) ||
       asset.size <= 0
     )
       return yield* new ProviderRuntimeFailure({ cause: new Error(sourceText("error.provider.nativeArchiveInvalid")) });
@@ -379,7 +391,7 @@ const LATEST_RELEASES: Record<
       source: "latest" as const,
       version,
       packageVersion: version,
-      url: `${lock.kimi.repository}/releases/download/${encodeURIComponent(version)}/${assetName}`,
+      url: `${lock.kimi.repository}/releases/download/${kimiTag(version)}/${assetName}`,
       archiveDigest: { algorithm: "sha256" as const, hex: asset.digest.slice(7) },
       downloadBytes: asset.size,
     };

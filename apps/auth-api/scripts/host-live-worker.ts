@@ -4,12 +4,12 @@ import {
   decodeAccountLivePresence,
   hostLiveHostId,
 } from "@openbot/contracts/account-live";
+import { ApnsProviderToken, HostState } from "../src/objects-entry";
 import { accountLiveResponse } from "../src/server/account-live-route";
-import { ApnsProviderToken } from "../src/server/apns-provider-token-object";
 import { liveActivityLimitKey } from "../src/server/apns-relay-bindings";
-import { hostLiveResponse } from "../src/server/host-live-route";
-import { HostState } from "../src/server/host-state-object";
+import { rememberD1Overload } from "../src/server/observed-d1";
 import type { WorkerBindings } from "../src/server/types";
+import { createWorkerHandler } from "../src/server/worker-handler";
 import { MeasuredAccountLive, measuredRowsWritten, measureRows } from "./measured-account-live";
 
 export { ApnsProviderToken, MeasuredAccountLive };
@@ -52,7 +52,8 @@ export class PushHostState extends MeasuredHostState {
 }
 
 export class ThrowingHostState extends HostState {
-  override async fetch(): Promise<Response> {
+  override async fetch(request: Request): Promise<Response> {
+    if (request.headers.get("x-probe-live") === "overload") return new Response(null, { status: 500 });
     throw new Error("DO transport reset");
   }
 }
@@ -69,6 +70,7 @@ interface ProbeBindings extends WorkerBindings {
 
 export type ProbeRequest =
   | { op: "host"; hostId: string; push?: boolean }
+  | { op: "repeat-reads"; hostId: string }
   | { op: "user"; userId: string }
   | { op: "decode"; text: string }
   | { op: "rotate"; hostId: string; hash: string }
@@ -81,6 +83,7 @@ export interface ProbeResult {
   closed?: number;
   releasedDecoderDrops?: boolean;
   presenceDecoded?: boolean;
+  reads?: string[];
 }
 
 function hostObjects(env: ProbeBindings, push: boolean | undefined): DurableObjectNamespace<MeasuredHostState> {
@@ -88,6 +91,18 @@ function hostObjects(env: ProbeBindings, push: boolean | undefined): DurableObje
 }
 
 async function probe(request: ProbeRequest, env: ProbeBindings): Promise<ProbeResult> {
+  if (request.op === "repeat-reads") {
+    const reads: string[] = [];
+    const now = Date.now();
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const stub = env.HOST_STATE.get(env.HOST_STATE.idFromName(request.hostId));
+      const host = await stub.readTruth();
+      const session = await stub.readTruthSession("absent", now);
+      const joined = await stub.readTruthHostSessions(["absent"], now);
+      reads.push(host.state, session.state, joined.host.state, joined.sessions[0]?.state ?? "absent");
+    }
+    return { ok: true, reads };
+  }
   if (request.op === "decode")
     return {
       ok: true,
@@ -114,6 +129,8 @@ async function probe(request: ProbeRequest, env: ProbeBindings): Promise<ProbeRe
   return { ok: true, rowsWritten: await stub.rowsWritten() };
 }
 
+const handler = createWorkerHandler(() => new Response(null, { status: 404 }));
+
 export default {
   async fetch(request: Request, env: ProbeBindings): Promise<Response> {
     const url = new URL(request.url);
@@ -124,13 +141,15 @@ export default {
     if (url.pathname === ACCOUNT_LIVE_PATH) return accountLiveResponse(request, env);
     const hostId = hostLiveHostId(url.pathname);
     if (hostId === null) return new Response(null, { status: 404 });
-    if (request.headers.get("x-probe-live") === "unbound") {
+    const mode = request.headers.get("x-probe-live");
+    if (mode === "unbound") {
       const { HOST_STATE: _unbound, ...unbound } = env;
-      return hostLiveResponse(request, hostId, unbound);
+      return handler.fetch(request, unbound);
     }
-    if (request.headers.get("x-probe-live") === "fetch-throws")
-      return hostLiveResponse(request, hostId, { ...env, HOST_STATE: env.HOST_STATE_THROWS });
+    if (mode === "overload") rememberD1Overload();
+    if (mode === "fetch-throws" || mode === "overload")
+      return handler.fetch(request, { ...env, HOST_STATE: env.HOST_STATE_THROWS });
     const objects = hostObjects(env, request.headers.get("x-probe-push") === "on");
-    return hostLiveResponse(request, hostId, { ...env, HOST_STATE: objects });
+    return handler.fetch(request, { ...env, HOST_STATE: objects });
   },
 };

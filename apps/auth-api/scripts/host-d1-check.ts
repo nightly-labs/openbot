@@ -3,7 +3,8 @@ import { HOST_D1 } from "../src/server/host-d1-tables";
 import { type D1SplitCheckTarget, execute, runD1SplitCheck } from "./d1-split-check";
 
 const NAME = "host-d1-check";
-const COMPARE_DAYS = 7;
+const COMPLETE_DAYS = 7;
+const DAY_MS = 86_400_000;
 const KEPT_DIFFERENCES = 20;
 const SYNC_WINDOW_MS = 5 * 60_000;
 
@@ -11,39 +12,59 @@ const MAIN_STATE_SQL = `SELECT enabled, epoch, closed, bypass, copy_failures, la
        (SELECT max(change_id) - min(change_id) + 1 FROM host_d1_changes) AS change_span
   FROM host_d1_capture WHERE id = 1`;
 
-const SPLIT_STATE_SQL = `SELECT epoch, truth, closed, bypass, reverse, hold, drained_changes, last_drain_at, synced_at,
-       lease_until, (SELECT count(*) FROM host_d1_compare_pending) AS compare_pending
+function splitReportSql(since: string, through: string): string {
+  return `SELECT epoch, truth, closed, bypass, reverse, hold, drained_changes, last_drain_at, synced_at,
+       lease_until, (SELECT count(*) FROM host_d1_compare_pending) AS compare_pending,
+       EXISTS(SELECT 1 FROM host_d1_compare_pending WHERE attempts > 0) AS compare_deferred,
+       (SELECT json_group_array(json_object(
+          'table_name', table_name, 'epoch', epoch, 'phase', phase, 'done_at', done_at
+        )) FROM (SELECT table_name, epoch, phase, done_at FROM host_d1_backfill ORDER BY table_name)) AS backfill_rows,
+       (SELECT json_group_array(json_object(
+          'day', day, 'table_name', table_name, 'same', same, 'different', different,
+          'unsettled', unsettled, 'failed', failed
+        )) FROM (SELECT day, table_name, same, different, unsettled, failed
+                   FROM host_d1_compare_counts WHERE day BETWEEN '${since}' AND '${through}'
+                  ORDER BY day, table_name)) AS count_rows,
+       (SELECT json_group_array(json_object(
+          'day', day, 'table_name', table_name, 'sql', sql, 'main_rows', main_rows,
+          'host_rows', host_rows, 'created_at', created_at
+        )) FROM (SELECT day, table_name, sql, main_rows, host_rows, created_at
+                   FROM host_d1_compare_differences ORDER BY difference_id DESC LIMIT ${KEPT_DIFFERENCES})) AS difference_rows
   FROM host_d1_state WHERE id = 1`;
-
-const BACKFILL_SQL = "SELECT table_name, epoch, phase, copied, done_at FROM host_d1_backfill ORDER BY table_name";
-
-const DIFFERENCES_SQL = `SELECT day, table_name, sql, main_rows, host_rows, created_at
-  FROM host_d1_compare_differences ORDER BY difference_id DESC LIMIT ${KEPT_DIFFERENCES}`;
-
-function compareCountsSql(since: string): string {
-  return `SELECT table_name, sum(same) AS same, sum(different) AS different, sum(unsettled) AS unsettled,
-       sum(failed) AS failed
-  FROM host_d1_compare_counts WHERE day >= '${since}' GROUP BY table_name ORDER BY table_name`;
 }
 
 const MainStateSchema = Schema.Struct({
   enabled: Schema.Number,
   epoch: Schema.Number,
+  closed: Schema.Number,
+  bypass: Schema.Number,
+  last_failure_at: Schema.NullOr(Schema.Number),
   change_span: Schema.NullOr(Schema.Number),
 });
 
 const SplitStateSchema = Schema.Struct({
   epoch: Schema.Number,
   truth: Schema.String,
+  closed: Schema.Number,
+  bypass: Schema.Number,
+  reverse: Schema.Number,
+  compare_deferred: Schema.Number,
+  hold: Schema.NullOr(Schema.String),
   synced_at: Schema.NullOr(Schema.Number),
 });
 
 const BackfillSchema = Schema.Array(
-  Schema.Struct({ table_name: Schema.String, epoch: Schema.Number, phase: Schema.String }),
+  Schema.Struct({
+    table_name: Schema.String,
+    epoch: Schema.Number,
+    phase: Schema.String,
+    done_at: Schema.NullOr(Schema.Number),
+  }),
 );
 
 const CompareCountsSchema = Schema.Array(
   Schema.Struct({
+    day: Schema.String,
     table_name: Schema.String,
     same: Schema.Number,
     different: Schema.Number,
@@ -54,24 +75,18 @@ const CompareCountsSchema = Schema.Array(
 
 const decodeMainState = Schema.decodeUnknownSync(MainStateSchema);
 const decodeSplitState = Schema.decodeUnknownSync(SplitStateSchema);
-const decodeBackfill = Schema.decodeUnknownSync(BackfillSchema);
-const decodeCompareCounts = Schema.decodeUnknownSync(CompareCountsSchema);
+const decodeBackfill = Schema.decodeUnknownSync(Schema.fromJsonString(BackfillSchema));
+const decodeCompareCounts = Schema.decodeUnknownSync(Schema.fromJsonString(CompareCountsSchema));
+const decodeDifferences = Schema.decodeUnknownSync(
+  Schema.fromJsonString(Schema.Array(Schema.Record(Schema.String, Schema.Json))),
+);
 
 function utcDay(time: number): string {
   return new Date(time).toISOString().slice(0, 10);
 }
 
-export async function checkHostD1(target: D1SplitCheckTarget, now = Date.now()) {
-  const since = utcDay(now - (COMPARE_DAYS - 1) * 86_400_000);
-  const [mainRow = {}] = await execute(NAME, target, "DB", [MAIN_STATE_SQL]);
-  const [splitRow = {}] = await execute(NAME, target, "HOST_DB", [SPLIT_STATE_SQL]);
-  const mainState = decodeMainState(mainRow);
-  const splitState = decodeSplitState(splitRow);
-  const backfill = decodeBackfill(await execute(NAME, target, "HOST_DB", [BACKFILL_SQL]));
-  const counts = decodeCompareCounts(await execute(NAME, target, "HOST_DB", [compareCountsSql(since)]));
-  const differences = await execute(NAME, target, "HOST_DB", [DIFFERENCES_SQL]);
-  const backfillDone = backfill.filter((row) => row.phase === "done" && row.epoch === splitState.epoch).length;
-  const totals = counts.reduce(
+function comparisonTotals(rows: ReturnType<typeof decodeCompareCounts>) {
+  return rows.reduce(
     (sum, row) => ({
       same: sum.same + row.same,
       different: sum.different + row.different,
@@ -80,17 +95,70 @@ export async function checkHostD1(target: D1SplitCheckTarget, now = Date.now()) 
     }),
     { same: 0, different: 0, unsettled: 0, failed: 0 },
   );
-  const compared = totals.same + totals.different + totals.unsettled + totals.failed;
-  const synced = splitState.synced_at !== null && now - splitState.synced_at < SYNC_WINDOW_MS;
+}
+
+export async function checkHostD1(target: D1SplitCheckTarget, now = Date.now()) {
+  const start = now - COMPLETE_DAYS * DAY_MS;
+  const since = utcDay(start);
+  const [beforeRow = {}] = await execute(NAME, target, "DB", [MAIN_STATE_SQL]);
+  const [{ backfill_rows, count_rows, difference_rows, ...splitRow } = {}] = await execute(NAME, target, "HOST_DB", [
+    splitReportSql(since, utcDay(now)),
+  ]);
+  const [mainRow = {}] = await execute(NAME, target, "DB", [MAIN_STATE_SQL]);
+  const before = decodeMainState(beforeRow);
+  const mainState = decodeMainState(mainRow);
+  const splitState = decodeSplitState(splitRow);
+  const backfill = decodeBackfill(backfill_rows);
+  const counts = decodeCompareCounts(count_rows);
+  const differences = decodeDifferences(difference_rows);
+  const completed = backfill.filter((row) => row.phase === "done" && row.epoch === splitState.epoch);
+  const tables = [...new Set(counts.map((row) => row.table_name))].sort().map((table_name) => ({
+    table_name,
+    ...comparisonTotals(counts.filter((row) => row.table_name === table_name)),
+  }));
+  const daily = Array.from({ length: COMPLETE_DAYS + 1 }, (_, index) => {
+    const day = utcDay(start + index * DAY_MS);
+    return { day, ...comparisonTotals(counts.filter((row) => row.day === day)) };
+  });
+  const totals = comparisonTotals(counts);
+  const same = totals.different > 0 || totals.failed > 0 ? false : totals.same > 0 ? true : null;
+  const synced =
+    splitState.synced_at !== null && splitState.synced_at <= now && now - splitState.synced_at < SYNC_WINDOW_MS;
+  const settled = synced && HOST_D1.tables.every((table) => completed.some((row) => row.table_name === table.name));
+  const captureStable =
+    before.epoch === mainState.epoch &&
+    before.enabled === mainState.enabled &&
+    before.closed === mainState.closed &&
+    before.bypass === mainState.bypass &&
+    before.last_failure_at === mainState.last_failure_at;
+  const comparisonReady =
+    settled &&
+    captureStable &&
+    same === true &&
+    totals.unsettled === 0 &&
+    daily.every((day) => day.same > 0) &&
+    completed.every((row) => row.done_at !== null && row.done_at <= Date.parse(since)) &&
+    mainState.epoch === splitState.epoch &&
+    mainState.enabled === 1 &&
+    mainState.closed === 0 &&
+    mainState.bypass === 0 &&
+    (mainState.last_failure_at === null || mainState.last_failure_at < splitState.synced_at) &&
+    splitState.truth === "main" &&
+    splitState.hold === null &&
+    splitState.bypass === 0 &&
+    splitState.reverse === 0 &&
+    splitState.compare_deferred === 0;
   return {
     checkedAt: new Date(now).toISOString(),
     target: { env: target.env, local: target.local },
     truth: splitState.truth === HOST_D1.prefix ? HOST_D1.prefix : "main",
     capture: mainState.enabled === 1,
-    settled: backfillDone === HOST_D1.tables.length && synced,
-    same: compared === 0 ? null : totals.different === 0 && totals.failed === 0,
-    backfill: { done: backfillDone, tables: HOST_D1.tables.length, rows: backfill },
-    compare: { days: COMPARE_DAYS, totals, tables: counts },
+    captureStable,
+    settled,
+    same,
+    comparisonReady,
+    backfill: { done: completed.length, tables: HOST_D1.tables.length, rows: backfill },
+    compare: { days: daily.length, totals, tables, daily },
     differences,
     mainState: mainRow,
     splitState: splitRow,

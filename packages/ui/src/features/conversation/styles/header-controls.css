@@ -127,6 +127,14 @@
   min-width: 0;
 }
 
+.provider-model-menu-anchor {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: 1px;
+  pointer-events: none;
+}
+
 .provider-model-trigger {
   display: flex;
   width: max-content;
@@ -379,7 +387,7 @@
   --provider-model-rail-cutout: var(--ui-popover-frost-bg);
   position: relative;
   z-index: var(--openbot-layer-dropdown);
-  width: min(360px, calc(100vw - 24px));
+  width: min(360px, calc(100vw - 24px), var(--kb-popper-content-available-width, 360px));
   min-height: 226px;
   overflow: hidden;
   border: 0;
@@ -458,6 +466,10 @@
   font-weight: var(--openbot-weight-semibold);
   line-height: var(--openbot-leading-md);
   overflow-wrap: anywhere;
+  pointer-events: none !important;
+}
+
+[data-popper-positioner]:has(> .provider-model-rail-tooltip) {
   pointer-events: none;
 }
 
@@ -497,11 +509,6 @@
   opacity: 0.48;
 }
 
-.provider-model-rail-button:not(.provider-model-rail-button-selected, .provider-model-rail-button-unavailable):hover
-  .provider-model-mark {
-  opacity: 0.8;
-}
-
 .provider-model-rail-button-selected .provider-model-mark {
   fill: var(--openbot-text-primary);
   opacity: 1;
@@ -513,6 +520,11 @@
 
 .provider-model-rail-button-unavailable:is(:hover, .provider-model-rail-button-selected) .provider-model-mark {
   opacity: 0.6;
+}
+
+.provider-model-rail-button:not(.provider-model-rail-button-selected, .provider-model-rail-button-unavailable):hover
+  .provider-model-mark {
+  opacity: 0.8;
 }
 
 .provider-model-rail-button:is(

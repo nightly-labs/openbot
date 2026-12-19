@@ -79,12 +79,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          base_sha=${EVENT_BASE_SHA:-}
-          if [ -z "$base_sha" ]; then
-            base_sha=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" --jq '.base.sha')
+          if [[ "$GITHUB_EVENT_NAME" == issue_comment ]]; then
+            export REVIEWER_SHA="$GITHUB_SHA"
+          else
+            export REVIEWER_SHA="$EVENT_BASE_SHA"
+          fi
+          if [[ ! "$REVIEWER_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Invalid NorbiAI reviewer SHA." >&2
+            exit 1
           fi
           runner="$RUNNER_TEMP/norbiai-review.ts"
           bunfig="$RUNNER_TEMP/norbiai-bunfig.toml"
           : > "$bunfig"
-          git show "${base_sha}:scripts/norbiai-review.ts" > "$runner"
+          git show "${REVIEWER_SHA}:scripts/norbiai-review.ts" > "$runner"
           exec bun --config="$bunfig" --no-env-file --no-install "$runner"

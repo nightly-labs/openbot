@@ -26,6 +26,7 @@ type StubState = {
   pr: { baseSha: string; headSha: string; title: string; body: string };
   comments: JsonObject[];
   permissions: { [login: string]: string };
+  permissionReads: string[];
   agyResponses: AgyResponse[];
   agyCalls: JsonObject[];
   postedComments: string[];
@@ -87,6 +88,7 @@ function readStringArray(value: JsonValue | undefined): string[] {
 function readStateSnapshot(stateFile: string) {
   const root = parseJsonObject(readFileSync(stateFile, "utf8"));
   const agyCalls = readObjectArray(root.agyCalls).map((call) => ({
+    profile: typeof call.profile === "string" ? call.profile : "",
     prompt: typeof call.prompt === "string" ? call.prompt : "",
     cwd: typeof call.cwd === "string" ? call.cwd : "",
     hasGhToken: call.hasGhToken === true,
@@ -96,6 +98,7 @@ function readStateSnapshot(stateFile: string) {
   }));
   return {
     agyCalls,
+    permissionReads: readStringArray(root.permissionReads),
     postedComments: readStringArray(root.postedComments),
     deletedCommentIds: readStringArray(root.deletedCommentIds),
     statuses: readObjectArray(root.statuses),
@@ -135,8 +138,6 @@ for (let i = 0; i < args.length; i += 1) {
   const arg = args[i];
   if (arg === "--method") {
     method = args[++i];
-  } else if (arg === "--jq") {
-    i += 1;
   } else if (arg === "--input") {
     useStdin = args[++i] === "-";
   } else if (arg === "-f") {
@@ -152,10 +153,6 @@ for (let i = 0; i < args.length; i += 1) {
 
 const stdinText = useStdin ? readFileSync(0, "utf8") : "";
 if (endpoint.endsWith("/pulls/42") && method === "GET") {
-  if (args.includes("--jq")) {
-    process.stdout.write(state.pr.baseSha);
-    process.exit(0);
-  }
   if (state.agyCalls.length && state.agyResponses[0].cancel === "head-read") {
     process.kill(process.ppid, "SIGTERM");
     process.exit(1);
@@ -176,6 +173,8 @@ if (endpoint.includes("/collaborators/") && endpoint.endsWith("/permission")) {
   const match = /collaborators\\/([^/]+)\\/permission$/.exec(endpoint);
   const login = match ? match[1] : "";
   const permission = state.permissions[login] ?? "none";
+  state.permissionReads.push(login);
+  writeFileSync(stateFile, JSON.stringify(state));
   process.stdout.write(JSON.stringify({ permission }));
   process.exit(0);
 }
@@ -212,6 +211,8 @@ const args = process.argv.slice(2);
 const arg = (flag) => args[args.indexOf(flag) + 1];
 const settings = JSON.parse(readFileSync(arg("--settings"), "utf8"));
 assert.equal(arg("--model"), "gemini-4-neon");
+assert.equal(arg("--agent"), "norbiai");
+const profile = readFileSync(".agents/agents/norbiai.md", "utf8");
 assert(args.includes("--sandbox") && args.includes("--no-server") && args.includes("--disable-slash-commands"));
 assert.equal(settings.allowNonWorkspaceAccess, false);
 assert.deepEqual(settings.trustedWorkspaces, [process.cwd()]);
@@ -234,6 +235,7 @@ const callIndex = state.agyCalls.length;
 state.agyCalls.push({
   pid: process.pid,
   effort: arg("--effort"),
+  profile,
   prompt,
   cwd: process.cwd(),
   hasGhToken: Boolean(process.env.GH_TOKEN || process.env.GITHUB_TOKEN),
@@ -413,6 +415,12 @@ function main(): void {
     writeStubBinaries(binDir, stateFile);
 
     const { repoDir, baseSha, advancedBaseSha, commit1Sha, commit2Sha } = setupRepo(sandbox);
+    const commentEvent = {
+      GITHUB_EVENT_NAME: "issue_comment",
+      GITHUB_SHA: advancedBaseSha,
+      EVENT_BASE_SHA: "",
+      EVENT_HEAD_SHA: "",
+    };
     const pass = { findings: [], withdrawn: [] };
     const accepted = { stdout: makeAgyStream(pass, 0) };
     const check = (name: string, details: string) => results.push({ name, passed: true, details });
@@ -430,6 +438,7 @@ function main(): void {
       headSha: string,
       options: {
         base?: string;
+        body?: string;
         comments?: JsonObject[];
         responses?: AgyResponse[];
         env?: Record<string, string>;
@@ -437,9 +446,10 @@ function main(): void {
       } = {},
     ) => {
       const state: StubState = {
-        pr: { baseSha: options.base ?? baseSha, headSha, title: "Update feature", body: "" },
+        pr: { baseSha: options.base ?? baseSha, headSha, title: "Update feature", body: options.body ?? "" },
         comments: options.comments ?? [],
         permissions: { reader: "read", maintainer: "write" },
+        permissionReads: [],
         agyResponses: options.responses ?? [accepted],
         agyCalls: [],
         postedComments: [],
@@ -448,6 +458,8 @@ function main(): void {
       };
       writeFileSync(stateFile, JSON.stringify(state));
       const result = runRunner(repoDir, binDir, stepPath, {
+        GITHUB_EVENT_NAME: "pull_request",
+        GITHUB_SHA: headSha,
         EVENT_BASE_SHA: state.pr.baseSha,
         EVENT_HEAD_SHA: headSha,
         ...options.env,
@@ -467,20 +479,30 @@ function main(): void {
       return { ...snapshot, posted, stderr: result.stderr };
     };
 
-    const full = run(commit1Sha);
+    const full = run(commit1Sha, { body: "Free-form description" });
     const call = full.agyCalls[0];
     assert(call);
     assert.equal(full.agyCalls.length, 1);
     assert.equal(call.hasGhToken, false);
     assert.notEqual(call.cwd, repoDir);
     assert.equal(call.effort, "medium");
+    assert.equal(call.profile.trim(), git(repoDir, ["show", `${baseSha}:.github/norbiai-review-prompt.md`]));
+    const profile = toJsonValue(parse(call.profile.split(/^---\s*$/m)[1] ?? ""));
+    assert(isJsonObject(profile));
+    assert.equal(profile.name, "norbiai");
+    assert.equal(profile.excludeDefaultComponents, true);
+    assert.equal(profile.commandExecutionPolicy, "sandbox");
+    assert.deepEqual(profile.tools, ["read_file", "run_command", "finish"]);
+    assert(call.prompt.includes("Free-form description"));
     const trusted = call.prompt.split("\n## Untrusted PR data\n")[0] ?? "";
     assert(trusted.includes("BASE_NESTED_RULE"));
     assert(!trusted.includes("ROOT_AGENTS_MUST_NOT_APPEAR"));
     assert(!trusted.includes("PR_TAMPERED_RULE"));
     assert.equal(full.posted().data.scope, "full");
     assert.equal(full.posted().meta.effort, "medium");
+    assert.equal(full.posted().meta.reviewerSha, baseSha);
     assert.equal(full.posted().meta.toolCalls, 0);
+    assert.equal(full.posted().meta.repeatReads, 0);
     check("full-pass-and-base-isolation", "Used base rules and a separate workspace with restricted tools.");
 
     const blocker = {
@@ -538,7 +560,7 @@ function main(): void {
           body: "The value cannot be null at src/feature/app.ts:1. /norbiai review",
         },
       ],
-      env: { TRIGGER_COMMENT_ID: "203", EVENT_BASE_SHA: "", EVENT_HEAD_SHA: "" },
+      env: { ...commentEvent, TRIGGER_COMMENT_ID: "203" },
       responses: [
         {
           stdout: makeAgyStream(
@@ -554,10 +576,12 @@ function main(): void {
     const prompt = rebuttal.agyCalls[0]?.prompt ?? "";
     assert(prompt.includes(`Last reviewed commit: ${commit1Sha}`));
     assert(prompt.includes("The value cannot be null") && !prompt.includes("READ_ONLY_USER_COMMENT"));
+    assert.deepEqual(rebuttal.permissionReads, ["reader", "maintainer"]);
     assert(!prompt.includes("- src/feature/AGENTS.md"));
     const rechecked = rebuttal.posted();
     assert.equal(rechecked.data.scope, "since");
     assert.equal(rechecked.data.reviewedSince, commit1Sha);
+    assert.equal(rechecked.meta.reviewerSha, advancedBaseSha);
     assert.equal(rechecked.meta.effort, "high");
     assert.deepEqual(
       readObjectArray(rechecked.data.withdrawn)
@@ -590,23 +614,54 @@ function main(): void {
     }
     check("skip-empty-full-and-incremental", "Published a pass with zero model calls and kept withdrawals.");
 
+    const command = {
+      id: 204,
+      user: { login: "maintainer", type: "User" },
+      author_association: "MEMBER",
+      created_at: "2026-12-18T11:07:00Z",
+      body: "/norbiai review",
+    };
+    const trace = join(sandbox, "same-head.trace");
+    const unchanged = run(notes, {
+      comments: [previous(notes, []), command],
+      env: { ...commentEvent, TRIGGER_COMMENT_ID: "204", GIT_TRACE: trace },
+    });
+    assert.equal(unchanged.posted().data.reviewedSince, notes);
+    assert.equal(unchanged.agyCalls.length, 0);
+    assert.deepEqual(unchanged.permissionReads, []);
+    assert.doesNotMatch(readFileSync(trace, "utf8"), /git (merge-base|diff) /);
+    check("same-head", "Skipped range checks, permission reads and the model for a bare request on a clean head.");
+
     for (const output of [
       pass,
       { findings: [{ ...blocker, severity: "advisory" }], withdrawn: [] },
       { findings: [], withdrawn: [{ ...withdrawn, id: blocker.id }] },
     ]) {
       const stillOpen = run(notes, {
-        comments: [previous(commit2Sha, [blocker])],
+        comments: [previous(commit2Sha, [blocker]), command],
         responses: [{ stdout: makeAgyStream(output, 0) }],
+        env: { ...commentEvent, TRIGGER_COMMENT_ID: "204" },
         exitCode: 1,
       });
       assert.equal(stillOpen.agyCalls.length, 1);
       assert.equal(stillOpen.agyCalls[0]?.effort, "high");
       assert(stillOpen.agyCalls[0]?.prompt.includes("BASE_NESTED_RULE"));
+      assert.deepEqual(stillOpen.permissionReads, []);
       assert.equal(stillOpen.posted().data.status, "error");
       assert.deepEqual(stillOpen.deletedCommentIds, []);
     }
     check("keep-open-findings", "Kept a blocker after a change to skipped files without a rebuttal.");
+
+    const reopened = run(notes, {
+      comments: [previous(notes, [blocker]), command],
+      env: { ...commentEvent, TRIGGER_COMMENT_ID: "204" },
+      responses: [{ stdout: makeAgyStream({ findings: [blocker], withdrawn: [] }, 1) }],
+      exitCode: 1,
+    });
+    assert.equal(reopened.posted().data.status, "fail");
+    assert(reopened.agyCalls[0]?.prompt.includes(blocker.id));
+    assert.equal(reopened.posted().meta.repeatReads, null);
+    check("same-head-blocker", "Rechecked an open finding on an unchanged commit.");
 
     const corrected = run(notes, { comments: [previous(commit2Sha, [{ ...blocker, file: FRENCH }])] });
     assert(corrected.agyCalls[0]?.prompt.includes("Enregistrer"));
@@ -631,14 +686,38 @@ function main(): void {
     const risky = run(sensitive, { base: mixed });
     assert.equal(risky.agyCalls[0]?.effort, "high");
     assert.equal(risky.posted().meta.effort, "high");
-    const requested = run(notes, { comments: [previous(commit2Sha, [])], env: { FULL_REVIEW: "true" } });
+    const requested = run(notes, {
+      comments: [previous(commit2Sha, [])],
+      env: { FULL_REVIEW: "true" },
+      body: [
+        "## What changed",
+        "Keep the reason for the change.",
+        "## Verification",
+        "SKIP_CHECKLIST",
+        "## Risk and security impact",
+        "Keep the risk.",
+        "## Screenshots",
+        "SKIP_IMAGE",
+        "## Approvability",
+        "Keep the reason for the exception.",
+        "## Council vote",
+        "SKIP_VOTE",
+      ].join("\r\n"),
+    });
     assert.equal(requested.posted().data.scope, "full");
     assert.equal(requested.agyCalls[0]?.effort, "high");
+    const description = requested.agyCalls[0]?.prompt ?? "";
+    assert(description.includes("Keep the reason for the change."));
+    assert(description.includes("Keep the risk."));
+    assert(description.includes("Keep the reason for the exception."));
+    assert(!description.includes("SKIP_"));
+    check("review-context", "Kept PR intent, risks and exceptions without the checklist, images and votes.");
     check("high-effort", "Selected high effort for IPC and an explicit full review.");
 
     const large = commit({
-      "src/feature/big-a.txt": "a".repeat(120_000),
-      "src/feature/big-b.txt": "b".repeat(120_000),
+      "src/feature/big-a.txt": "a".repeat(150_000),
+      "src/feature/big-b.txt": "b".repeat(85_000),
+      "src/feature/big-c.txt": "c".repeat(85_000),
     });
     const partial = run(large, {
       base: sensitive,
@@ -646,7 +725,10 @@ function main(): void {
     });
     assert.equal(partial.agyCalls.length, 2);
     assert.equal(partial.agyCalls[0]?.effort, "high");
-    assert(partial.agyCalls[0]?.prompt.includes("Omitted files:\nsrc/feature/big-a.txt\nsrc/feature/big-b.txt"));
+    const partialPrompt = partial.agyCalls[0]?.prompt ?? "";
+    assert(partialPrompt.includes("Omitted files:\nsrc/feature/big-a.txt\n\n"));
+    assert(!partialPrompt.includes("a".repeat(100)));
+    assert(partialPrompt.includes("b".repeat(85_000)) && partialPrompt.includes("c".repeat(85_000)));
     const retried = partial.posted();
     assert.equal(retried.meta.tokens, 2600);
     assert.equal(retried.meta.toolCalls, 2);
@@ -695,6 +777,97 @@ function main(): void {
       assert.deepEqual(stopped.statuses, []);
     }
     check("cancel-and-supersede", "Sent SIGTERM and SIGINT and changed the PR head. No run changed GitHub.");
+
+    const context = Array.from({ length: 60 }, (_, i) => `row ${i}\n`).join("");
+    const before = commit({ ".gitattributes": "b.txt -text\n", "a.txt": `old\nremove\n${context}last` });
+    const after = commit({ "a.txt": `new\n${context}++last`, "b.txt": "first\r\nsecond\r\n" });
+    const read = (index: number, parameters: JsonObject, error = "") =>
+      JSON.stringify({
+        event: "step_update",
+        step_update: {
+          step_type: "tool",
+          state: "DONE",
+          step_index: index,
+          tool_name: "view_file",
+          tool_info: { parameters, error },
+        },
+      });
+    const file = "private-read-path";
+    const first = read(1, { file, start: 5, toolSummary: "first" });
+    const numbered = run(after, {
+      base: before,
+      env: { FULL_REVIEW: "true" },
+      responses: [
+        {
+          stdout: [
+            first,
+            first,
+            read(2, { file, start: 5 }, "denied"),
+            read(3, { start: 5, file, toolSummary: "again" }),
+            read(4, { file, start: 9 }),
+            makeAgyStream(pass, 0),
+          ].join("\n"),
+        },
+      ],
+    });
+    const numberedPrompt = numbered.agyCalls[0]?.prompt ?? "";
+    assert(numberedPrompt.includes("\n1 +new\n"));
+    assert(numberedPrompt.includes("\n62 +++last\n"));
+    assert(numberedPrompt.includes("row 5\n") && !numberedPrompt.includes("row 6\n"));
+    assert(numberedPrompt.includes("\n1 +first\r\n2 +second\r\n"));
+    assert(!numbered.postedComments[0]?.includes(file));
+    assert.equal(numbered.posted().meta.toolCalls, 3);
+    assert.equal(numbered.posted().meta.repeatReads, 1);
+    check("line-numbers-and-reads", "Checked head lines across hunks and files. Counted one repeated read.");
+
+    const dense = commit({ "dense.txt": "line\n".repeat(30_000) });
+    const denseReview = run(dense, { base: after });
+    assert.equal(denseReview.posted().meta.effort, "medium");
+    assert(denseReview.agyCalls[0]?.prompt.includes("+line\n".repeat(30_000)));
+    check("complete-diff-before-numbers", "Kept the whole patch when line numbers would exceed the limit.");
+
+    const staleBase = commit({
+      "scripts/norbiai-review.ts": 'throw new Error("STALE_RUNNER");\n',
+      ".github/norbiai-review-prompt.md": "STALE_PROMPT\n",
+      "src/feature/AGENTS.md": "STALE_RULE\n",
+    });
+    const changedProfile = run(staleBase, { base: dense });
+    const profileCall = changedProfile.agyCalls[0];
+    assert(profileCall);
+    assert.equal(profileCall.profile, call.profile);
+    assert(profileCall.prompt.split("\n## Untrusted PR data\n")[1]?.includes("STALE_PROMPT"));
+    check("profile-isolation", "Showed the proposed profile in the diff and ran the trusted profile.");
+    const newHead = commit({ "src/feature/app.ts": "export const value = 4;\n" });
+    const repeat = run(newHead, {
+      base: staleBase,
+      comments: [previous(newHead, []), { ...command, body: " /norbiai full review\n" }],
+      env: { ...commentEvent, TRIGGER_COMMENT_ID: "204", FULL_REVIEW: "true" },
+    });
+    const repeatPrompt = repeat.agyCalls[0]?.prompt ?? "";
+    assert.equal(
+      repeat.agyCalls[0]?.profile.trim(),
+      git(repoDir, ["show", `${advancedBaseSha}:.github/norbiai-review-prompt.md`]),
+    );
+    assert(!repeatPrompt.includes("# NorbiAI review"));
+    assert(repeatPrompt.includes("BASE_NESTED_RULE"));
+    assert(repeatPrompt.includes(`Base SHA: ${staleBase}`));
+    assert(repeatPrompt.includes("Changed files (1):\n- src/feature/app.ts"));
+    assert(!repeatPrompt.includes("STALE_"));
+    assert(!repeatPrompt.includes("/norbiai full review"));
+    assert.deepEqual(repeat.permissionReads, []);
+    const repeated = repeat.posted();
+    assert.equal(repeated.data.scope, "full");
+    assert.equal(repeated.meta.reviewerSha, advancedBaseSha);
+    check("comment-source", "Used the workflow commit for the reviewer and the PR base for the diff.");
+
+    for (const env of [{ EVENT_BASE_SHA: "" }, { ...commentEvent, GITHUB_SHA: "HEAD" }]) {
+      const rejected = run(newHead, { env, exitCode: 1 });
+      assert(rejected.stderr.includes("Invalid NorbiAI reviewer SHA."));
+      assert.equal(rejected.agyCalls.length, 0);
+      assert.deepEqual(rejected.postedComments, []);
+      assert.deepEqual(rejected.statuses, []);
+    }
+    check("invalid-source", "Stopped before loading a reviewer from an empty or symbolic revision.");
 
     const reportDir = join(REPO_ROOT, ".openbot-build");
     mkdirSync(reportDir, { recursive: true });
