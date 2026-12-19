@@ -32,7 +32,7 @@ declare class SpeechModule extends NativeModule<SpeechEvents> {
   loadZipformerRecognizer?(directory: string, threads: number): Promise<void>;
   loadSenseVoiceRecognizer?(directory: string, threads: number): Promise<void>;
   unloadRecognizer?(): Promise<void>;
-  startCapture?(mode: CaptureMode, locale?: string): Promise<void>;
+  startCapture?(mode: CaptureMode, locale?: string, restartsEngine?: boolean): Promise<void>;
   finishCapture?(): void;
   cancelCapture?(): void;
   allowHapticsWhileRecording?(): void;
