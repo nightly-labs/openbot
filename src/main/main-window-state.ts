@@ -13,6 +13,8 @@ interface WindowSize {
 
 interface MainWindowPresentationTarget {
   isMinimized(): boolean;
+  isVisible(): boolean;
+  isFocused(): boolean;
   restore(): void;
   hide(): void;
   show(): void;
@@ -39,6 +41,8 @@ export function presentMainWindow(
   if (window.isMinimized()) {
     window.restore();
     if (waylandWindows) window.hide();
+  } else if (waylandWindows && window.isVisible() && !window.isFocused()) {
+    window.hide();
   }
   window.show();
   window.focus();
