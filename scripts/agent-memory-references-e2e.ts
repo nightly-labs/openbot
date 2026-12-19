@@ -82,6 +82,15 @@ try {
   assert.match(call("fail", "forget_memory", forget, false, false).error, /list_memories/);
   checks.push("Search and list agree. Other owners, other turns and late calls cannot use the reference.");
 
+  assert(rows.archive(agentId, target.id));
+  const lateSearch = page.parse(call("fail", "search_memories", { query: "Tulip" }, true, false));
+  assert.equal(rows.isArchived(agentId, target.id), false);
+  assert.equal(lateSearch.memories[0]?.id, "[redacted]");
+  assert.equal(lateSearch.memories[0]?.text, "Tulip fixture [redacted]");
+  const lateList = page.parse(call("fail", "list_memories", {}, true, false));
+  assert.deepEqual(lateList.memories, lateSearch.memories);
+  checks.push("After a turn ends, search restores archived memories and both lookups return masked results.");
+
   const edit = lookup("edit");
   assert.notEqual(edit.id, first.id);
   const selection = { memoryId: edit.id, inclusion: "essential", expectedRevision: edit.revision };

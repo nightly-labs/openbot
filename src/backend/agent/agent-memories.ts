@@ -309,7 +309,7 @@ export class AgentMemories {
   ): OpenBotToolResponse | null {
     const turnId = turnRunning ? params.turnId : null;
     const receiptId = (id: string) => {
-      if (!turnRunning) return redact(id) === id ? id : null;
+      if (turnId === null) return redact(id) === id ? id : null;
       return this.#references.show(turnId, senderAgentId, id, redact);
     };
     const resolveId = (id: string) => this.#references.resolve(turnId, senderAgentId, id);

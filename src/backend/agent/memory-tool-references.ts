@@ -21,7 +21,7 @@ export class MemoryToolReferences {
   ): { response: OpenBotToolResponse; count: number } {
     const original = JSON.stringify(result);
     let text = redact(original);
-    if (text !== original) {
+    if (turnId !== null && text !== original) {
       for (const memory of result.memories) memory.id = this.show(turnId, agentId, memory.id, redact);
       if ("nextCursor" in result && result.nextCursor !== null) result.nextCursor = result.memories.at(-1)?.id ?? null;
       text = redact(JSON.stringify(result));
@@ -38,9 +38,8 @@ export class MemoryToolReferences {
     };
   }
 
-  show(turnId: string | null, agentId: string, memoryId: string, redact: (text: string) => string): string {
+  show(turnId: string, agentId: string, memoryId: string, redact: (text: string) => string): string {
     if (redact(memoryId) === memoryId) return memoryId;
-    if (turnId === null) throw new MemoryReferenceExpired();
     const references = this.#turns.get(turnId) ?? new Map<string, MemoryReference>();
     for (const [key, entry] of references) {
       if (entry.agentId === agentId && entry.memoryId === memoryId && redact(key) === key) return key;
