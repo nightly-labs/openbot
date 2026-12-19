@@ -1091,15 +1091,26 @@ Go key does not help. When `hasOpenCodeMediaSignIn` finds no sign-in that can pa
 credits) stay, and their guidance sends an agent to them when it has no media tool of its own.
 
 A key keeps the tools only when its provider can pay for image or video models.
-`readOpenCodeMediaProviders` reads OpenCode's own catalog from `opencode.db` (kv
-`models-dev:v3:catalog` in 2.4, `models-dev:v2:catalog` in 2.2 and 2.3; the v3 `body` is a JSON
-string) and keeps the providers that have a model of type `image` or `video`, with their `env` key
-names. A provider entry or a model entry that does not decode is skipped. The result is cached
-until the catalog `digest` changes, and only when the catalog row has the same `digest` as its
-`:meta` row. A Zen key (`opencode`, `OPENCODE_API_KEY`) always counts. Before OpenCode stores a
-catalog (its first start, or `OPENCODE_DB=:memory:`), or when the catalog cannot be read, the check
-keeps the earlier rule: any `*_API_KEY` variable, and any key except an `opencode-go` key, keep the
-tools, so a working provider key does not lose them. With a catalog, the check counts a
+`readOpenCodeMediaProviders` reads OpenCode's own catalog from `opencode.db`: the kv row
+`models-dev:v<N>:catalog` with the highest `N` that has a `:meta` row. OpenCode 2.2 and 2.3 write
+`v2`, 2.4.2 `v3`, 2.4.5 `v4`, 2.4.6 `v5` and 2.5.1 `v7`, and each start deletes the older rows. Up to `v4` the row has a `body`: a JSON string of provider entries keyed by id, with `env` and
+`models`. From `v5` it has a `base`: a gzip and base64 JSON list of `{info: {id}, environment,
+models}`. The check keeps the providers that have a model of type `image` or `video`, with their
+key names. A provider entry or a model entry that does not decode is skipped. The result is cached
+until the catalog `digest` changes, and only when the catalog row decodes and has the same `digest`
+as its `:meta` row. A Zen key (`opencode`, `OPENCODE_API_KEY`) always counts. Before OpenCode stores a
+catalog (its first start, or `OPENCODE_DB=:memory:`), or when `opencode.db` cannot be opened, the
+check keeps the earlier rule: any `*_API_KEY` variable, and any key except an `opencode-go` key, keep
+the tools, so a working provider key does not lose them. A stored catalog row that does not decode,
+such as a new format of a later OpenCode, counts only the Zen key: before #30042 every key counted,
+and each new OpenCode catalog format gave a text-only key the tools again.
+
+A saved custom endpoint that OpenBot writes with the OpenAI-compatible package and whose id is a
+catalog provider with image or video models (`hasCompatibleProviderOverCatalogMedia`, for example
+`openrouter`) turns the tools off, whatever other key exists: OpenCode gives that provider's catalog
+image models the compatible settings, with the text `provider` setting, and OpenRouter refuses each
+image request with "Invalid input: expected object, received string" (#20699, #30042). A user
+OpenCode config that sets `experimental.image_generate` or `video_generate` still keeps the tools. With a catalog, the check counts a
 non-empty `*_API_KEY` variable that the catalog lists for such a provider, an `auth.json` entry or an
 active `credential` row for such a provider, a custom endpoint with a key or headers whose id is
 such a provider (`hasCustomProviderMediaKey`: the id `openai` gets the OpenAI image models of the

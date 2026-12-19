@@ -111,6 +111,7 @@ import { isPublicAddress } from "./network-address";
 import {
   openCodeAgentDefaultsEnv,
   openCodeUserConfigHasMediaSetup,
+  openCodeUserConfigSetsMediaTools,
   openCodeUserExperimental,
 } from "./opencode-agent-defaults";
 import {
@@ -119,6 +120,7 @@ import {
   clearedInheritedOpenCodeKeyEnv,
   customProviderSecretValues,
   customProvidersOn,
+  hasCompatibleProviderOverCatalogMedia,
   hasCustomProviderMediaKey,
   OPENCODE_GO_PROVIDER,
   OPENCODE_PROFILE_CONFIG,
@@ -1073,10 +1075,13 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
           const keyEnv = clearedInheritedOpenCodeKeyEnv(context.apiKey("opencode"));
           const processEnv = { ...process.env, ...agentEnvironment, ...keyEnv };
           const media = Effect.runSync(readOpenCodeMediaProviders(processEnv));
+          const endpoints = openCodeEndpoints(context)();
           const mediaSignIn =
-            hasCustomProviderMediaKey(openCodeEndpoints(context)(), media.paysForMedia) ||
-            openCodeUserConfigHasMediaSetup(processEnv, media.paysForMedia) ||
-            Effect.runSync(hasOpenCodeMediaSignIn(processEnv, media));
+            openCodeUserConfigSetsMediaTools(processEnv) ||
+            (!hasCompatibleProviderOverCatalogMedia(endpoints, media) &&
+              (hasCustomProviderMediaKey(endpoints, media.paysForMedia) ||
+                openCodeUserConfigHasMediaSetup(processEnv, media.paysForMedia) ||
+                Effect.runSync(hasOpenCodeMediaSignIn(processEnv, media))));
           return {
             ...agentEnvironment,
             ...opencodeEnv(cli),

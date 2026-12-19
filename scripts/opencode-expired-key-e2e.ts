@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { gzipSync } from "node:zlib";
 import { sourceText } from "@openbot/i18n/source";
 import type { AgentClient } from "../src/backend/agent-client";
 import type { AgentCliInfo } from "../src/backend/cli";
@@ -44,6 +45,11 @@ interface Report {
     customProviderKey: (boolean | null)[];
     textCustomProviderKey: (boolean | null)[];
     compatibleCustomProviderKey: (boolean | null)[];
+    catalogFormats: Record<string, (boolean | null)[][]>;
+    undecodableCatalog: (boolean | null)[];
+    compatibleProviderWithOtherKey: (boolean | null)[];
+    compatibleProviderWithUserSetting: (boolean | null)[];
+    compatibleProviderWithOtherUserConfig: (boolean | null)[];
     envKeyWithoutCatalog: (boolean | null)[];
     userConfigKey: (boolean | null)[];
     otherProviderKey: (boolean | null)[];
@@ -67,7 +73,20 @@ delete process.env.OPENCODE_AUTH_CONTENT;
 delete process.env.OPENCODE_DB;
 for (const name of Object.keys(process.env)) if (name.endsWith("_API_KEY")) delete process.env[name];
 
-function seedOpenCodeCatalog() {
+type CatalogFormat = "v3" | "v4" | "v5" | "v7";
+
+const SNAPSHOT_FORMATS: readonly CatalogFormat[] = ["v5", "v7"];
+
+function catalogSnapshot(body: Record<string, { env: string[]; models: Record<string, { type: string }> }>) {
+  const providers = Object.entries(body).map(([id, provider]) => ({
+    info: { id, name: id },
+    environment: provider.env,
+    models: Object.entries(provider.models).map(([model, entry]) => ({ id: model, providerID: id, ...entry })),
+  }));
+  return gzipSync(JSON.stringify(providers)).toString("base64");
+}
+
+function seedOpenCodeCatalog(format: CatalogFormat = "v3", digest = `d-${format}`, storedValue?: string) {
   const models = (type: string) => ({ m: { type } });
   const body = {
     opencode: { env: ["OPENCODE_API_KEY"], models: { ...models("chat"), image: { type: "image" } } },
@@ -76,11 +95,15 @@ function seedOpenCodeCatalog() {
     anthropic: { env: ["ANTHROPIC_API_KEY"], models: models("chat") },
     deepseek: { env: ["DEEPSEEK_API_KEY"], models: models("chat") },
   };
+  const stored = SNAPSHOT_FORMATS.includes(format)
+    ? { updatedAt: 1, digest, version: "2.5.1", base: catalogSnapshot(body) }
+    : { updatedAt: 1, digest, body: JSON.stringify(body) };
   const catalog = new DatabaseSync(join(openCodeData, "opencode.db"));
   catalog.exec("CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
+  catalog.exec("DELETE FROM kv");
   const insert = catalog.prepare("INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)");
-  insert.run("models-dev:v3:catalog", JSON.stringify({ updatedAt: 1, digest: "d1", body: JSON.stringify(body) }));
-  insert.run("models-dev:v3:catalog:meta", JSON.stringify({ updatedAt: 1, digest: "d1" }));
+  insert.run(`models-dev:${format}:catalog`, storedValue ?? JSON.stringify(stored));
+  insert.run(`models-dev:${format}:catalog:meta`, JSON.stringify({ updatedAt: 1, digest }));
   catalog.close();
 }
 
@@ -223,6 +246,77 @@ try {
     [false, false],
     "A saved OpenAI-compatible custom provider with a catalog provider id does not keep the tools: OpenCode sends its id as text in each image request (#20699).",
   );
+
+  const withKey = async (name: string, value: string) => {
+    process.env[name] = value;
+    return mediaToolsOfNewProcess().finally(() => {
+      delete process.env[name];
+    });
+  };
+  const catalogFormats: Record<string, (boolean | null)[][]> = {};
+  for (const format of ["v4", "v5", "v7"] as const) {
+    seedOpenCodeCatalog(format);
+    const imageKey = await withKey("OPENAI_API_KEY", "other-provider");
+    const textKey = await withKey("DEEPSEEK_API_KEY", "text-provider");
+    catalogFormats[format] = [imageKey, textKey];
+    assert.deepEqual(
+      catalogFormats[format],
+      [
+        [null, null],
+        [false, false],
+      ],
+      `OpenBot reads the ${format} catalog of OpenCode 2.4.5, 2.4.6 and 2.5.1: an image provider key keeps the tools, a text provider key does not (#30042).`,
+    );
+  }
+
+  seedOpenCodeCatalog("v7", "d-undecodable", JSON.stringify({ updatedAt: 1, digest: "d-undecodable", base: "x" }));
+  const undecodableCatalog = await withKey("OPENAI_API_KEY", "other-provider");
+  assert.deepEqual(
+    undecodableCatalog,
+    [false, false],
+    "A stored catalog that OpenBot cannot decode does not keep the tools for every key (#30042).",
+  );
+
+  seedOpenCodeCatalog("v7");
+  endpoints = [
+    {
+      id: "openrouter",
+      name: "OpenRouter",
+      baseUrl: "https://openrouter.ai/api/v1",
+      apiKey: "endpoint-key",
+      models: [{ id: "openai/gpt-5", name: "GPT" }],
+      headers: [],
+    },
+  ];
+  const compatibleProviderWithOtherKey = await withKey("OPENAI_API_KEY", "other-provider");
+  assert.deepEqual(
+    compatibleProviderWithOtherKey,
+    [false, false],
+    "A saved OpenAI-compatible custom provider with a catalog image provider id turns the tools off also with another image key (#30042).",
+  );
+  const settingsFolder = join(root, "config", "opencode");
+  await mkdir(settingsFolder, { recursive: true });
+  await writeFile(
+    join(settingsFolder, "opencode.json"),
+    JSON.stringify({ provider: { other: { options: { apiKey: { env: "OTHER_KEY" } } } } }),
+  );
+  const compatibleProviderWithOtherUserConfig = await mediaToolsOfNewProcess();
+  assert.deepEqual(
+    compatibleProviderWithOtherUserConfig,
+    [false, false],
+    "A user OpenCode config that OpenBot cannot decode does not bring back the tools over the custom provider rule.",
+  );
+  await writeFile(join(settingsFolder, "opencode.json"), JSON.stringify({ experimental: { image_generate: {} } }));
+  const compatibleProviderWithUserSetting = await mediaToolsOfNewProcess().finally(async () => {
+    endpoints = [];
+    await rm(join(settingsFolder, "opencode.json"), { force: true });
+  });
+  assert.deepEqual(
+    compatibleProviderWithUserSetting,
+    [null, null],
+    "The user's own OpenCode image tool setting still wins over the custom provider rule.",
+  );
+  seedOpenCodeCatalog();
 
   const withoutCatalog = new DatabaseSync(join(openCodeData, "opencode.db"));
   withoutCatalog.exec("DELETE FROM kv");
@@ -393,6 +487,11 @@ try {
     customProviderKey,
     textCustomProviderKey,
     compatibleCustomProviderKey,
+    catalogFormats,
+    undecodableCatalog,
+    compatibleProviderWithOtherKey,
+    compatibleProviderWithUserSetting,
+    compatibleProviderWithOtherUserConfig,
     envKeyWithoutCatalog,
     userConfigKey,
     otherProviderKey,
