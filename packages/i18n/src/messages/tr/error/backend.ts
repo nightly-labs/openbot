@@ -328,6 +328,8 @@ export const messages = {
   "error.backend.mcpCommandNotFound": "Böyle bir komut yok: {command}",
   "error.backend.mcpProviderLimit":
     "Bu ajan yalnızca sınırlı sayıda MCP sunucusu kullanabilir. Bu sunucuyu kullanmak için ajanın ihtiyaç duymadığı bir MCP sunucusunu kapatın.",
+  "error.backend.mcpAtlasSignInUnavailable":
+    "MongoDB Atlas, OpenBot üzerinden oturum açmaya izin vermiyor. Claude Code gibi MongoDB tarafından desteklenen bir uygulama kullanın.",
   "error.backend.mcpRegistrationRefused":
     "Oturum açma sunucusu OpenBot'u henüz bir uygulama olarak kabul etmiyor. Sebep hesabınız değil. Yerel bir MCP sunucusu gibi başka bir bağlanma yolu kullanın.",
   "error.backend.mcpRegistrationUnavailable":

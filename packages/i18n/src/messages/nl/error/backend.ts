@@ -352,6 +352,8 @@ export const messages = {
   "error.backend.mcpCommandNotFound": "Opdracht niet gevonden: {command}",
   "error.backend.mcpProviderLimit":
     "Deze agent kan maar een beperkt aantal MCP-servers gebruiken. Zet een MCP-server uit die de agent niet nodig heeft om deze server te gebruiken.",
+  "error.backend.mcpAtlasSignInUnavailable":
+    "MongoDB Atlas staat aanmelden via OpenBot niet toe. Gebruik een app die MongoDB ondersteunt, zoals Claude Code.",
   "error.backend.mcpRegistrationRefused":
     "De inlogserver accepteert OpenBot nog niet als app. Dit ligt niet aan je account. Gebruik een andere manier om te verbinden, zoals een lokale MCP-server.",
   "error.backend.mcpRegistrationUnavailable":

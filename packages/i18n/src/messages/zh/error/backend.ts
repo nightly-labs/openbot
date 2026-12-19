@@ -286,6 +286,8 @@ export const messages = {
   "error.backend.mcpCommandNotFound": "找不到命令：{command}",
   "error.backend.mcpProviderLimit":
     "此智能体只能使用有限数量的 MCP 服务器。要使用此服务器，请关闭智能体不需要的 MCP 服务器。",
+  "error.backend.mcpAtlasSignInUnavailable":
+    "MongoDB Atlas 不允许通过 OpenBot 登录。请使用 MongoDB 支持的应用，例如 Claude Code。",
   "error.backend.mcpRegistrationRefused":
     "该登录服务器暂不接受 OpenBot 作为应用。这不是你的账户的问题。请用其他方式连接，例如本地 MCP 服务器。",
   "error.backend.mcpRegistrationUnavailable":
