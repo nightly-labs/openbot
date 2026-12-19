@@ -111,6 +111,8 @@ export const messages = {
     many: "Endpoint udostępnia {count} modeli. Wybierz modele do dodania.",
     other: "Endpoint udostępnia {count} modelu. Wybierz modele do dodania.",
   },
+  "customProvider.discovery.cut":
+    "Endpoint może udostępniać więcej modeli, niż pokazuje ta lista, a wyszukiwanie znajduje tylko te. Aby dodać inny model, użyj „Dodaj model” i wpisz jego ID.",
   "customProvider.discovery.empty": "Endpoint nie udostępnia modeli. Dodaj ID modeli samodzielnie.",
   "customProvider.discovery.choose": "Wybierz modele",
   "customProvider.discovery.search": "Szukaj modeli",

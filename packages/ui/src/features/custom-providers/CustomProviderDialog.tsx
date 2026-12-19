@@ -746,7 +746,9 @@ export function CustomProviderDialog(props: CustomProviderDialogProps) {
                           }
                         >
                           <Text tone="muted" variant="caption" role="status">
-                            {t("customProvider.discovery.found", { count: models().length })}
+                            {models().length >= PROVIDER_DETECTION_LIMITS.models
+                              ? t("customProvider.discovery.cut")
+                              : t("customProvider.discovery.found", { count: models().length })}
                           </Text>
                           <Show when={unlisted().length > 0 ? unlisted() : undefined}>
                             {(ids) => (

@@ -110,6 +110,8 @@ export const messages = {
     one: "Het endpoint toont {count} model. Kies de modellen om toe te voegen.",
     other: "Het endpoint toont {count} modellen. Kies de modellen om toe te voegen.",
   },
+  "customProvider.discovery.cut":
+    "Het endpoint toont mogelijk meer modellen dan deze lijst, en zoeken vindt alleen deze. Gebruik “Model toevoegen” en typ de ID om een ander model toe te voegen.",
   "customProvider.discovery.empty": "Het endpoint toont geen modellen. Voeg de model-ID’s zelf toe.",
   "customProvider.discovery.choose": "Modellen kiezen",
   "customProvider.discovery.search": "Modellen zoeken",

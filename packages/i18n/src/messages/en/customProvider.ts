@@ -110,6 +110,8 @@ export const messages = defineMessages("customProvider", {
     one: "The endpoint lists {count} model. Select the models to add.",
     other: "The endpoint lists {count} models. Select the models to add.",
   },
+  "customProvider.discovery.cut":
+    "The endpoint may list more models than this list shows, and search finds only these. To add another model, use “Add model” and type its ID.",
   "customProvider.discovery.empty": "The endpoint lists no models. Add the model IDs yourself.",
   "customProvider.discovery.choose": "Choose models",
   "customProvider.discovery.search": "Search models",

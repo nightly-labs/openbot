@@ -102,6 +102,8 @@ export const messages = {
   "customProvider.discovery.refresh": "ค้นหาอีกครั้ง",
   "customProvider.discovery.loading": "กำลังขอรายการโมเดลจาก {url}",
   "customProvider.discovery.found": { other: "ปลายทางมี {count} โมเดล เลือกโมเดลที่จะเพิ่ม" },
+  "customProvider.discovery.cut":
+    "ปลายทางอาจมีโมเดลมากกว่าที่แสดงในรายการนี้ และการค้นหาจะพบเฉพาะโมเดลในรายการนี้ หากต้องการเพิ่มโมเดลอื่น ให้ใช้ “เพิ่มโมเดล” แล้วพิมพ์ ID ของโมเดล",
   "customProvider.discovery.empty": "ปลายทางไม่มีโมเดลในรายการ เพิ่ม ID โมเดลด้วยตัวเอง",
   "customProvider.discovery.choose": "เลือกโมเดล",
   "customProvider.discovery.search": "ค้นหาโมเดล",

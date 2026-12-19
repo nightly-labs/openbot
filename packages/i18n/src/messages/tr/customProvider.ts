@@ -111,6 +111,8 @@ export const messages = {
     one: "Uç noktada {count} model listelenmiş. Eklemek istediğiniz modelleri seçin.",
     other: "Uç noktada {count} model listelenmiş. Eklemek istediğiniz modelleri seçin.",
   },
+  "customProvider.discovery.cut":
+    "Uç nokta bu listede gösterilenden daha fazla model listeliyor olabilir ve arama yalnızca bunları bulur. Başka bir model eklemek için “Yeni model ekle” düğmesini kullanın ve kimliğini yazın.",
   "customProvider.discovery.empty": "Uç nokta hiç model listelemiyor. Model kimliklerini kendiniz ekleyin.",
 
   "customProvider.discovery.choose": "Modelleri seç",
