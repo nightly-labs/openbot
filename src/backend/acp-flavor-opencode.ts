@@ -114,13 +114,15 @@ export function isOpenCodeInternalFailure(error: unknown): boolean {
 }
 
 const OPENCODE_STORAGE_FAILURE = /\bFailed to execute statement\b|\bdatabase is locked\b/u;
+const OPENCODE_CREDENTIALS_REJECTED =
+  /invalid api key|api key not valid|unauthori[sz]ed|token refresh failed|authentication failed/i;
 
-function isOpenCodeStorageFailure(error: unknown): boolean {
+function isOpenCodeStorageFailure(error: unknown, pattern = OPENCODE_STORAGE_FAILURE): boolean {
   if (!(error instanceof RequestError) || error.code !== -32603) return false;
   const data = isRecord(error.data) ? error.data : {};
   if (data.errorName !== undefined && data.errorName !== "unknown") return false;
-  if (OPENCODE_STORAGE_FAILURE.test(error.message)) return true;
-  return typeof data.details === "string" && OPENCODE_STORAGE_FAILURE.test(data.details);
+  if (pattern.test(error.message)) return true;
+  return typeof data.details === "string" && pattern.test(data.details);
 }
 
 function isOpenCodeEventTooLarge(error: unknown): boolean {
@@ -366,7 +368,7 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
       savedKeyShadowed,
     );
     if (authRequired) return authRequired;
-    if (/invalid api key|api key not valid|unauthori[sz]ed|token refresh failed|authentication failed/i.test(detail))
+    if (OPENCODE_CREDENTIALS_REJECTED.test(detail))
       return sourceText("error.provider.opencodeCredentialsRejected", {
         detail: shownFailureDetail(detail.replace(/^RequestError:\s*Internal error:\s*/u, "")),
       });
@@ -390,6 +392,16 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
   textToolCallFailure: (answer) =>
     TEXT_TOOL_CALL_ENDING.test(answer) ? sourceText("error.provider.opencodeToolCallsAsText") : null,
   stillStarting: isOpenCodeStarting,
+  retryableSessionSetupFailure: (error, detail) => {
+    if (OPENCODE_CREDENTIALS_REJECTED.test(detail)) return null;
+    if (isOpenCodeStorageFailure(error, /\bdatabase is locked\b/u))
+      return sourceText("error.provider.opencodeStorageFailure");
+    if (!isOpenCodeInternalFailure(error)) return null;
+    const cause = openCodeFailureCause(error, null);
+    return cause === null || cause === "provider_unavailable"
+      ? sourceText("error.provider.opencodeServiceFailure")
+      : null;
+  },
   restoreFailure: (error, method) => {
     if (method === "resume" && isOpenCodeStarting(error)) return "wait-for-start";
     return isOpenCodeServiceFailure(error) ? "list-sessions" : null;
