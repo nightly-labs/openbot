@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { type DynamicRecord, isDynamicRecord } from "@openbot/contracts/runtime-values";
 import type { DiscordApiErrorCode, DiscordApiRequest } from "@openbot/contracts/signal-protocol/discord-api";
+import { SLACK_BOT_SCOPES } from "@openbot/contracts/slack-app";
 import { Effect } from "effect";
 import {
   type DiscordRestRequest,
@@ -26,6 +27,7 @@ import {
   MessagingAdapterError,
   type MessagingIngress,
 } from "../src/backend/messaging/messaging-types";
+import { slackDriver } from "../src/backend/messaging/slack/slack-driver";
 import { OpenBotDatabase } from "../src/backend/openbot-database";
 import { SidebarLayoutStore } from "../src/backend/sidebar-layout-store";
 
@@ -51,7 +53,7 @@ const report: { steps: Step[]; passed: boolean; unverified: string[] } = {
   passed: false,
   unverified: [
     "Discord itself: a fake REST client answers, so Discord's own permission checks are not run.",
-    "A read of a Slack, Telegram or WhatsApp place: this check connects only Discord. Each platform uses the same check against the adapter's place list.",
+    "A local server answers Slack requests. This check does not connect to Telegram or WhatsApp.",
     "An agent turn: the check calls the tool as the tool router does, and no provider runs.",
   ],
 };
@@ -166,6 +168,46 @@ signal.handle(
 );
 const signalApi = makeDiscordApi(rest, signal);
 
+const slackChannel = "CGENERAL";
+const slackReads: URLSearchParams[] = [];
+const slackMessages = Array.from({ length: 105 }, (_, index) => ({
+  ts: `${1_700_000_000 + index}.123000`,
+  user: "U1",
+  text: index === 0 || index === 2 ? "Friday report" : `Message ${index}`,
+}));
+const slack = Bun.serve({
+  hostname: "127.0.0.1",
+  port: 0,
+  async fetch(request) {
+    const params = new URLSearchParams(await request.text());
+    switch (new URL(request.url).pathname) {
+      case "/api/auth.test":
+        return Response.json(
+          { ok: true, team_id: "T1", user_id: "UBOT", bot_id: "B1" },
+          { headers: { "x-oauth-scopes": SLACK_BOT_SCOPES.join(",") } },
+        );
+      case "/api/bots.info":
+        return Response.json({ ok: true, bot: { app_id: "A1" } });
+      case "/api/conversations.list":
+        return Response.json({ ok: true, channels: [] });
+      case "/api/conversations.info":
+        return Response.json({ ok: true, channel: { id: slackChannel, name: "general", is_member: true } });
+      case "/api/users.info":
+        return Response.json({ ok: true, user: { name: "Anna" } });
+      case "/api/conversations.history": {
+        slackReads.push(params);
+        const latest = params.get("latest");
+        const messages = slackMessages.filter(({ ts }) => !latest || Number(ts) < Number(latest)).reverse();
+        return Response.json({ ok: true, messages: messages.slice(0, Number(params.get("limit"))) });
+      }
+      case "/api/conversations.replies":
+        return Response.json({ ok: true, messages: slackMessages.slice(0, 4) });
+      default:
+        return Response.json({ ok: false, error: "unknown_method" });
+    }
+  },
+});
+
 const ingress: MessagingIngress = {
   acquire: () => () => {},
   state: () => "online",
@@ -233,7 +275,7 @@ async function boot<T>(use: (threads: MessagingThreads, mailbox: MailboxStore) =
       sidebarChatIds: () => agents.sidebarChatIds(),
     },
     credentials,
-    drivers: [discordDriver({ ingress })],
+    drivers: [discordDriver({ ingress }), slackDriver({ ingress, origin: slack.url.origin })],
     downloadsRoot: join(userData, "messaging-downloads"),
     ingress,
     sidebar,
@@ -282,11 +324,85 @@ try {
     await runCauseEffect(
       credentials.set(connection.connectionId, { guildId: GUILD, guildName: "Nightly", appId: APP }),
     );
+    const workspace = threads.store.ensureConnection("slack", "T1", "Acme");
+    threads.store.updateConnection(workspace.connectionId, { enabled: true });
+    await runCauseEffect(credentials.set(workspace.connectionId, { botToken: "test-token" }));
   });
 
   await boot(async (threads, mailbox) => {
-    const connection = threads.store.connections()[0]?.connectionId ?? "";
+    const connection = threads.store.connections().find((item) => item.platform === "discord")?.connectionId;
     assert.ok(connection, "The Discord connection is missing.");
+
+    const workspace = threads.store.connections().find((item) => item.platform === "slack")?.connectionId;
+    assert.ok(workspace, "The Slack connection is missing.");
+    const before = "2023-11-14T23:13:22.123+01:00";
+    async function readSlack(args: DynamicRecord) {
+      const count = slackReads.length;
+      const read = await call(threads, "messaging_history", { connection: workspace, place: slackChannel, ...args });
+      assert.ok(read.success, JSON.stringify(read.result));
+      assert.equal(slackReads.length, count + 1);
+      const params = slackReads[count];
+      assert.ok(params);
+      assert.equal(params.get("channel"), slackChannel);
+      assert.equal(params.get("limit"), String(args.limit));
+      assert.ok(Array.isArray(read.result.messages));
+      return { params, ids: read.result.messages.map((entry) => record(entry).id), note: String(read.result.note) };
+    }
+
+    await step("Slack reads the newest page in time order without a cutoff", async () => {
+      const read = await readSlack({ limit: 2 });
+      assert.equal(read.params.has("latest"), false);
+      assert.deepEqual(read.ids, ["1700000103.123000", "1700000104.123000"]);
+      return read.ids;
+    });
+
+    await step("Slack reads one message before the cutoff beyond the newest 100", async () => {
+      const read = await readSlack({ before, limit: 1 });
+      assert.equal(read.params.get("latest"), "1700000002.123000");
+      assert.equal(read.params.get("inclusive"), "false");
+      assert.deepEqual(read.ids, ["1700000001.123000"]);
+      return { ids: read.ids, latest: read.params.get("latest") };
+    });
+
+    await step("a Slack keyword miss gives the time for the next page", async () => {
+      const miss = await readSlack({ before, limit: 1, query: "report" });
+      assert.deepEqual(miss.ids, []);
+      const next = "2023-11-14T22:13:21.123Z";
+      assert.ok(miss.note.includes(next), miss.note);
+      const hit = await readSlack({ before: next, limit: 1, query: "report" });
+      assert.deepEqual(hit.ids, ["1700000000.123000"]);
+      const newest = await readSlack({ limit: 1, query: "report" });
+      assert.deepEqual(newest.ids, []);
+      assert.match(newest.note, /only this page/iu);
+      return { note: miss.note, ids: hit.ids };
+    });
+
+    await step("Slack filters replies before it limits the thread result", async () => {
+      const link = threads.store.ensureLink({
+        connectionId: workspace,
+        agentId: AGENT,
+        platformChannelId: slackChannel,
+        threadKey: "1700000000.123000",
+        isDirect: false,
+        title: "general",
+      });
+      async function replyIds(filters: DynamicRecord) {
+        const response = await runCauseEffect(
+          threads.tool(link, "turn", "read", "messaging_history", { scope: "conversation", limit: 1, ...filters }),
+        );
+        const result = record(JSON.parse(response.contentItems[0]?.text ?? "{}"));
+        assert.ok(response.success, JSON.stringify(result));
+        assert.ok(Array.isArray(result.messages));
+        return result.messages.map((entry) => record(entry).id);
+      }
+      const recent = await replyIds({});
+      const earlier = await replyIds({ before });
+      const matching = await replyIds({ before, query: "report" });
+      assert.deepEqual(recent, ["1700000003.123000"]);
+      assert.deepEqual(earlier, ["1700000001.123000"]);
+      assert.deepEqual(matching, ["1700000000.123000"]);
+      return { recent, earlier, matching };
+    });
 
     await step("the place list shows the channel that OpenBot can view, and not the hidden one", async () => {
       const listed = await call(threads, "messaging_list_places", { connection });
@@ -448,6 +564,7 @@ try {
   });
   report.passed = true;
 } finally {
+  await slack.stop(true);
   mkdirSync(OUT, { recursive: true });
   writeFileSync(REPORT, `${JSON.stringify(report, null, 2)}\n`);
   await rm(root, { recursive: true, force: true });

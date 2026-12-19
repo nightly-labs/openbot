@@ -4,11 +4,13 @@ import { SLACK_BOT_SCOPES } from "@openbot/contracts/slack-app";
 import { sourceText } from "@openbot/i18n/source";
 import { Deferred, Effect, Result } from "effect";
 import { causeHelpers } from "../../effect-boundary";
+import { matchesHistoryFilter } from "../messaging-history-store";
 import { mentionNames, withMentionNames } from "../messaging-mentions";
 import type { MessagingAnswerFile } from "../messaging-threads";
 import type {
   ConnectionIdentity,
   ContextEntry,
+  HistoryFilter,
   InboundFile,
   MessageBody,
   MessageTarget,
@@ -79,6 +81,7 @@ const BUTTON_ACTIONS = {
 
 class SlackAdapter implements MessagingAdapter {
   readonly platform = "slack" as const;
+  readonly searchesHistory = true;
   readonly #api: SlackWebApi;
   readonly #names = new Map<string, Deferred.Deferred<string>>();
   readonly #places = new Map<string, Deferred.Deferred<string>>();
@@ -315,11 +318,13 @@ class SlackAdapter implements MessagingAdapter {
     platformChannelId: string,
     threadKey: string | null,
     limit: number,
+    filter: HistoryFilter = {},
   ): Effect.fn.Return<RecentMessages, MessagingAdapterError> {
+    const bounds = filter.before ? { latest: (Date.parse(filter.before) / 1000).toFixed(6), inclusive: false } : {};
     const messages = threadKey
       ? yield* this.#threadReplies(platformChannelId, threadKey)
       : yield* this.#api
-          .call("conversations.history", { channel: platformChannelId, limit }, { rateLimitRetries: 0 })
+          .call("conversations.history", { channel: platformChannelId, limit, ...bounds }, { rateLimitRetries: 0 })
           .pipe(Effect.map(responseMessages));
     const kept = messages.filter(
       (message) =>
@@ -327,7 +332,21 @@ class SlackAdapter implements MessagingAdapter {
         (message.subtype === undefined || RECENT_SUBTYPES.has(String(message.subtype))) &&
         (isString(message.user) || message.bot_id !== undefined),
     );
-    return { messages: (yield* this.#entries(kept, threadKey === null)).slice(-limit) };
+    const entries = yield* this.#entries(kept, threadKey === null);
+    const hasFilter = Boolean(filter.before || filter.query);
+    const matches = hasFilter ? entries.filter((entry) => matchesHistoryFilter(entry, filter)) : entries;
+    const result = matches.slice(-limit);
+    if (!hasFilter && (threadKey || result.length === limit)) return { messages: result };
+    if (threadKey) return { messages: result, note: "Searched only the thread messages Slack returned." };
+    const oldest = messages.at(-1)?.ts;
+    const time = isString(oldest) ? new Date(Number(oldest) * 1000) : null;
+    const note = [
+      filter.query && "The keyword search covered only this page.",
+      time && Number.isFinite(time.getTime()) && `The oldest message read was at ${time.toISOString()}.`,
+    ]
+      .filter(Boolean)
+      .join(" ");
+    return { messages: result, note };
   });
 
   readonly #threadReplies = Effect.fnUntraced(function* (
