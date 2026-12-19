@@ -26,6 +26,19 @@
   color: var(--openbot-danger-text);
 }
 
+.provider-settings-accounts .ui-settings-section-header {
+  flex-wrap: wrap;
+}
+
+.provider-settings-accounts .ui-settings-section-copy {
+  flex: 1 1 12rem;
+}
+
+.provider-settings-accounts .ui-settings-section-actions {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+}
+
 .provider-settings-account.ui-item {
   align-items: flex-start;
 }
