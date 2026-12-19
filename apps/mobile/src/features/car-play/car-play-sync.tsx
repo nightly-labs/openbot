@@ -100,7 +100,7 @@ function callRunsWith(target: CarTarget): boolean {
   return sameTarget(target, request) && live?.open === true && !live.exit;
 }
 
-type CarVoiceProblem = "voiceMatch" | "unavailable";
+type CarVoiceProblem = "voiceMatch" | "replyVoice" | "unavailable";
 
 function voiceMatchOn(): boolean {
   return (
@@ -389,7 +389,8 @@ function CarPlaySession({ servers, serversReady, agents, preferences }: CarPlayS
 
   const voiceProblem = useCallback((): CarVoiceProblem | null => {
     if (!voiceMatchOn()) return "voiceMatch";
-    return speechNative && dictationRef.current && replyVoiceReady() ? null : "unavailable";
+    if (!speechNative || !dictationRef.current) return "unavailable";
+    return replyVoiceReady() ? null : "replyVoice";
   }, []);
 
   const endCall = useCallback((target: CarTarget | null) => {
@@ -421,6 +422,13 @@ function CarPlaySession({ servers, serversReady, agents, preferences }: CarPlayS
     [say, stillShown, setFlow],
   );
 
+  const replyVoiceTitles = useCallback((): string[] => {
+    const path = { section: t("mobile.settings.voice.title"), setting: t("mobile.settings.voice.engine.title") };
+    return useVoiceSettings.getState().engine === "supertonic"
+      ? [t("mobile.car.voice.needsVoiceModel", path), t("mobile.car.voice.needsVoiceModelShort")]
+      : [t("mobile.car.voice.needsReplyVoice", path), t("mobile.car.voice.needsReplyVoiceShort")];
+  }, [t]);
+
   const alertVoice = useCallback(
     (problem: CarVoiceProblem) => {
       const titles =
@@ -433,10 +441,12 @@ function CarPlaySession({ servers, serversReady, agents, preferences }: CarPlayS
               }),
               t("mobile.car.voice.needsVoiceMatchShort", { setting: t("mobile.settings.voice.carPlay.toggle") }),
             ]
-          : [t("mobile.car.voice.unavailable")];
+          : problem === "replyVoice"
+            ? replyVoiceTitles()
+            : [t("mobile.car.voice.unavailable")];
       showCarAlert({ titles, button: t("mobile.car.voice.ok") });
     },
-    [t],
+    [t, replyVoiceTitles],
   );
 
   const startTalk = useCallback(

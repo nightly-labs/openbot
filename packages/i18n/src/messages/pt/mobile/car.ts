@@ -40,6 +40,12 @@ export const messages = {
   "mobile.car.voice.needsVoiceMatch":
     "Para falar no carro, abra o OpenBot no seu telefone e ative {setting} em Ajustes > {section} > {page}.",
   "mobile.car.voice.needsVoiceMatchShort": "Ative {setting} no OpenBot do seu telefone",
+  "mobile.car.voice.needsReplyVoice":
+    "Escolha uma voz das respostas no OpenBot do seu telefone: Ajustes > {section} > {setting}.",
+  "mobile.car.voice.needsReplyVoiceShort": "Escolha uma voz no OpenBot do seu telefone",
+  "mobile.car.voice.needsVoiceModel":
+    "Baixe o modelo de voz no OpenBot do seu telefone: Ajustes > {section} > {setting}.",
+  "mobile.car.voice.needsVoiceModelShort": "Baixe o modelo de voz no OpenBot do seu telefone",
   "mobile.car.voice.ok": "OK",
   "mobile.car.action.mute": "Silenciar",
   "mobile.car.action.unmute": "Ativar",
