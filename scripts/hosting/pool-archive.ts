@@ -30,46 +30,18 @@ export const PARALLEL_PARTS = 4;
 export const PART_RETRIES = 12;
 export const SLOW_PART_BYTES_PER_SECOND = 500_000;
 export const SLOW_PART_SECONDS = 30;
+export const NEW_CONNECTION_SECONDS = 10;
 
 export const archiveScript = (machineHosting: string) => `
 set -euo pipefail
 recipient=$1 part_bytes=$2
 dir=$(mktemp -d /var/tmp/openbot-archive.XXXXXX)
 trap 'rm -rf "$dir"' EXIT
-mkdir "$dir/sending" "$dir/sent"
 cat >"$dir/urls"
-cat >"$dir/send.sh" <<'SEND'
-set -euo pipefail
-number=$1 file=$2 url=$3
-size=$(stat -c %s "$file")
-md5=$(md5sum "$file" | cut -c1-32)
-etag=$(curl -fsS --retry ${PART_RETRIES} --retry-delay 2 --retry-all-errors --speed-limit ${SLOW_PART_BYTES_PER_SECOND} --speed-time ${SLOW_PART_SECONDS} -T "$file" -D - -o /dev/null "$url" | tr -d '\\r"' | sed -n 's/^[Ee][Tt][Aa][Gg]: *//p')
-rm -f "$file"
-echo "part $number $size $md5 $etag" >"$SENT/$number"
-SEND
-cat >"$dir/part.sh" <<'PART'
-set -euo pipefail
-number=$((10#\${FILE##*.} + 1))
-url=$(sed -n "\${number}p" "$URLS")
-[ -n "$url" ] || { echo "No upload URL for part $number." >&2; exit 3; }
-cat >"$FILE"
-while [ "$(ls "$SENDING" | wc -l)" -ge "$PARALLEL" ] && [ ! -e "$FAILED" ]; do sleep 1; done
-[ ! -e "$FAILED" ] || { echo "An upload of a part failed." >&2; exit 4; }
-touch "$SENDING/$number"
-{ bash "$SEND" "$number" "$FILE" "$url" || touch "$FAILED"; rm -f "$SENDING/$number"; } </dev/null >/dev/null &
-PART
-mkfifo "$dir/sum"
-sha256sum <"$dir/sum" | cut -c1-64 >"$dir/sha256" &
-summer=$!
-export URLS="$dir/urls" SEND="$dir/send.sh" SENDING="$dir/sending" SENT="$dir/sent" FAILED="$dir/failed"
-export PARALLEL=${PARALLEL_PARTS}
-bash ${machineHosting}/move-from-boat.sh export - | age -r "$recipient" | tee "$dir/sum" |
-  split -b "$part_bytes" -d -a 5 --filter="bash $dir/part.sh" - "$dir/part."
-wait "$summer"
-while [ -n "$(ls -A "$dir/sending")" ]; do sleep 1; done
-[ ! -e "$dir/failed" ] || { echo "An upload of a part failed." >&2; exit 4; }
-cat "$dir/sent/"* | sort -n -k 2
-echo "sha256 $(cat "$dir/sha256")"
+bash ${shellWord(machineHosting)}/move-from-boat.sh export - | age -r "$recipient" |
+  python3 -I -S ${shellWord(machineHosting)}/pool-archive-upload.py "$dir/urls" ${B2_HOST} "$part_bytes" \\
+    ${PARALLEL_PARTS} ${PART_RETRIES} ${SLOW_PART_BYTES_PER_SECOND} ${SLOW_PART_SECONDS} ${NEW_CONNECTION_SECONDS} >"$dir/manifest"
+cat "$dir/manifest"
 `;
 
 export function shellWord(value: string) {
