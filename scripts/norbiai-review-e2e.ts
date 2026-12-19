@@ -743,7 +743,7 @@ function main(): void {
     check("cancel-and-supersede", "Sent SIGTERM and SIGINT and changed the PR head. No run changed GitHub.");
 
     const context = Array.from({ length: 60 }, (_, i) => `row ${i}\n`).join("");
-    const before = commit({ "a.txt": `old\nremove\n${context}last` });
+    const before = commit({ ".gitattributes": "b.txt -text\n", "a.txt": `old\nremove\n${context}last` });
     const after = commit({ "a.txt": `new\n${context}++last`, "b.txt": "first\r\nsecond\r\n" });
     const read = (index: number, parameters: JsonObject, error = "") =>
       JSON.stringify({
