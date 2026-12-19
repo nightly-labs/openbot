@@ -587,6 +587,12 @@ function latestAgentMessage(messages: readonly DynamicIslandMessageSource[]): Dy
   return undefined;
 }
 
+const RUNTIME_WORK_CREATED_AT = "";
+
+function isRuntimeWorkRow(delivery: QueueSnapshot["deliveries"][number]): boolean {
+  return delivery.createdAt === RUNTIME_WORK_CREATED_AT;
+}
+
 function queueSnapshotsFromRuntimeWork(work: readonly AgentRuntimeWorkItem[]): Record<string, QueueSnapshot> {
   const queues: Record<string, QueueSnapshot> = {};
   for (const item of work) {
@@ -604,10 +610,68 @@ function queueSnapshotsFromRuntimeWork(work: readonly AgentRuntimeWorkItem[]): R
       position: null,
       turnId: item.turnId,
       error: item.error,
-      createdAt: "",
+      createdAt: RUNTIME_WORK_CREATED_AT,
     });
   }
   return queues;
+}
+
+function feedsMainQueue(
+  item: AgentRuntimeWorkItem,
+  current: Record<string, QueueSnapshot>,
+  activeTurns: ReadonlyMap<string, string>,
+): boolean {
+  return (
+    item.status === "failed" ||
+    (item.turnId !== null && item.turnId === activeTurns.get(item.agentId)) ||
+    current[item.agentId]?.deliveries.some((delivery) => delivery.id === item.id && !isRuntimeWorkRow(delivery)) ===
+      true
+  );
+}
+
+export function splitSeededQueues(
+  queues: Record<string, QueueSnapshot>,
+  activeTurns: Record<string, string | null>,
+): { main: Record<string, QueueSnapshot>; outside: Record<string, QueueSnapshot> } {
+  const main: Record<string, QueueSnapshot> = {};
+  const outside: Record<string, QueueSnapshot> = {};
+  for (const [agentId, queue] of Object.entries(queues)) {
+    const feedsMain = (delivery: QueueSnapshot["deliveries"][number]) =>
+      !isRuntimeWorkRow(delivery) ||
+      delivery.status === "failed" ||
+      (delivery.turnId !== null && delivery.turnId === activeTurns[agentId]);
+    const other = queue.deliveries.filter((delivery) => !feedsMain(delivery));
+    main[agentId] = other.length === 0 ? queue : { ...queue, deliveries: queue.deliveries.filter(feedsMain) };
+    if (other.length > 0) outside[agentId] = { agentId, deliveries: other };
+  }
+  return { main, outside };
+}
+
+export function runtimeWorkOutsideMainQueues(
+  current: Record<string, QueueSnapshot>,
+  work: readonly AgentRuntimeWorkItem[],
+  activeTurns: ReadonlyMap<string, string>,
+): Record<string, QueueSnapshot> {
+  return queueSnapshotsFromRuntimeWork(work.filter((item) => !feedsMainQueue(item, current, activeTurns)));
+}
+
+export function withRuntimeWorkOutsideMainQueues(
+  queues: Record<string, QueueSnapshot>,
+  outside: Record<string, QueueSnapshot>,
+): Record<string, QueueSnapshot> {
+  if (Object.keys(outside).length === 0) return queues;
+  const merged = { ...queues };
+  for (const [agentId, extra] of Object.entries(outside)) {
+    const queue = queues[agentId];
+    if (!queue) {
+      merged[agentId] = extra;
+      continue;
+    }
+    const known = new Set(queue.deliveries.map((delivery) => delivery.id));
+    const added = extra.deliveries.filter((delivery) => !known.has(delivery.id));
+    if (added.length > 0) merged[agentId] = { ...queue, deliveries: [...queue.deliveries, ...added] };
+  }
+  return merged;
 }
 
 export function reconcileQueuesWithRuntimeWork(
@@ -615,7 +679,7 @@ export function reconcileQueuesWithRuntimeWork(
   work: readonly AgentRuntimeWorkItem[],
   activeTurns: ReadonlyMap<string, string>,
 ): Record<string, QueueSnapshot> {
-  const runtime = queueSnapshotsFromRuntimeWork(work);
+  const runtime = queueSnapshotsFromRuntimeWork(work.filter((item) => feedsMainQueue(item, current, activeTurns)));
   const queues: Record<string, QueueSnapshot> = {};
   for (const agentId of new Set([...Object.keys(current), ...Object.keys(runtime)])) {
     const existing = current[agentId] ?? runtime[agentId];

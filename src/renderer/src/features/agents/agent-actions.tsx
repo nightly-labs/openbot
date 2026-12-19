@@ -64,7 +64,7 @@ const AgentActions = createSimpleContext({
     } = useAgents();
     const { initializeConversation, removeConversation } = useConversation();
     const threads = useAgentThreads();
-    const { setActiveTurns, setFailedTurns, setQueues, setPendingPrompts } = useTurns();
+    const { setActiveTurns, setFailedTurns, setQueues, setRuntimeWorkOutsideMain, setPendingPrompts } = useTurns();
     const { sidebarLayout, setSidebarLayout, applySidebarLayoutAction, removePinnedSidebarItemEverywhere } =
       useSidebar();
     const { selectAgent, openCreatedAgent } = useNavigation();
@@ -286,6 +286,7 @@ const AgentActions = createSimpleContext({
         setActiveTurns((current) => withoutAgent(current, agentId));
         setFailedTurns((current) => withoutAgent(current, agentId));
         setQueues((current) => withoutAgent(current, agentId));
+        setRuntimeWorkOutsideMain((current) => withoutAgent(current, agentId));
         setPendingPrompts((current) => withoutAttention(current, (event) => attentionAgentId(event) === agentId));
       }
 

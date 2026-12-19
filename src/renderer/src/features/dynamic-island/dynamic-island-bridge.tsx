@@ -31,7 +31,7 @@ export function DynamicIslandBridge() {
   const { agentList, userHiddenAgentIds, appendUiError } = useAgents();
   const {
     activeTurns,
-    queues,
+    agentWideQueues,
     pendingPrompts,
     setPendingPrompts,
     setSubmittedPromptRequests,
@@ -55,7 +55,7 @@ export function DynamicIslandBridge() {
         agents: agentList(),
         hiddenAgentIds: userHiddenAgentIds(),
         activeTurns: activeTurns(),
-        queues: queues(),
+        queues: agentWideQueues(),
         unreadReplies: unreadReplies(),
         unreadMessageIds: Object.fromEntries(
           Object.entries(conversations).map(([agentId, conversation]) => [
