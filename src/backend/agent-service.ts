@@ -2003,6 +2003,8 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         isRoutineThread: (threadId) => this.#tasks.isRoutineThreadId(threadId),
         executionThreads: () => [...this.channels.store.executionThreads(), ...this.messaging.store.executionThreads()],
         taskThreads: () => this.#tasks.executionThreads(),
+        recoverTaskTurn: (threadId, turnId, outcome, startedAt) =>
+          this.#tasks.recoverTurn(threadId, turnId, outcome, startedAt),
         deliveryThreadId: (deliveryId) => this.#deliveryThreadId(deliveryId),
         recoverRoutineReport: (deliveryId) => this.#recoverRoutineReport(deliveryId),
         deliverySettled: (deliveryId, terminal) => this.messaging.deliverySettled(deliveryId, terminal),
