@@ -18,11 +18,13 @@ import {
   type ClientComputerPresence,
   type ClientComputerResult,
 } from "@openbot/contracts/team-protocol/client-computer-v1";
+import { sourceText } from "@openbot/i18n/source";
 import { Effect, Fiber, Semaphore } from "effect";
 import { ClientComputerFailed } from "../backend/agent/client-computer-tools";
 import type { RemoteComputerUse, RemoteComputerUseAgent } from "./client-computer-use";
 
 const PRESENCE_REFRESH_MS = 30_000;
+const CONNECTION_CHECK_MS = 10_000;
 const TEXT_LIMIT_BYTES = 150_000;
 const OUTPUT_HEAD_BYTES = 70_000;
 const OUTPUT_TAIL_BYTES = 70_000;
@@ -59,6 +61,7 @@ export interface ClientComputerServers {
   computerName(): string;
   renameComputer(name: string): Effect.Effect<void, Error>;
   sharedServerIds(): readonly string[];
+  connection(serverId: string): { connectionSequence: number; capabilitiesPending: boolean };
   access(serverId: string): ClientComputerAccess | null;
   computerUseHost(serverId: string): boolean;
   serverName(serverId: string): string;
@@ -80,6 +83,10 @@ interface ShellCommand {
 
 function failed(code: ClientComputerFailed["code"], message: string): ClientComputerFailed {
   return new ClientComputerFailed({ code, message: message.slice(0, CLIENT_COMPUTER_LIMITS.error) });
+}
+
+function connectionUnavailable(): ClientComputerFailed {
+  return failed("failed", sourceText("error.remote.serverNotLoaded"));
 }
 
 function errorCode(cause: unknown): string | undefined {
@@ -441,7 +448,9 @@ export class ClientComputerClient {
   readonly #device: ClientComputerDevice;
   readonly #machine: ClientComputerMachine;
   readonly #computerUse: RemoteComputerUse | null;
-  readonly #sent = new Map<string, string>();
+  readonly #sent = new Map<string, { connectionSequence: number; body: string | null }>();
+  readonly #posting = new Map<string, Fiber.Fiber<void>>();
+  readonly #waiting = new Set<() => void>();
   readonly #allowed = new Map<string, Set<string>>();
   readonly #running = new Map<string, { serverId: string; fiber: Fiber.Fiber<void> }>();
   readonly #approvalTurn = Semaphore.makeUnsafe(1);
@@ -464,6 +473,7 @@ export class ClientComputerClient {
 
   readonly reconcile = (): void => {
     this.#announce(false);
+    for (const check of [...this.#waiting]) check();
   };
 
   readonly receive = (serverId: string, event: ClientComputerEvent): void => {
@@ -486,8 +496,7 @@ export class ClientComputerClient {
     this.#disposed = true;
     clearInterval(this.#refresh);
     for (const key of [...this.#running.keys()]) this.#interrupt(key);
-    for (const serverId of this.#sent.keys())
-      Effect.runFork(this.#post(serverId, CLIENT_COMPUTER_ROUTES.presence, { sharing: false }));
+    for (const serverId of this.#sent.keys()) this.#postPresence(serverId, { sharing: false });
     this.#sent.clear();
   }
 
@@ -520,23 +529,18 @@ export class ClientComputerClient {
     if (this.#disposed) return;
     const shared = new Set(this.#servers.sharedServerIds());
     for (const serverId of shared) {
+      const { connectionSequence, capabilitiesPending } = this.#servers.connection(serverId);
+      if (capabilitiesPending) continue;
       const access = this.#servers.access(serverId);
       const computer = access === null ? null : this.#info(serverId, access);
       if (computer === null) continue;
       const presence: ClientComputerPresence = { sharing: true, computer };
       const body = JSON.stringify(presence);
-      if (!refresh && this.#sent.get(serverId) === body) continue;
+      const previous = this.#sent.get(serverId);
+      if (!refresh && previous?.connectionSequence === connectionSequence && previous.body === body) continue;
       if (access === "full") this.#allowed.delete(serverId);
-      this.#sent.set(serverId, body);
-      Effect.runFork(
-        this.#post(serverId, CLIENT_COMPUTER_ROUTES.presence, presence).pipe(
-          Effect.tap((sent) =>
-            Effect.sync(() => {
-              if (!sent && this.#sent.get(serverId) === body) this.#sent.delete(serverId);
-            }),
-          ),
-        ),
-      );
+      this.#sent.set(serverId, { connectionSequence, body });
+      this.#postPresence(serverId, presence);
     }
     const known = [
       ...this.#sent.keys(),
@@ -547,8 +551,25 @@ export class ClientComputerClient {
       if (shared.has(serverId)) continue;
       this.#sent.delete(serverId);
       this.#stopSharing(serverId);
-      Effect.runFork(this.#post(serverId, CLIENT_COMPUTER_ROUTES.presence, { sharing: false }));
+      this.#postPresence(serverId, { sharing: false });
     }
+  }
+
+  #postPresence(serverId: string, presence: ClientComputerPresence): void {
+    const previous = this.#posting.get(serverId);
+    const entry = this.#sent.get(serverId);
+    const fiber = Effect.runFork(
+      Effect.gen({ self: this }, function* () {
+        if (previous) yield* Fiber.await(previous);
+        if (presence.sharing && (this.#sent.get(serverId) !== entry || this.#servers.access(serverId) === null)) return;
+        const sent = yield* this.#post(serverId, CLIENT_COMPUTER_ROUTES.presence, presence);
+        if (!sent && presence.sharing && entry && this.#sent.get(serverId) === entry) entry.body = null;
+      }),
+    );
+    this.#posting.set(serverId, fiber);
+    fiber.addObserver(() => {
+      if (this.#posting.get(serverId) === fiber) this.#posting.delete(serverId);
+    });
   }
 
   #stopSharing(serverId: string): void {
@@ -574,14 +595,47 @@ export class ClientComputerClient {
     );
   }
 
+  #waitForConnection(serverId: string, sequence: number, deadline: number) {
+    const expires = Math.min(deadline, Date.now() + CONNECTION_CHECK_MS);
+    const unavailable = () => Effect.fail(connectionUnavailable());
+    return Effect.callback<void, ClientComputerFailed>((resume) => {
+      const check = () => {
+        const current = this.#servers.connection(serverId);
+        if (current.connectionSequence === sequence && current.capabilitiesPending) return;
+        this.#waiting.delete(check);
+        if (current.connectionSequence !== sequence || Date.now() >= expires || this.#servers.access(serverId) === null)
+          resume(unavailable());
+        else resume(Effect.void);
+      };
+      this.#waiting.add(check);
+      check();
+      return Effect.sync(() => {
+        this.#waiting.delete(check);
+      });
+    }).pipe(Effect.timeoutOrElse({ duration: Math.max(0, expires - Date.now()), orElse: unavailable }));
+  }
+
+  #checkAccess(serverId: string, sequence: number): Effect.Effect<void, ClientComputerFailed> {
+    const current = this.#servers.connection(serverId);
+    if (current.connectionSequence !== sequence || current.capabilitiesPending)
+      return Effect.fail(connectionUnavailable());
+    if (this.#servers.access(serverId) === null) return Effect.fail(failed("not-shared", ""));
+    return Effect.void;
+  }
+
   #answer(
     serverId: string,
     event: ClientComputerCommandEvent,
     deadline: number,
   ): Effect.Effect<ClientComputerResult, ClientComputerFailed> {
     const self = this;
+    const { connectionSequence, capabilitiesPending } = this.#servers.connection(serverId);
     return Effect.gen(function* () {
-      if (self.#servers.access(serverId) === null) return yield* failed("not-shared", "");
+      if (capabilitiesPending) {
+        if (!self.#servers.sharedServerIds().includes(serverId)) return yield* failed("not-shared", "");
+        yield* self.#waitForConnection(serverId, connectionSequence, deadline);
+      }
+      yield* self.#checkAccess(serverId, connectionSequence);
       const command = event.command;
       if (command.kind === "computer_tools") {
         const computerUse = yield* self.#computerUseFor(serverId);
@@ -593,11 +647,11 @@ export class ClientComputerClient {
         const refused = computerUse.refusal(agent, command.tool);
         if (refused !== null) return yield* refused;
         yield* self.#approve(serverId, event, deadline);
-        if (self.#servers.access(serverId) === null) return yield* failed("not-shared", "");
+        yield* self.#checkAccess(serverId, connectionSequence);
         return yield* computerUse.call(agent, command.tool, command.arguments);
       }
       yield* self.#approve(serverId, event, deadline);
-      if (self.#servers.access(serverId) === null) return yield* failed("not-shared", "");
+      yield* self.#checkAccess(serverId, connectionSequence);
       if (command.kind === "rename") return yield* self.#rename(command.name);
       return yield* runClientComputerCommand(self.#machine, self.#device, command);
     });

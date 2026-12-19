@@ -605,14 +605,17 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
         this.#connectTrace?.hostedStart(serverId, Math.max(0, Date.now() - hostedStartAt));
       this.#clearHostedStart(serverId);
       this.#hostedStartExpired.delete(serverId);
-      this.#connections.markConnected(serverId);
+      this.#markConnected(serverId);
       const server = this.#store.find(serverId);
       const capabilityRead = server ? this.#connections.startCapabilityRead(serverId) : null;
       this.#emitChanged();
       this.#background(
         this.#owned(
           Effect.gen({ self: this }, function* () {
-            if (server && capabilityRead !== null) yield* this.#readCapabilities(server, capabilityRead);
+            if (server && capabilityRead !== null) {
+              yield* this.#readCapabilities(server, capabilityRead);
+              if (this.#connections.statusFor(serverId).connectionSequence !== capabilityRead) return;
+            }
             this.#connectTrace?.mark(serverId, "compatibility");
             if (this.#webrtcTransport?.isConnected(serverId)) this.#syncOnline(serverId, initialSyncAccepted);
             if (capabilityRead === null) this.#emitChanged();
@@ -1214,8 +1217,10 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
 
   computerAccess(serverId: string): ComputerAccessSetting | null {
     if (serverId === LOCAL_SERVER_ID || !this.#store.find(serverId)) return null;
-    if (!this.supportsCapability(serverId, CLIENT_COMPUTER_CAPABILITY)) return null;
     const access = this.#store.computerSharing(serverId);
+    if (this.#connections.statusFor(serverId).capabilitiesPending) {
+      if (access === null) return null;
+    } else if (!this.supportsCapability(serverId, CLIENT_COMPUTER_CAPABILITY)) return null;
     return { sharing: access !== null, access: access ?? "ask", name: this.computerName() };
   }
 
@@ -1241,13 +1246,25 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
   ).bind(this);
 
   sharedComputerServerIds(): string[] {
-    return this.#store
-      .sharedComputerServerIds()
-      .filter((serverId) => this.supportsCapability(serverId, CLIENT_COMPUTER_CAPABILITY));
+    return this.#store.sharedComputerServerIds();
+  }
+
+  computerSharingConnection(serverId: string) {
+    const { connectionSequence, capabilitiesPending } = this.#connections.statusFor(serverId);
+    return { connectionSequence, capabilitiesPending };
   }
 
   computerSharingAccess(serverId: string): ClientComputerAccess | null {
-    return this.computerAccess(serverId)?.sharing ? this.#store.computerSharing(serverId) : null;
+    const server = this.#store.find(serverId);
+    if (!server || serverId === LOCAL_SERVER_ID) return null;
+    const status = this.#connections.statusFor(serverId);
+    if (status.capabilitiesPending || !this.supportsCapability(serverId, CLIENT_COMPUTER_CAPABILITY)) return null;
+    if (
+      server.transport === "webrtc-v2" &&
+      (status.state !== "online" || !this.#connections.compatibilityConfirmed(serverId))
+    )
+      return null;
+    return this.#store.computerSharing(serverId);
   }
 
   readonly setComputerAccess = Effect.fn("RemoteManager.setComputerAccess")(
@@ -1256,7 +1273,10 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
       serverId: string,
       setting: ComputerAccessSetting,
     ): Effect.fn.Return<void, RemoteWorkflowError, RemoteRequest> {
-      if (this.computerAccess(serverId) === null)
+      if (
+        this.computerAccess(serverId) === null ||
+        (setting.sharing && this.#connections.statusFor(serverId).capabilitiesPending)
+      )
         return yield* new RemoteWorkflowError({ cause: new Error(sourceText("error.team.clientComputerUnsupported")) });
       yield* this.#store.setComputerSharing(serverId, setting.sharing ? setting.access : null);
       if (setting.name !== this.computerName()) yield* this.renameComputer(setting.name);
@@ -1790,10 +1810,8 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
           yield* transport.retry(serverId);
           if (this.#connections.stateFor(serverId) === "connecting" && transport.isConnected(serverId)) {
             const hostRestart = this.#connections.hostRestartFor(serverId);
-            const compatibility = this.#connections.compatibilityFor(serverId);
-            this.#connections.markConnected(serverId);
+            this.#markConnected(serverId, true);
             this.#connections.setHostRestart(serverId, hostRestart);
-            if (compatibility) this.#connections.setCompatibility(serverId, compatibility);
             const capabilityRead = this.#connections.startCapabilityRead(serverId);
             this.#emitChanged();
             this.#background(this.#owned(this.#readCapabilities(server, capabilityRead)));
@@ -3321,6 +3339,11 @@ export class RemoteServerManager extends EventEmitter<RemoteServerEvents> {
         ),
       ),
     );
+  }
+
+  #markConnected(serverId: string, retainCompatibility = false): void {
+    if (this.#connections.statusFor(serverId).capabilitiesPending) this.#client.invalidateCompatibilityRead(serverId);
+    this.#connections.markConnected(serverId, retainCompatibility);
   }
 
   #readCapabilities(server: StoredRemoteServerView, capabilityRead: number): Effect.Effect<void> {

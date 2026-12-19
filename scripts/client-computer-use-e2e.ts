@@ -106,6 +106,7 @@ async function main() {
       computerName: () => "bob-mac",
       renameComputer: () => Effect.void,
       sharedServerIds: () => (settings.sharing ? [SERVER_ID] : []),
+      connection: () => ({ connectionSequence: 1, capabilitiesPending: false }),
       access: (serverId) => (serverId === SERVER_ID && settings.sharing ? settings.access : null),
       computerUseHost: () => settings.hostHasComputerUse,
       serverName: () => "Team VPS",

@@ -5227,6 +5227,7 @@ export async function createApplicationServices({
       computerName: () => remoteServers.computerName(),
       renameComputer: (name) => remoteServers.renameComputer(name),
       sharedServerIds: () => remoteServers.sharedComputerServerIds(),
+      connection: (serverId) => remoteServers.computerSharingConnection(serverId),
       computerUseHost: (serverId) => remoteServers.supportsCapability(serverId, CLIENT_COMPUTER_USE_CAPABILITY),
       access: (serverId) => remoteServers.computerSharingAccess(serverId),
       serverName: (serverId) => remoteServers.list().find((server) => server.id === serverId)?.name ?? serverId,

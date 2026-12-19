@@ -18,6 +18,7 @@ export interface RemoteServerConnectionsOptions {
 interface MutableStatus {
   state: ServerSummary["state"];
   compatibility: ServerCompatibility | null;
+  compatibilityConfirmed: boolean;
   issue: ServerConnectionIssue | null;
   connectionSequence: number;
   capabilitiesPending: boolean;
@@ -117,7 +118,13 @@ export class RemoteServerConnections {
   }
 
   setCompatibility(serverId: string, compatibility: ServerCompatibility): void {
-    this.#mutable(serverId).compatibility = compatibility;
+    const status = this.#mutable(serverId);
+    status.compatibility = compatibility;
+    status.compatibilityConfirmed = compatibility.negotiatedProtocol !== null;
+  }
+
+  compatibilityConfirmed(serverId: string): boolean {
+    return this.#statuses.get(serverId)?.compatibilityConfirmed === true;
   }
 
   startCheckingCompatibility(serverId: string): void {
@@ -133,10 +140,11 @@ export class RemoteServerConnections {
     if (status.issue === issue) status.issue = null;
   }
 
-  markConnected(serverId: string): void {
+  markConnected(serverId: string, retainCompatibility = false): void {
     const status = this.#mutable(serverId);
     status.state = "online";
-    status.compatibility = null;
+    if (!retainCompatibility) status.compatibility = null;
+    status.compatibilityConfirmed = false;
     status.issue = null;
     status.hostRestart = null;
     status.hostedSleep = null;
@@ -199,6 +207,7 @@ export class RemoteServerConnections {
       };
       changed ||= !sameCompatibility(status.compatibility, compatibility);
       status.compatibility = compatibility;
+      status.compatibilityConfirmed = false;
     }
     if (outcome.issue) {
       changed ||= !sameIssue(status.issue, outcome.issue);
@@ -219,6 +228,7 @@ export class RemoteServerConnections {
     const status: MutableStatus = {
       state: "offline",
       compatibility: null,
+      compatibilityConfirmed: false,
       issue: null,
       connectionSequence: 0,
       capabilitiesPending: false,

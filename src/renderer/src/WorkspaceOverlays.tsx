@@ -1119,10 +1119,12 @@ function ServerSettings() {
               : undefined
           }
           computerAccess={
-            server().kind === "remote" && serverSupportsCapability(server(), CLIENT_COMPUTER_CAPABILITY)
+            server().kind === "remote" &&
+            (server().capabilitiesPending || serverSupportsCapability(server(), CLIENT_COMPUTER_CAPABILITY))
               ? {
                   calls: window.openbot.agent,
                   onServersChanged: window.openbot.servers.onEvent,
+                  checking: server().capabilitiesPending === true,
                   computerUse: serverSupportsCapability(server(), CLIENT_COMPUTER_USE_CAPABILITY),
                 }
               : undefined

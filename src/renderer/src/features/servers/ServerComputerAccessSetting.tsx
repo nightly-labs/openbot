@@ -29,6 +29,7 @@ export interface ServerComputerAccessOptions {
   calls: ServerComputerAccessCalls;
   onServersChanged: OpenBotDesktopApi["servers"]["onEvent"];
   computerUse: boolean;
+  checking?: boolean;
 }
 
 const ACCESS_LABEL = {
@@ -98,6 +99,7 @@ export function ServerComputerAccessSetting(
   }
 
   function rename(current: ComputerAccessSetting, input: HTMLInputElement): void {
+    if (props.checking) return;
     const name = input.value.trim();
     if (name === current.name) return;
     input.value = name || current.name;
@@ -127,7 +129,7 @@ export function ServerComputerAccessSetting(
                 <ItemActions>
                   <Switch
                     checked={current().sharing}
-                    disabled={props.disabled}
+                    disabled={props.disabled || (props.checking === true && !current().sharing)}
                     onChange={(sharing) => save({ ...current(), sharing })}
                     aria-labelledby="server-settings-computer-access-label"
                   />
@@ -153,7 +155,7 @@ export function ServerComputerAccessSetting(
                     class="settings-modal-select"
                     options={[...CLIENT_COMPUTER_ACCESS]}
                     value={current().access}
-                    disabled={props.disabled}
+                    disabled={props.disabled || props.checking === true}
                     placement="bottom-end"
                     onChange={(access) => {
                       if (access !== null && access !== current().access) save({ ...current(), access });
@@ -185,7 +187,7 @@ export function ServerComputerAccessSetting(
                     size="sm"
                     maxlength={CLIENT_COMPUTER_LIMITS.name}
                     value={current().name}
-                    disabled={props.disabled}
+                    disabled={props.disabled || props.checking === true}
                     aria-labelledby="server-settings-computer-name-label"
                     aria-describedby="server-settings-computer-name-description"
                     onBlur={(event) => rename(current(), event.currentTarget)}

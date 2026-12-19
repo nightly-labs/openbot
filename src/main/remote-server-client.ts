@@ -298,6 +298,10 @@ export class RemoteServerClient {
     };
   }
 
+  invalidateCompatibilityRead(serverId: string): void {
+    this.#compatibilityRequests.delete(serverId);
+  }
+
   readonly ensureCompatibility = Effect.fn("RemoteClient.ensureCompatibility")(function* (
     this: RemoteServerClient,
     server: StoredRemoteServerView,
@@ -338,11 +342,22 @@ export class RemoteServerClient {
     const request = Deferred.makeUnsafe<ServerCompatibility, RemoteWorkflowError>();
     this.#compatibilityRequests.set(server.id, request);
     return yield* Effect.gen({ self: this }, function* () {
-      const compatibility = yield* server.transport === "webrtc-v2"
-        ? this.#negotiateWebRtcCompatibilityEffect(server.id)
-        : this.negotiateCompatibility(server.apiUrl);
-      if (compatibility.capabilities.includes(SERVER_SAFE_MODE_CAPABILITY))
-        return yield* this.#serverSafeModeError(server, compatibility);
+      const negotiated = yield* (
+        server.transport === "webrtc-v2"
+          ? this.#negotiateWebRtcCompatibilityEffect(server.id)
+          : this.negotiateCompatibility(server.apiUrl)
+      ).pipe(
+        Effect.flatMap((compatibility) =>
+          compatibility.capabilities.includes(SERVER_SAFE_MODE_CAPABILITY)
+            ? this.#serverSafeModeError(server, compatibility)
+            : Effect.succeed(compatibility),
+        ),
+        Effect.result,
+      );
+      if (this.#compatibilityRequests.get(server.id) !== request)
+        return yield* new RemoteWorkflowError({ cause: new Error(sourceText("error.remote.connectionReplaced")) });
+      if (Result.isFailure(negotiated)) return yield* negotiated.failure;
+      const compatibility = negotiated.success;
       this.#connections.setCompatibility(server.id, compatibility);
       this.#connections.clearStaleIssue(server.id, issueAtStart);
       return compatibility;
