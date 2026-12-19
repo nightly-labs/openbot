@@ -102,5 +102,6 @@ export const messages = {
   "usage.savings.apiKey": "คีย์ API",
   "usage.savings.planPrice": "{plan} · {price}/เดือน",
   "usage.savings.planSelect": "แพ็กเกจ {provider}",
+  "usage.savings.planNone": "เลือกแพ็กเกจของคุณ",
   "usage.savings.hide": "ซ่อนการประหยัด",
 } as const satisfies PartialTranslation<typeof source>;

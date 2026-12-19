@@ -108,5 +108,6 @@ export const messages = {
   "usage.savings.apiKey": "מפתח API",
   "usage.savings.planPrice": "{plan} · {price}/חודש",
   "usage.savings.planSelect": "מנוי {provider}",
+  "usage.savings.planNone": "בחרו מנוי",
   "usage.savings.hide": "הסתרת החיסכון",
 } as const satisfies PartialTranslation<typeof source>;

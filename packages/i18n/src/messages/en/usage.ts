@@ -103,5 +103,6 @@ export const messages = defineMessages("usage", {
   "usage.savings.apiKey": "API key",
   "usage.savings.planPrice": "{plan} · {price}/mo",
   "usage.savings.planSelect": "{provider} plan",
+  "usage.savings.planNone": "Select your plan",
   "usage.savings.hide": "Hide savings",
 });

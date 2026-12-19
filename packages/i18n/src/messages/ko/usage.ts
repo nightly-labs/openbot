@@ -105,5 +105,6 @@ export const messages = {
   "usage.savings.apiKey": "API 키",
   "usage.savings.planPrice": "{plan} · 월 {price}",
   "usage.savings.planSelect": "{provider} 요금제",
+  "usage.savings.planNone": "요금제 선택",
   "usage.savings.hide": "절약 금액 숨기기",
 } as const satisfies PartialTranslation<typeof source>;
