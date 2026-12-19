@@ -1,6 +1,6 @@
 import { createSignal } from "solid-js";
 
-export type SkillSuggestionPress = "pending" | "sent" | "saved";
+export type SkillSuggestionPress = "pending" | "sent" | "saved" | "unconfirmed";
 
 export interface SkillSuggestionPressKey {
   serverId: string;

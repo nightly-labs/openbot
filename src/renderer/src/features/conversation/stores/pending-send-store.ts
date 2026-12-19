@@ -1,6 +1,7 @@
 import type { ConversationPage } from "@openbot/contracts/ipc";
 import type { AgentMessage } from "@openbot/ui/data";
 import { currentText } from "@openbot/ui/text";
+import { errorReference } from "@openbot/user-errors";
 import { createStore } from "solid-js";
 import { formatMessageTime } from "../../../app-message-projection";
 import { composerDraftKey } from "../conversation-keys";
@@ -31,6 +32,13 @@ export interface PendingSend {
 
 export type DeliverPendingSend = (send: PendingSend) => Promise<SendMessageResult>;
 
+export type PendingSendOutcome = "sent" | "unconfirmed" | { clientMessageId: string; error: string | null };
+
+export function deliveryUncertain(error: unknown): boolean {
+  const reference = errorReference(error);
+  return !reference || !/^http\/(?!408)4[0-9]{2}(?:\/|$)/u.test(reference);
+}
+
 const RETRY_WINDOW_MS = 12 * 60 * 60 * 1000;
 
 const START_GRACE_MS = 3000;
@@ -60,7 +68,10 @@ export function pendingSendHoldsQueue(send: PendingSend): boolean {
 export function createPendingSendStore() {
   const queues = new Map<string, PendingSend[]>();
   const [sends, setSends] = createStore<Record<string, PendingSend[]>>({});
-  const deliverers = new Map<string, DeliverPendingSend>();
+  const deliverers = new Map<
+    string,
+    { deliver: DeliverPendingSend; onResult: ((outcome: PendingSendOutcome) => void) | undefined }
+  >();
 
   function publish(key: string): void {
     const queue = (queues.get(key) ?? []).map((send) => ({ ...send }));
@@ -76,18 +87,23 @@ export function createPendingSendStore() {
     const queue = queues.get(key) ?? [];
     if (queue.some((send) => send.state === "sending")) return;
     const next = queue.find(pendingSendHoldsQueue);
-    const deliver = next ? deliverers.get(next.clientMessageId) : undefined;
-    if (next?.state !== "waiting" || !deliver) return;
+    const delivery = next ? deliverers.get(next.clientMessageId) : undefined;
+    if (next?.state !== "waiting" || !delivery) return;
     next.state = "sending";
     next.error = null;
     next.errorReference = null;
     publish(key);
-    void deliver({ ...next })
+    void delivery
+      .deliver({ ...next })
       .catch((error: unknown) => {
         const { t, errorDetails } = currentText();
         const fallback = t("chat.send.failed");
         const details = errorDetails(error, fallback);
-        return { error: details.message === fallback ? null : details.message, reference: details.reference };
+        return {
+          error: details.message === fallback ? null : details.message,
+          reference: details.reference,
+          deliveryUncertain: deliveryUncertain(error),
+        };
       })
       .then((result) => {
         if (find(key, next.clientMessageId) !== next) return;
@@ -95,6 +111,7 @@ export function createPendingSendStore() {
           deliverers.delete(next.clientMessageId);
           next.state = "sent";
           next.messageId = result.messageId;
+          delivery.onResult?.("sent");
           next.starting = !next.queued;
           if (next.starting)
             window.setTimeout(() => {
@@ -106,10 +123,14 @@ export function createPendingSendStore() {
           next.state = "failed";
           next.retrySafe = false;
           next.unconfirmed = true;
+          delivery.onResult?.("unconfirmed");
         } else {
           next.state = "failed";
           next.error = result.error;
           next.errorReference = result.reference ?? null;
+          delivery.onResult?.(
+            result.deliveryUncertain ? "unconfirmed" : { clientMessageId: next.clientMessageId, error: result.error },
+          );
         }
         publish(key);
         pump(key);
@@ -121,6 +142,7 @@ export function createPendingSendStore() {
     input: Pick<PendingSend, "draft" | "text" | "retrySafe"> &
       Partial<Pick<PendingSend, "voiceRecordingDraftId" | "spoken" | "queued" | "sentDuringWelcome">>,
     deliver: DeliverPendingSend,
+    onResult?: (outcome: PendingSendOutcome) => void,
   ): void {
     const key = composerDraftKey(target);
     const send: PendingSend = {
@@ -139,7 +161,7 @@ export function createPendingSendStore() {
       error: null,
       errorReference: null,
     };
-    deliverers.set(send.clientMessageId, deliver);
+    deliverers.set(send.clientMessageId, { deliver, onResult });
     queues.set(key, [...(queues.get(key) ?? []), send]);
     if (send.queued)
       window.setTimeout(() => {

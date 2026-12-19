@@ -40,7 +40,7 @@ export function skillSuggestionOutcome(
   return turnActive ? "working" : "answered";
 }
 
-export type SkillSuggestionSaveResult = "saved" | "sent" | null;
+export type SkillSuggestionSaveResult = "saved" | "sent" | "unconfirmed" | null;
 
 export interface SkillSuggestionChatCardProps {
   messageId: string;
@@ -52,14 +52,14 @@ export interface SkillSuggestionChatCardProps {
 }
 
 export function SkillSuggestionChatCard(props: SkillSuggestionChatCardProps) {
-  const { t } = useText();
+  const { t, errorMessage } = useText();
   const press = () => skillSuggestionPress(props.pressKey);
   const state = () => {
     if (props.outcome === "saved" || press() === "saved") return "connected";
     if (press() === "pending" || (press() === "sent" && props.outcome === "working")) return "busy";
     return "available";
   };
-  const handedToChat = () => press() === "sent" && state() !== "busy";
+  const handedToChat = () => press() === "unconfirmed" || (press() === "sent" && state() !== "busy");
   const save = async () => {
     if (state() !== "available" || handedToChat()) return;
     const key = props.pressKey;
@@ -67,11 +67,15 @@ export function SkillSuggestionChatCard(props: SkillSuggestionChatCardProps) {
     setSkillSuggestionPress(key, "pending");
     const reply =
       props.suggestion.action === "create" ? t("chat.suggestion.saveReply") : t("chat.suggestion.updateReply");
-    const result = await props.onSave?.(reply).catch(() => null);
-    if (result === "saved" || result === "sent") setSkillSuggestionPress(key, result);
+    let failure = t("chat.suggestion.saveFailed");
+    const result = await props.onSave?.(reply).catch((error: unknown) => {
+      failure = errorMessage(error, failure);
+      return null;
+    });
+    if (result) setSkillSuggestionPress(key, result);
     else {
       setSkillSuggestionPress(key, null);
-      toast.error(t("chat.suggestion.saveFailed"), {
+      toast.error(failure, {
         id: `skill-suggestion-save:${messageId}`,
         report: { operation: "memory", source: "action", cause_code: "unknown" },
       });
