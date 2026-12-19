@@ -1,3 +1,4 @@
+import { sortConversationMessages } from "@openbot/contracts/conversation-order";
 import {
   type AgentSummary,
   agentProviderDescriptor,
@@ -515,9 +516,13 @@ export class BootRecovery {
                 requeued.has(delivery.id),
               )
             : null;
-        const failureLine =
+        const failureLine: ConversationMessage | null =
           stoppedBeforeAnswer !== null && target.turnId
-            ? turnFailureNotice(target.turnId, stoppedBeforeAnswer, providerForAgent(agent))
+            ? {
+                ...turnFailureNotice(target.turnId, stoppedBeforeAnswer, providerForAgent(agent)),
+                turnId: target.turnId,
+                itemType: NO_ANSWER_NOTICE_ITEM_TYPE,
+              }
             : null;
         const notice = continuationLine ?? restartLine ?? failureLine;
         if (notice) changedMessages.push(notice);
@@ -534,6 +539,7 @@ export class BootRecovery {
         const changedById = new Map(changedMessages.map((message) => [message.id, message]));
         snapshot.messages = snapshot.messages.map((message) => changedById.get(message.id) ?? message);
         if (notice && !snapshot.messages.some((message) => message.id === notice.id)) snapshot.messages.push(notice);
+        if (failureLine) sortConversationMessages(snapshot.messages);
         snapshot.activeTurnId = null;
         snapshot.revision = revision;
         this.#conversation.setSnapshot(agent.id, snapshot);
