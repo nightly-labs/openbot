@@ -118,6 +118,26 @@ export const ProviderAfterThisTurn: Story = {
     },
   },
 };
+export const ProviderAfterSideThreads: Story = {
+  args: {
+    pendingModel: {
+      running: "Codex · GPT-5.6 Luna",
+      next: "Grok · Grok 4.6",
+      waitsForThreads: true,
+      onKeepRunning: fn(),
+    },
+    modelPicker: {
+      provider: "grok",
+      value: "grok-4.6",
+      reasoningEffort: STORY_AGENT.reasoningEffort,
+      modelOptions: STORY_MODELS,
+      agentStatus: STORY_AGENT_STATUS,
+      accountChoice: true,
+      onChange: fn(),
+      onReasoningEffortChange: fn(),
+    },
+  },
+};
 export const PinnedMessages: Story = { args: { pinnedMessages: pinnedMessages(STORY_PINS) } };
 export const ManyPinnedMessages: Story = { args: { pinnedMessages: pinnedMessages(MANY_STORY_PINS) } };
 export const NoPinnedMessages: Story = { args: { pinnedMessages: pinnedMessages([]) } };

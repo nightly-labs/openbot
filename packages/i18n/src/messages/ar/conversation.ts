@@ -51,6 +51,10 @@ export const messages = {
   "conversation.header.modelsUnavailable": "تتوفر النماذج بعد اتصال واجهة CLI لوكيل.",
   "conversation.header.modelNextTurn": "بعد هذا الدور",
   "conversation.header.modelNextTurnDetail": "يُنهي {running} هذا الدور. يبدأ {next} مع الدور التالي.",
+  "conversation.header.modelAfterThreads": "بعد السلاسل الجانبية",
+  "conversation.header.modelAfterThreadsDetail":
+    "يبدأ {next} عندما تنتهي السلاسل الجانبية. حتى ذلك الحين، تنتظر الرسائل الجديدة.",
+  "conversation.header.modelKeepRunning": "الإبقاء على {running}",
   "conversation.sidePanel.label": "اللوحة الجانبية",
   "conversation.sidePanel.open": "فتح اللوحة الجانبية",
   "conversation.sidePanel.close": "إغلاق اللوحة الجانبية",

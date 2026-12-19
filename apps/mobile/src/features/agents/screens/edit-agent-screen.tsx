@@ -9,7 +9,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { useQueryClient } from "@tanstack/react-query";
 import { router, Stack, useLocalSearchParams } from "expo-router";
-import { Typography } from "heroui-native";
+import { Button, Typography } from "heroui-native";
 import { useThemeColor } from "heroui-native/hooks";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
@@ -71,6 +71,7 @@ import { SheetScrollView } from "@/shared/components/sheet-scroll-view";
 import { haptics } from "@/shared/lib/haptics";
 import { useSaveFailure } from "@/shared/lib/save-failure";
 import { useText } from "@/shared/lib/text";
+import { typeScale } from "@/shared/lib/type-scale";
 import { useDiscardGuard } from "@/shared/lib/use-discard-guard";
 import {
   BookBookmark,
@@ -352,6 +353,37 @@ function AgentForm({
     }
   }
 
+  async function keepCurrentRuntime(): Promise<void> {
+    const { provider: current, model: currentModel, reasoningEffort: currentEffort } = agent;
+    if (!queued || !current || !currentModel || !available || pending.current) return;
+    pending.current = true;
+    setSaving(true);
+    clear();
+    const currentAccount = hostAccounts?.agents.find((entry) => entry.agentId === agent.id)?.accountId ?? null;
+    try {
+      await updateAgent(
+        {
+          agentId: agent.id,
+          provider: current,
+          model: currentModel,
+          ...(currentEffort ? { reasoningEffort: currentEffort } : {}),
+          ...(hostAccounts ? { providerAccountId: currentAccount } : {}),
+        },
+        agent.serverId,
+      );
+      setEdits({});
+      setAccount(undefined);
+      void haptics.notification("success");
+    } catch (cause) {
+      fail(cause, errorMessage(cause, t("mobile.agent.edit.failed")));
+    } finally {
+      pending.current = false;
+      setSaving(false);
+    }
+  }
+
+  const showsQueuedRuntime = queued !== undefined && Object.keys(edits).length === 0 && !accountChanged;
+
   return (
     <SheetScrollView
       className="bg-sheet"
@@ -441,36 +473,53 @@ function AgentForm({
         />
       ) : null}
       {page === "runtime" ? (
-        <AgentRuntimeFields
-          serverId={agent.serverId}
-          modelPickerRoute={{
-            pathname: "/agent-info/[agentId]/model-picker",
-            params: { agentId: agent.id, serverId: agent.serverId },
-          }}
-          available={available}
-          saving={saving}
-          provider={provider}
-          foreignProvider={edits.provider === undefined && !queued ? agent.foreignProvider : undefined}
-          model={edits.model ?? savedModel}
-          reasoningEffort={edits.reasoningEffort ?? savedEffort}
-          accounts={providerAccounts}
-          accountId={account ?? savedAccount}
-          poolModels={accountChanged || !provider ? [] : poolAccountModels(hostAccounts, provider, savedAccount)}
-          workspaceOnly={adminSettings ? workspaceAccessEnforced(adminSettings) : false}
-          onChange={(value) => {
-            change(value);
-            if (value.provider !== undefined) setAccount(undefined);
-          }}
-          onAccountChange={(value) => {
-            setAccount(value);
-            clear();
-          }}
-          fastMode={
-            provider === agent.provider && (edits.model ?? savedModel) === agent.model
-              ? { agent, server: host, available }
-              : undefined
-          }
-        />
+        <>
+          <AgentRuntimeFields
+            serverId={agent.serverId}
+            modelPickerRoute={{
+              pathname: "/agent-info/[agentId]/model-picker",
+              params: { agentId: agent.id, serverId: agent.serverId },
+            }}
+            available={available}
+            saving={saving}
+            provider={provider}
+            foreignProvider={edits.provider === undefined && !queued ? agent.foreignProvider : undefined}
+            model={edits.model ?? savedModel}
+            reasoningEffort={edits.reasoningEffort ?? savedEffort}
+            accounts={providerAccounts}
+            accountId={account ?? savedAccount}
+            poolModels={accountChanged || !provider ? [] : poolAccountModels(hostAccounts, provider, savedAccount)}
+            workspaceOnly={adminSettings ? workspaceAccessEnforced(adminSettings) : false}
+            onChange={(value) => {
+              change(value);
+              if (value.provider !== undefined) setAccount(undefined);
+            }}
+            onAccountChange={(value) => {
+              setAccount(value);
+              clear();
+            }}
+            fastMode={
+              provider === agent.provider && (edits.model ?? savedModel) === agent.model
+                ? { agent, server: host, available }
+                : undefined
+            }
+          />
+          {showsQueuedRuntime ? (
+            <View className="items-start gap-3">
+              <Typography.Paragraph className="text-muted" style={typeScale.caption}>
+                {t("mobile.agent.runtime.pendingWait")}
+              </Typography.Paragraph>
+              <Button
+                variant="secondary"
+                size="sm"
+                isDisabled={!available || saving}
+                onPress={() => void keepCurrentRuntime()}
+              >
+                <Button.Label>{t("mobile.agent.runtime.keepCurrent")}</Button.Label>
+              </Button>
+            </View>
+          ) : null}
+        </>
       ) : null}
       {page === "backup-models" ? <AgentBackupModelsPage agent={agent} server={host} available={available} /> : null}
       {page === "backup-model-picker" ? (

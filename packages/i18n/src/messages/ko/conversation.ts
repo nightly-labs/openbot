@@ -51,6 +51,10 @@ export const messages = {
   "conversation.header.modelsUnavailable": "에이전트 CLI가 연결되면 모델을 사용할 수 있어요.",
   "conversation.header.modelNextTurn": "이번 턴 이후",
   "conversation.header.modelNextTurnDetail": "{running}이(가) 이번 턴을 마치고, 다음 턴부터 {next}이(가) 시작돼요.",
+  "conversation.header.modelAfterThreads": "사이드 스레드 이후",
+  "conversation.header.modelAfterThreadsDetail":
+    "사이드 스레드가 끝나면 {next}이(가) 시작돼요. 그때까지 새 메시지는 기다려요.",
+  "conversation.header.modelKeepRunning": "{running} 유지",
   "conversation.sidePanel.label": "사이드 패널",
   "conversation.sidePanel.open": "사이드 패널 열기",
   "conversation.sidePanel.close": "사이드 패널 닫기",
