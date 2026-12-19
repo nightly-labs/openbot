@@ -13,6 +13,7 @@ export const messages = {
   "mobile.chat.dictation.networkNeeded": "Распознаванию речи необходимо подключение к сети. Попробуйте ещё раз.",
   "mobile.chat.dictation.busy": "Распознавание речи сейчас использует другое приложение. Повторите попытку.",
   "mobile.chat.dictation.failed": "Распознать речь не удалось. Попробуйте ещё раз.",
+  "mobile.chat.dictation.noWords": "Слова не распознаны. Попробуйте ещё раз.",
   "mobile.chat.dictation.modelLoadFailed":
     "Не удалось загрузить речевую модель. Удалите её и загрузите снова в Настройки > Голос.",
   "mobile.chat.dictation.elevenLabsPermission":

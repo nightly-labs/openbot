@@ -13,6 +13,7 @@ export const messages = {
   "mobile.chat.dictation.networkNeeded": "語音識別需要網路連線。請重試。",
   "mobile.chat.dictation.busy": "另一個應用正在使用語音識別。請重試。",
   "mobile.chat.dictation.failed": "語音識別失敗。請重試。",
+  "mobile.chat.dictation.noWords": "未識別到任何文字。請重試。",
   "mobile.chat.dictation.modelLoadFailed": "無法載入語音模型。請在「設定 > 語音」中移除並重新下載。",
   "mobile.chat.dictation.elevenLabsPermission":
     "此金鑰沒有 Speech to Text: Access 權限。請在 ElevenLabs 中為此金鑰開啟該權限。",

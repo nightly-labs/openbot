@@ -23,6 +23,7 @@ import { recognitionLocales, type SupportedLocales, speechRecognition } from "@/
 import { useAppForeground } from "@/shared/lib/use-app-foreground";
 import {
   applyDictationResult,
+  type DictationEnd,
   type DictationPhase,
   type DictationTranscript,
   dictationDraft,
@@ -155,7 +156,7 @@ export interface VoiceDictation {
   phase: DictationPhase;
   level: SharedValue<number>;
   start: (base: string) => boolean;
-  finish: () => Promise<boolean>;
+  finish: () => Promise<DictationEnd>;
   cancel: () => void;
 }
 
@@ -174,7 +175,7 @@ function useSystemDictation({
   const phaseRef = useRef<DictationPhase>("idle");
   const level = useSharedValue(0);
   const session = useRef<DictationSession | null>(null);
-  const finished = useRef<((complete: boolean) => void)[]>([]);
+  const finished = useRef<((end: DictationEnd) => void)[]>([]);
   const stopTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const locales = useRef<Promise<SupportedLocales> | null>(null);
   useEffect(() => {
@@ -207,7 +208,7 @@ function useSystemDictation({
       stopTimer.current = null;
       level.set(0);
       update("idle");
-      for (const resolve of finished.current.splice(0)) resolve(complete);
+      for (const resolve of finished.current.splice(0)) resolve(complete ? "complete" : "incomplete");
     },
     [id, level, update],
   );
@@ -343,12 +344,12 @@ function useSystemDictation({
     [available, id, settle, update],
   );
 
-  const finish = useCallback((): Promise<boolean> => {
-    if (owner !== id || !speechRecognition) return Promise.resolve(true);
+  const finish = useCallback((): Promise<DictationEnd> => {
+    if (owner !== id || !speechRecognition) return Promise.resolve("complete");
     if (phaseRef.current === "starting") {
       speechRecognition.abort();
       settle();
-      return Promise.resolve(false);
+      return Promise.resolve("incomplete");
     }
     const module = speechRecognition;
     return new Promise((resolve) => {
@@ -384,7 +385,7 @@ function useSystemDictation({
 
   useEffect(
     () => () => {
-      for (const resolve of finished.current.splice(0)) resolve(false);
+      for (const resolve of finished.current.splice(0)) resolve("incomplete");
       if (owner !== id) return;
       speechRecognition?.abort();
       owner = null;

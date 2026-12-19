@@ -13,6 +13,7 @@ export const messages = {
   "mobile.chat.dictation.networkNeeded": "Rozpoznawanie mowy wymaga połączenia z siecią. Spróbuj ponownie.",
   "mobile.chat.dictation.busy": "Inna aplikacja używa rozpoznawania mowy. Spróbuj ponownie.",
   "mobile.chat.dictation.failed": "Rozpoznawanie mowy nie powiodło się. Spróbuj ponownie.",
+  "mobile.chat.dictation.noWords": "Nie rozpoznano żadnych słów. Spróbuj ponownie.",
   "mobile.chat.dictation.modelLoadFailed":
     "Nie udało się wczytać modelu mowy. Usuń go i pobierz ponownie w Ustawienia > Głos.",
   "mobile.chat.dictation.elevenLabsPermission":

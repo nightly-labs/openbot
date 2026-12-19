@@ -13,6 +13,7 @@ export const messages = {
   "mobile.chat.dictation.networkNeeded": "Spraakherkenning heeft een netwerkverbinding nodig. Probeer opnieuw.",
   "mobile.chat.dictation.busy": "Een andere app gebruikt spraakherkenning. Probeer opnieuw.",
   "mobile.chat.dictation.failed": "Spraakherkenning is mislukt. Probeer opnieuw.",
+  "mobile.chat.dictation.noWords": "Er zijn geen woorden herkend. Probeer opnieuw.",
   "mobile.chat.routine.invoked": "Routine gestart",
   "mobile.chat.routine.running": "Routine wordt uitgevoerd",
   "mobile.chat.routine.needsAttention": "Routine vraagt aandacht",
