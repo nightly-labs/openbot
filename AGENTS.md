@@ -368,6 +368,13 @@ email `STORE_REVIEW_EMAIL` and the fixed code `STORE_REVIEW_CODE`: Worker secret
 in to another account. When you change the review email or code, also change the test instructions
 in each store. Tests use the `pool-test-<NN>` machines.
 
+Do not remove the Zstandard restore path of a pool machine (`restoreZstd` in `openbot-pool-wait` and
+the Worker, `tar --zstd` in `move-from-boat.sh`, and the `zstd` install in the bootstrap and the
+offer step) while a `.tar.zst.age` archive is still in the pool archive bucket. Without it, the
+server of that archive cannot be restored
+([Archive of an ended pool server](docs/hosted-servers.md#archive-of-an-ended-pool-server)).
+Decided by the developer on 2026-12-19.
+
 ### Local processes
 
 - `bun run dev:seed --dry-run` is read-only.
