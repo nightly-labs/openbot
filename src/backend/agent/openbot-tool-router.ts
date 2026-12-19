@@ -1399,6 +1399,7 @@ export class OpenBotToolRouter {
               SIDEBAR_TOOL_NAMES.has(tool) ||
               tool.startsWith("channel_") ||
               tool === "list_channels" ||
+              tool === "send_to_channel" ||
               tool === "attach_files_to_response" ||
               tool === "read_image" ||
               tool === "list_library_folders" ||
