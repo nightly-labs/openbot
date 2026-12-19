@@ -355,6 +355,15 @@ require("node:readline").createInterface({ input: process.stdin }).on("line", (l
     await waitForAccounts(runtime, "error");
     assert.equal(await readFile(accountsPath, "utf8"), savedList);
     results.push({ name: "failed secondary checks show errors and keep the primary accounts connected", passed: true });
+
+    for (const account of failedCheck.list()) await saveAccount(failedCheck.home(account), "recovered@example.invalid");
+    for (const provider of providersToCheck) {
+      const accountId = failedCheck.list(provider)[0]?.id;
+      assert.ok(accountId);
+      await runCauseEffect(runtime.ensureAgentClient({ ...agent, provider, providerAccountId: accountId }));
+    }
+    await waitForAccounts(runtime, "connected");
+    results.push({ name: "an agent that starts on a failed account makes the account available again", passed: true });
     passed = true;
   } finally {
     if (runtime) await stop(runtime);
