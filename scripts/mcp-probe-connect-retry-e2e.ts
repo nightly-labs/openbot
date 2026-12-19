@@ -80,7 +80,7 @@ const config: McpServerConfig = {
   workingDirectory: "",
 };
 
-const unreachable = sourceText("error.backend.mcpServerUnreachable");
+const unreachable = sourceText("error.backend.mcpServerUnreachableAt", { host: "127.0.0.1" });
 const cases: Array<{ name: string; inject: Injected[]; error: string | null; toolCount: number }> = [
   { name: "no failure", inject: [], error: null, toolCount: 1 },
   { name: "one connection that did not open", inject: ["connect"], error: null, toolCount: 1 },
