@@ -5335,6 +5335,17 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         : returnTo !== undefined || moved || input.leaveUsageLimit
           ? returnTo
           : this.#returnWithChosenSettings(previous, input);
+    if (
+      input.access === "workspace" &&
+      previous &&
+      !workspaceAccessEnforced(previous) &&
+      agentProviderDescriptor(providerForAgent(previous)).workspaceEnforcement === "confined-process"
+    ) {
+      yield* lifecycleStep("check workspace access change", () => {
+        if (this.#runtimeHandoverBusy(input.agentId) || this.#turn.hasProviderWork(input.agentId))
+          throw new AgentSettingsRefused(sourceText("error.agent.waitBeforeAccessChange"));
+      });
+    }
     const agent = yield* this.#store.updateAgent(
       {
         ...input,
@@ -9598,7 +9609,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       )
         return true;
     }
-    const turnClient = this.#turn.turnClient(turnId);
+    const turnClient = this.#turn.turnClient(agentId, turnId);
     if (
       !mayStop &&
       this.#providers.ownProcessGone(agent) &&
@@ -9615,7 +9626,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       return settled;
     }
     const client = yield* lifecycleStep("find interrupt provider", () =>
-      this.#providers.requireReadyClientForAgent(agent),
+      this.#providers.requireReadyClientForAgent(agent, turnClient),
     );
     const snapshot = [...this.#conversation.activeSnapshots()].find(
       ([id, snapshot]) => id === agentId && snapshot.activeTurnId === turnId,

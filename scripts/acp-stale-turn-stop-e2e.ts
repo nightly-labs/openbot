@@ -5,6 +5,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS } from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import type { AgentClient, DiagnosticOrigin } from "../src/backend/agent-client";
@@ -36,15 +37,37 @@ if (process.argv[2] === "--version") { process.stdout.write("1.5.15" + NL); proc
 const write = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + NL);
 const models = { availableModels: [{ modelId: "gemini-flash", name: "gemini-flash" }], currentModelId: "gemini-flash" };
 let sessions = 0;
-function handle(message) {
+let heldPrompt;
+async function handle(message) {
   const params = message.params ?? {};
+  if (message.method === "session/cancel" && heldPrompt !== undefined) {
+    write({ id: heldPrompt, result: { stopReason: "cancelled" } });
+    heldPrompt = undefined;
+  }
   if (message.id === undefined) return;
   if (message.method === "initialize")
-    return write({ id: message.id, result: { protocolVersion: 1, authMethods: [], agentCapabilities: { loadSession: true, sessionCapabilities: { resume: {} } } } });
+    return write({ id: message.id, result: { protocolVersion: 1, agentInfo: { name: "Antigravity", version: "1.5.15" }, authMethods: [], agentCapabilities: { loadSession: true, sessionCapabilities: { resume: {} } } } });
+  if (["session/new", "session/load", "session/resume"].includes(message.method)) {
+    for (const server of params.mcpServers ?? []) {
+      if (server.type !== "http" || !server.name.startsWith("openbot")) continue;
+      const headers = new Headers({ "content-type": "application/json", accept: "application/json, text/event-stream" });
+      for (const header of server.headers ?? []) headers.set(header.name, header.value);
+      const response = await fetch(server.url, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }),
+      });
+      await response.text();
+    }
+  }
   if (message.method === "session/new") return write({ id: message.id, result: { sessionId: "agy-" + process.pid + "-" + ++sessions, models } });
   if (message.method === "session/resume" || message.method === "session/load") return write({ id: message.id, result: { sessionId: params.sessionId, models } });
   if (message.method === "session/prompt") {
     write({ method: "session/update", params: { sessionId: params.sessionId, update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Done." } } } });
+    if (JSON.stringify(params.prompt).includes("Hold the access test turn.")) {
+      heldPrompt = message.id;
+      return;
+    }
     return write({ id: message.id, result: { stopReason: "end_turn" } });
   }
   write({ id: message.id, result: {} });
@@ -156,6 +179,8 @@ async function waitFor<T>(label: string, read: () => T | null | undefined | fals
 }
 
 const report: {
+  accessChange?: string;
+  originalTurnStopped?: boolean;
   staleTurnId?: string;
   droppedEvents?: string[];
   beforeStop?: { queued: string | undefined };
@@ -198,6 +223,48 @@ try {
   );
   await waitFor("the first turn to end", () => idle(agent.id));
 
+  const held = await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: "Hold the access test turn." }));
+  const heldId = held.deliveries[0]?.id;
+  assert.ok(heldId);
+  const heldTurn = await waitFor("the active Gemini turn", () => {
+    const delivery = mailbox.getDelivery(heldId)?.delivery;
+    return delivery?.status === "running" && delivery.turnId;
+  });
+  if (process.platform === "darwin") {
+    const before = store.get(agent.id);
+    await assert.rejects(
+      runCauseEffect(agents.updateAgent({ agentId: agent.id, access: "workspace", computerUse: false })),
+      { message: sourceText("error.agent.waitBeforeAccessChange") },
+    );
+    assert.equal(store.get(agent.id)?.access, before?.access);
+    assert.equal(store.get(agent.id)?.computerUse, before?.computerUse);
+    report.accessChange = "refused while working";
+  }
+  const followUp = await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: "Check progress." }));
+  const deliveryId = followUp.deliveries[0]?.id;
+  assert.ok(deliveryId);
+  await runCauseEffect(agents.steerQueuedMessage({ agentId: agent.id, deliveryId, expectedTurnId: heldTurn }));
+  assert.equal(mailbox.getDelivery(deliveryId)?.delivery.turnId, heldTurn);
+  await runCauseEffect(store.updateAgent({ agentId: agent.id, access: "workspace" }));
+  const restrictedMessage = await runCauseEffect(
+    agents.sendMessage({ agentId: agent.id, text: "Check only the workspace." }),
+  );
+  const restrictedId = restrictedMessage.deliveries[0]?.id;
+  assert.ok(restrictedId);
+  await assert.rejects(
+    runCauseEffect(
+      agents.steerQueuedMessage({ agentId: agent.id, deliveryId: restrictedId, expectedTurnId: heldTurn }),
+    ),
+    { message: sourceText("error.provider.noAgentProcess", { provider: "Gemini" }) },
+  );
+  assert.equal(deliveryStatus(restrictedId), "queued");
+  await runCauseEffect(agents.cancelQueuedMessage(agent.id, restrictedId));
+  await runCauseEffect(agents.interrupt(agent.id, heldTurn));
+  await waitFor("Stop to end the original turn", () => idle(agent.id));
+  assert.equal(deliveryStatus(heldId), "interrupted");
+  report.originalTurnStopped = true;
+  await runCauseEffect(agents.updateAgent({ agentId: agent.id, access: "full" }));
+
   lostTurnEvents.active = true;
   await runCauseEffect(agents.sendMessage({ agentId: agent.id, text: "A turn whose events are lost." }));
   await waitFor("Gemini to end the turn", () => lostTurnEvents.dropped.includes("turn/completed"));
@@ -222,6 +289,13 @@ try {
   report.afterStop = { activeTurnId: after.activeTurnId, queued: deliveryStatus(queuedId) };
   assert.notEqual(report.afterStop.activeTurnId, turnId, "Stop ends the stale turn.");
   assert.equal(report.afterStop.queued, "completed", "The queued message runs after Stop.");
+  if (process.platform === "darwin") {
+    const restricted = await runCauseEffect(agents.updateAgent({ agentId: agent.id, access: "workspace" }));
+    assert.equal(restricted.access, "workspace");
+    const restored = await runCauseEffect(agents.updateAgent({ agentId: agent.id, access: "full" }));
+    assert.equal(restored.access, "full");
+    report.accessChange = "refused while working, applied and reversed when idle";
+  }
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

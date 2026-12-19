@@ -100,6 +100,8 @@ export const messages = {
     "{provider} non ha modelli disponibili, e nessun altro provider con accesso eseguito ne ha. Accedi a un provider, oppure cambia il provider predefinito in Impostazioni server → Provider.",
   "error.agent.noStartingModel":
     "{provider} non ha modelli disponibili, e nessun altro provider con accesso eseguito ne ha. Accedi a un provider, oppure cambia il provider predefinito in Provider e permessi.",
+  "error.agent.waitBeforeAccessChange":
+    "Ferma l’agente o attendi che finisca, poi modifica i suoi permessi di accesso.",
   "error.agent.waitBeforeProviderChange": "Attendi che il turno attivo e la coda finiscano prima di cambiare provider.",
   "error.agent.waitForTasksBeforeProviderChange":
     "Alcune attività di questo agente sono in corso. Attendi che finiscano, o interrompile, prima di cambiare provider.",
