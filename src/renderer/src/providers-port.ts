@@ -13,6 +13,7 @@ export interface ProvidersPort {
   startProviderCodeLogin: OpenBotDesktopApi["startProviderCodeLogin"];
   providerRuntimes: OpenBotDesktopApi["providerRuntimes"];
   connectProviderAccount: OpenBotDesktopApi["connectProviderAccount"];
+  providerAccountSignInPage: OpenBotDesktopApi["providerAccountSignInPage"];
   connectProviderAccountKey: OpenBotDesktopApi["connectProviderAccountKey"];
   cancelProviderAccountSignIn: OpenBotDesktopApi["cancelProviderAccountSignIn"];
   renameProviderAccount: OpenBotDesktopApi["renameProviderAccount"];

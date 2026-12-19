@@ -66,6 +66,10 @@ export function decodeProviderAccountCodeLoginStart(value: unknown): ProviderAcc
   return { accountId: value.accountId, start: decodeProviderCodeLoginStart(value.start) };
 }
 
+export function decodeProviderAccountSignInPage(value: unknown): ProviderAccountCodeLoginStart | null {
+  return value === null ? null : decodeProviderAccountCodeLoginStart(value);
+}
+
 export function decodeProviderAccountCodeLoginStatus(value: unknown): ProviderAccountCodeLoginStatus {
   const invalid = () => new Error("Invalid sign-in response.");
   if (!isDynamicRecord(value)) throw invalid();

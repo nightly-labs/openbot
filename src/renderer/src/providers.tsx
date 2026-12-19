@@ -3,6 +3,7 @@ import {
   isKeyOnlyProvider,
   type ManagedProviderId,
   pasteCodeSignInSupported,
+  signInPageCapturedOn,
 } from "@openbot/contracts/agent-providers";
 import { providerCliSource } from "@openbot/contracts/cli-version";
 import {
@@ -426,8 +427,22 @@ const Providers = createSimpleContext({
           if (!browserSignInOnThisComputer(provider, appInfo()?.platform ?? ""))
             return connection.connectAccountWithCode(provider, accountId);
           await providersPort().connectProviderAccount({ provider, accountId });
+          const page = await providersPort().providerAccountSignInPage({ provider, accountId, evenIfOpened: false });
+          if (page) connection.showAccountSignInPage(provider, page);
         },
         connectWithCode: async (provider, accountId) => connection.connectAccountWithCode(provider, accountId),
+        ...(signInPageCapturedOn(appInfo()?.platform)
+          ? {
+              showSignInPage: async (provider: AgentProviderId, accountId: string) => {
+                const page = await providersPort().providerAccountSignInPage({
+                  provider,
+                  accountId,
+                  evenIfOpened: true,
+                });
+                if (page) connection.showAccountSignInPage(provider, page);
+              },
+            }
+          : {}),
         pasteCodeSignIn: pasteCodeSignInSupported(appInfo()?.platform ?? ""),
         connectKey: (provider, accountId, key) =>
           apply(providersPort().connectProviderAccountKey({ provider, accountId, key })),

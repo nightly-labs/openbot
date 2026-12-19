@@ -1912,6 +1912,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       );
       return clone(changed);
     },
+    providerAccountSignInPage: async () => null,
     connectProviderAccountKey: async ({ provider, accountId }) => {
       const changed = changeProviderAccounts(provider, (accounts) =>
         accountId

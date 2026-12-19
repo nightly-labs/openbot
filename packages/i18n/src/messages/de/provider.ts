@@ -274,6 +274,7 @@ export const messages = {
   "provider.account.renameLabel": "Name von {name}",
   "provider.account.signInAgain": "Erneut anmelden",
   "provider.account.cancelSignIn": "Anmeldung abbrechen",
+  "provider.account.showSignInLink": "Anmeldelink anzeigen",
   "provider.account.finishSignIn": "Schließen Sie die Anmeldung im Browser ab.",
   "provider.account.remove": "Konto entfernen",
   "provider.account.disconnect": "Trennen",

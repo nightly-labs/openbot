@@ -389,6 +389,10 @@ export interface ConnectProviderAccountInput {
   accountId: string | null;
 }
 
+export interface ProviderAccountSignInPageInput extends ConnectProviderAccountInput {
+  evenIfOpened: boolean;
+}
+
 export interface ConnectProviderAccountKeyInput extends ConnectProviderAccountInput {
   key: string;
 }

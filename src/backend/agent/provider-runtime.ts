@@ -2037,6 +2037,16 @@ export class ProviderRuntime implements ProviderPort {
     return this.status();
   }).bind(this);
 
+  readonly providerAccountSignInPage = Effect.fn("ProviderRuntime.providerAccountSignInPage")(function* (
+    this: ProviderRuntime,
+    provider: AgentProvider,
+    accountId: string | null,
+    evenIfOpened: boolean,
+  ) {
+    const accounts = yield* this.#requireAccounts(provider);
+    return yield* accounts.signInPage(provider, accountId, evenIfOpened).pipe(toProviderOperationFailed);
+  }).bind(this);
+
   readonly connectProviderAccountKey = Effect.fn("ProviderRuntime.connectProviderAccountKey")(function* (
     this: ProviderRuntime,
     provider: AgentProvider,

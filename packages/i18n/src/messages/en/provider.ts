@@ -272,6 +272,7 @@ export const messages = defineMessages("provider", {
   "provider.account.renameLabel": "Name of {name}",
   "provider.account.signInAgain": "Sign in again",
   "provider.account.cancelSignIn": "Cancel sign-in",
+  "provider.account.showSignInLink": "Show sign-in link",
   "provider.account.finishSignIn": "Finish the sign-in in the browser.",
   "provider.account.remove": "Remove account",
   "provider.account.disconnect": "Disconnect",

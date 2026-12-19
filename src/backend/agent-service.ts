@@ -6946,6 +6946,20 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       );
   }
 
+  providerAccountSignInPage(
+    provider: AgentProvider,
+    accountId: string | null,
+    evenIfOpened: boolean,
+  ): Effect.Effect<ProviderAccountCodeLoginStart | null, AgentLifecycleFailed> {
+    return this.#providers
+      .providerAccountSignInPage(provider, accountId, evenIfOpened)
+      .pipe(
+        Effect.mapError(
+          (failure) => new AgentLifecycleFailed({ operation: "connectProviderAccount", cause: failure.cause }),
+        ),
+      );
+  }
+
   startProviderAccountCodeLogin(
     provider: AgentProvider,
     accountId: string | null,

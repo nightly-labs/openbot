@@ -14,6 +14,7 @@ import {
   isProviderAccountPoolStrategy,
   MAX_PROVIDER_ACCOUNTS,
   PROVIDER_ACCOUNT_LABEL_MAX_LENGTH,
+  type ProviderAccountSignInPageInput,
   type RemoveProviderAccountInput,
   type RenameProviderAccountInput,
   type ResetProviderUsageInput,
@@ -150,6 +151,11 @@ export function providerIpcHandlers({
           }),
         ),
       ),
+      providerAccountSignInPage: payloadHandler(
+        parseProviderAccountSignInPageInput,
+        ({ provider, accountId, evenIfOpened }) =>
+          runCauseEffect(service.providerAccountSignInPage(provider, accountId, evenIfOpened)),
+      ),
       connectProviderAccountKey: payloadHandler(parseConnectProviderAccountKeyInput, ({ provider, accountId, key }) =>
         runCauseEffect(service.connectProviderAccountKey(provider, accountId, key)),
       ),
@@ -247,6 +253,11 @@ export function parseConnectProviderAccountInput(value: unknown): ConnectProvide
     provider: parseProviderId(value.provider),
     accountId: value.accountId === null ? null : requireString(value.accountId, "accountId"),
   };
+}
+
+function parseProviderAccountSignInPageInput(value: unknown): ProviderAccountSignInPageInput {
+  if (!isDynamicRecord(value) || typeof value.evenIfOpened !== "boolean") throw new Error("Invalid provider account.");
+  return { ...parseConnectProviderAccountInput(value), evenIfOpened: value.evenIfOpened };
 }
 
 export function parseConnectProviderAccountKeyInput(value: unknown): ConnectProviderAccountKeyInput {

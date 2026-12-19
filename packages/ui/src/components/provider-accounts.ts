@@ -19,6 +19,7 @@ export interface ProviderAccountActions {
   connect: (provider: AgentProviderId, accountId: string | null) => Promise<void>;
   connectKey?: ((provider: AgentProviderId, accountId: string | null, key: string) => Promise<void>) | undefined;
   connectWithCode?: ((provider: AgentProviderId, accountId: string | null) => Promise<void>) | undefined;
+  showSignInPage?: ((provider: AgentProviderId, accountId: string) => Promise<void>) | undefined;
   pasteCodeSignIn?: boolean | undefined;
   antigravityCodeSignIn?: boolean | undefined;
   cancel: (provider: AgentProviderId, accountId: string) => Promise<void>;
@@ -114,6 +115,14 @@ export function accountCodeSignInOffered(provider: string, actions: ProviderAcco
     (codeSignIn === "paste" && actions.pasteCodeSignIn === true) ||
     (provider === "antigravity" && actions.antigravityCodeSignIn === true) ||
     (descriptor.localCodeSignIn === "paste" && actions.local === true && actions.pasteCodeSignIn === true)
+  );
+}
+
+export function accountSignInLinkOffered(provider: string, actions: ProviderAccountActions | undefined): boolean {
+  return (
+    actions?.showSignInPage !== undefined &&
+    isAgentProvider(provider) &&
+    agentProviderDescriptor(provider).windowsCodeSignIn === "link"
   );
 }
 

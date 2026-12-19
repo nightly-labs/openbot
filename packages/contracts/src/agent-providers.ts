@@ -647,6 +647,10 @@ export function pasteCodeSignInSupported(platform: string): boolean {
   return platform === "linux";
 }
 
+export function signInPageCapturedOn(platform: string | undefined): boolean {
+  return platform === "darwin" || platform === "win32";
+}
+
 export function browserAddressPasteSupported(provider: AgentProviderId, platform: string): boolean {
   return provider === "antigravity" && platform !== "win32";
 }

@@ -269,6 +269,7 @@ export const messages = {
   "provider.account.renameLabel": "{name} の名前",
   "provider.account.signInAgain": "もう一度サインイン",
   "provider.account.cancelSignIn": "サインインをキャンセル",
+  "provider.account.showSignInLink": "サインインのリンクを表示",
   "provider.account.finishSignIn": "ブラウザーでサインインを完了してください。",
   "provider.account.remove": "アカウントを削除",
   "provider.account.disconnect": "切断",

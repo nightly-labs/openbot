@@ -118,6 +118,7 @@ export interface ProviderConnectionOptions {
 export interface ProviderConnectionController extends ProviderConnectionApi {
   connectAccount: (provider: AgentProviderId, accountId: string | null) => void;
   connectAccountWithCode: (provider: AgentProviderId, accountId: string | null) => void;
+  showAccountSignInPage: (provider: AgentProviderId, page: ProviderAccountCodeLoginStart) => void;
 }
 
 export function createProviderConnection(options: ProviderConnectionOptions): ProviderConnectionController {
@@ -135,6 +136,7 @@ export function createProviderConnection(options: ProviderConnectionOptions): Pr
   let codeLoginMethod: ProviderCodeLoginMethod = "code";
   let codeLoginAccount: string | null | undefined;
   let codeLoginAccountId: string | undefined;
+  let codeLoginFromPage = false;
 
   function run(
     provider: AgentProviderId,
@@ -211,6 +213,7 @@ export function createProviderConnection(options: ProviderConnectionOptions): Pr
     method: Exclude<ProviderCodeLoginMethod, "address">,
     opener: ProviderCodeLoginOpener | null,
     accountId?: string | null,
+    accountPage?: ProviderAccountCodeLoginStart,
   ): Promise<void> {
     const generation = ++codeLoginGeneration;
     clearCodeLoginExpiry();
@@ -220,6 +223,7 @@ export function createProviderConnection(options: ProviderConnectionOptions): Pr
     codeLoginMethod = method;
     codeLoginAccount = accountId;
     codeLoginAccountId = undefined;
+    codeLoginFromPage = accountPage !== undefined;
     setCodeLoginOpener(opener);
     setCodeLoginProvider(provider);
     setCodeLoginState({ phase: "starting" });
@@ -258,7 +262,7 @@ export function createProviderConnection(options: ProviderConnectionOptions): Pr
       if (accountId !== undefined) {
         const accountCode = target.accountCode;
         if (!accountCode) throw failed();
-        const account = await accountCode.start(provider, accountId);
+        const account = accountPage ?? (await accountCode.start(provider, accountId));
         if (generation !== codeLoginGeneration) {
           if (codeLoginProvider() !== provider || codeLoginAccount !== account.accountId)
             void accountCode.cancel(provider, account.accountId).catch(() => undefined);
@@ -542,6 +546,7 @@ export function createProviderConnection(options: ProviderConnectionOptions): Pr
     const opener = codeLoginOpener();
     const method = codeLoginMethod;
     const accountId = codeLoginAccount;
+    const fromPage = codeLoginFromPage;
     const download = codeLoginTarget?.download;
     const name = agentProviderDescriptor(provider).displayName;
     const { t, sourceText } = currentText();
@@ -555,7 +560,7 @@ export function createProviderConnection(options: ProviderConnectionOptions): Pr
       return;
     }
     const retry = (label: string) =>
-      method === "address"
+      method === "address" || fromPage
         ? {}
         : { action: { label, onClick: () => void startProviderCodeLogin(provider, method, opener, accountId) } };
     if (outcome.kind === "expired") {
@@ -650,6 +655,8 @@ export function createProviderConnection(options: ProviderConnectionOptions): Pr
       void startProviderCodeLogin(provider, relay ? "relay" : "host-page", null, accountId);
     },
     connectAccountWithCode: (provider, accountId) => void startProviderCodeLogin(provider, "code", null, accountId),
+    showAccountSignInPage: (provider, page) =>
+      void startProviderCodeLogin(provider, "code", null, page.accountId, page),
     alternative: (provider, opener) => run(provider, alternativeMethod(provider), opener ?? null),
     regionChoice,
     chooseRegion: (region) => settleRegionChoice?.(region),

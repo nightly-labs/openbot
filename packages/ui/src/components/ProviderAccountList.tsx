@@ -10,6 +10,7 @@ import {
   buttonVariants,
   DropdownMenu,
   Ellipsis,
+  ExternalLink,
   Input,
   LogIn,
   Pencil,
@@ -21,6 +22,7 @@ import { createSignal, For, Show, untrack } from "solid-js";
 import { useText } from "../text";
 import {
   accountCodeSignInOffered,
+  accountSignInLinkOffered,
   isProviderKeyAccount,
   type ProviderAccountActions,
   type ProviderPickerAccount,
@@ -154,6 +156,16 @@ export function ProviderAccountList(props: ProviderAccountListProps) {
                         >
                           <X aria-hidden="true" />
                           {t("provider.account.cancelSignIn")}
+                        </DropdownMenu.Item>
+                      </Show>
+                      <Show when={connecting() && accountSignInLinkOffered(props.provider, props.actions)}>
+                        <DropdownMenu.Item
+                          onSelect={() =>
+                            run(name(), async () => props.actions.showSignInPage?.(props.provider, account().id))
+                          }
+                        >
+                          <ExternalLink aria-hidden="true" />
+                          {t("provider.account.showSignInLink")}
                         </DropdownMenu.Item>
                       </Show>
                       <Show when={!own()}>
