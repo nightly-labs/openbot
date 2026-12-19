@@ -234,6 +234,7 @@ export interface TeammateRequest {
 
 export interface MessagingThreadsHooks {
   schedule(agentId: string): void;
+  wakeProvider(agentId: string): void;
   queueChanged(agentId: string): void;
   busy(agentId: string, linkId: string): boolean;
   laneBusy(agentId: string, lane: string | null): boolean;
@@ -701,6 +702,7 @@ export class MessagingThreads {
       title: input.title.slice(0, MESSAGING_LIMITS.name),
     });
     const agentId = link.agentId;
+    this.#hooks.wakeProvider(agentId);
     const previous = this.#admissions.get(agentId);
     const completed = Deferred.makeUnsafe<void>();
     this.#admissions.set(agentId, completed);
