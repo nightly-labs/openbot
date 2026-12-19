@@ -532,6 +532,15 @@ export function openBotTool(item: ThreadItem): string | null {
 
 const TOOL_LOADING_NAMES: ReadonlySet<string> = new Set(["toolsearch", "tool_search", "tool_describe"]);
 
+const AGENT_COORDINATION_TOOLS: ReadonlySet<string> = new Set([
+  "send_message",
+  "message_task",
+  "interrupt_agent",
+  "send_to_channel",
+  "connect_routine_agents",
+  "disconnect_routine_agents",
+]);
+
 function isToolLoading(item: ThreadItem, openBot: string | null): boolean {
   const name = (getString(item, "name") ?? getString(item, "tool") ?? "").toLowerCase();
   return TOOL_LOADING_NAMES.has(name) || (openBot !== null && TOOL_LOADING_NAMES.has(openBot));
@@ -733,6 +742,7 @@ export function toolProgressText(item: ThreadItem, completed: boolean): string |
   if (openBot === "history_search" || openBot === "history_read") {
     return completed ? null : sourceText("status.agent.chatsSearching");
   }
+  if (openBot === "react_to_user_message") return null;
   if (openBot === "remember" || openBot === "forget_memory" || openBot === "set_memory_inclusion") {
     return completed ? TOOL_RESULT_PROGRESS : sourceText("status.agent.memoriesUpdating");
   }
@@ -776,7 +786,7 @@ export function toolProgressText(item: ThreadItem, completed: boolean): string |
   if (/(write|edit|patch|create|update|delete|move|filechange)/u.test(descriptor)) {
     return completed ? sourceText("status.agent.changesReviewing") : sourceText("status.agent.changesMaking");
   }
-  if (/(agent|delegate|message|send)/u.test(descriptor)) {
+  if (openBot === null ? /(agent|delegate|message|send)/u.test(descriptor) : AGENT_COORDINATION_TOOLS.has(openBot)) {
     return completed ? sourceText("status.agent.agentResponseReviewing") : sourceText("status.agent.agentCoordinating");
   }
   if (!completed && isShellCommand(item)) {
