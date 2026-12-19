@@ -489,8 +489,9 @@ export class RemoteEventRefresh {
     this: RemoteEventRefresh,
     serverId: string,
     agentId: string,
+    revision: number,
   ) {
-    yield* this.#refreshConversationPage(serverId, agentId, 0);
+    yield* this.#refreshConversationPage(serverId, agentId, revision);
   });
 
   readonly #refreshConversationPage = Effect.fn("RemoteEvents.refreshConversationPage")(function* (
