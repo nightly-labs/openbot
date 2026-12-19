@@ -11,7 +11,13 @@ import { createScrollFades } from "@openbot/ui/components/createScrollFades";
 import { sidebarMessageTime } from "@openbot/ui/features/sidebar/sidebar-filtering";
 import { useText } from "@openbot/ui/text";
 import { createSignal, For, onSettled, Show } from "solid-js";
-import { ThreadStatusMark, ThreadStatusText, ThreadTabIcon, threadAttention } from "./ThreadStatusMark";
+import {
+  ThreadStatusMark,
+  ThreadStatusText,
+  ThreadTabIcon,
+  threadAttention,
+  threadShowsUnread,
+} from "./ThreadStatusMark";
 import { ThreadTabMenuItems } from "./ThreadTabMenuItems";
 import { ThreadTitle } from "./ThreadTitle";
 import type { ThreadHeaderProps, ThreadRowMode, ThreadStem } from "./thread-types";
@@ -65,7 +71,7 @@ function ThreadMenuTrigger(
   const unreadInMenu = () =>
     props.threads.some(
       (thread) =>
-        (thread.unread ?? 0) > 0 &&
+        threadShowsUnread(thread.status, thread.unread) &&
         thread.id !== props.activeId &&
         (props.mode !== "tabs" || !props.tabs.some((tab) => tab.id === thread.id)),
     );
