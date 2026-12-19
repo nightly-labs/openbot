@@ -1084,6 +1084,23 @@ export function ConversationTimeline() {
                   const attachment = linkedAttachment(path);
                   return attachment ? () => openAttachedCopy(attachment, "tab") : undefined;
                 };
+                const chatAttachmentNamed = (path: string) => {
+                  const name = linkedFileName(path);
+                  const messages = timelineMessages();
+                  const clicked = messages.findIndex((candidate) => candidate.id === message()?.id);
+                  const sender = workspaceAgentId();
+                  const matches = new Map(
+                    messages
+                      .slice(0, clicked < 0 ? messages.length : clicked + 1)
+                      .filter(
+                        (candidate) => candidate.author === "agent" && (!channel || candidate.senderAgentId === sender),
+                      )
+                      .flatMap((candidate) => candidate.attachments ?? [])
+                      .filter((attachment) => attachment.name === name)
+                      .map((attachment) => [attachment.id, attachment] as const),
+                  );
+                  return matches.size === 1 ? matches.values().next().value : undefined;
+                };
                 const imageScope = () => ({
                   serverId: props.server?.id ?? "local",
                   messageId: message()?.id ?? initialMessage.id,
@@ -1103,6 +1120,8 @@ export function ConversationTimeline() {
                       agentId,
                       "tab",
                       linkedAttachment(asWritten) ?? linkedAttachment(path),
+                      undefined,
+                      { copyWhenMissing: chatAttachmentNamed(asWritten) ?? chatAttachmentNamed(path) },
                     );
                 };
                 const hostless = createMemo(() => message()?.id.startsWith(PENDING_SEND_ID_PREFIX) === true);
@@ -1784,7 +1803,12 @@ export function ConversationTimeline() {
                             onPreview={(attachment) => void previewAttachment(attachment)}
                             onAttachmentAction={attachmentAction}
                             onOpenSharedFile={(path, asWritten) =>
-                              openSharedFile(path, "tab", writtenFile(asWritten, path) ?? attachedCopy(path))
+                              openSharedFile(
+                                path,
+                                "tab",
+                                writtenFile(asWritten, path) ?? attachedCopy(path),
+                                chatAttachmentNamed(path),
+                              )
                             }
                             onOpenWorkspaceFile={
                               workspaceAgentId()
@@ -1796,6 +1820,7 @@ export function ConversationTimeline() {
                                       "tab",
                                       linkedAttachment(path),
                                       writtenFile(asWritten, path),
+                                      { copyWhenMissing: chatAttachmentNamed(path) },
                                     )
                                 : undefined
                             }

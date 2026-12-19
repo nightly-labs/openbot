@@ -585,7 +585,12 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
     else attachmentAction(attachment, "open");
   }
 
-  function openSharedFile(path: string, place: FileTabPlace = "tab", fallback?: () => void) {
+  function openSharedFile(
+    path: string,
+    place: FileTabPlace = "tab",
+    fallback?: () => void,
+    copyWhenMissing?: AttachmentSummary,
+  ) {
     const ownerAgentId = conversationOwnerId(deps.props);
     if (!ownerAgentId) return;
     const threadId = openingThreadId;
@@ -611,8 +616,10 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
           if (!scopeActive() || generation !== deps.currentFilePreviewGeneration()) return;
           const showError = () => {
             if (!scopeActive() || generation !== deps.currentFilePreviewGeneration()) return;
-            if (fallback) {
-              if (conversationOwnerId(deps.props) === ownerAgentId) openFileFromThread(threadId, fallback);
+            const copy = copyWhenMissing && linkTargetMissing(error) ? copyWhenMissing : undefined;
+            const next = fallback ?? (copy && (() => openAttachedCopy(copy, place)));
+            if (next) {
+              if (conversationOwnerId(deps.props) === ownerAgentId) openFileFromThread(threadId, next);
             } else {
               showFileError(filePreviewError(error, path), target, threadId);
               fileTabReadFailed(place);
@@ -641,7 +648,9 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
     const threadId = openingThreadId;
     const copy = attachment && (() => openAttachedCopy(attachment, place));
     const after = fallback ?? copy;
-    const next = SHARED_FOLDER_PATH.test(path) ? () => openSharedFile(decodedPath(path), place, after) : after;
+    const next = SHARED_FOLDER_PATH.test(path)
+      ? () => openSharedFile(decodedPath(path), place, after, lookup.copyWhenMissing)
+      : after;
     const serverId = deps.props.server?.id ?? "local";
     const target = { agentId: ownerAgentId, serverId };
     const generation = deps.nextFilePreviewGeneration();
@@ -672,6 +681,11 @@ export function createPanelsStore(deps: PanelsStoreDeps) {
             if (!scopeActive() || generation !== deps.currentFilePreviewGeneration()) return;
             if (next && (!lookup.exactPath || linkTargetMissing(error))) {
               if (current()) openFileFromThread(threadId, next);
+              return;
+            }
+            const copy = lookup.copyWhenMissing;
+            if (copy && linkTargetMissing(error)) {
+              if (current()) openFileFromThread(threadId, () => openAttachedCopy(copy, place));
               return;
             }
             showFileError(
@@ -1063,6 +1077,7 @@ function linkTargetMissing(error: unknown): boolean {
 interface WorkspaceLinkLookup {
   exactPath?: boolean;
   missingText?: string | undefined;
+  copyWhenMissing?: AttachmentSummary | undefined;
 }
 
 function rootedLink(link: string): boolean {
