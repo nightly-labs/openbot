@@ -498,7 +498,9 @@ const HANDLES: readonly WfnHandle[] = ["nw", "n", "ne", "e", "se", "s", "sw", "w
 function contentHeight(node: HTMLElement, card: HTMLElement) {
   const set = node.style.getPropertyValue("--wfn-height");
   node.style.setProperty("--wfn-height", "0px");
+  node.dataset.measuring = "";
   const height = card.offsetHeight;
+  delete node.dataset.measuring;
   if (set) node.style.setProperty("--wfn-height", set);
   else node.style.removeProperty("--wfn-height");
   return height;

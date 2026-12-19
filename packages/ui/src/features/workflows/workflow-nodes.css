@@ -3896,8 +3896,10 @@ fieldset.wfn-picker-group {
   overflow-y: auto;
 }
 
-.wfn-stage .wfn-node[data-height] :is(.wfn-field-task, .wfn-field-fill) .wfn-input {
+.wfn-stage .wfn-node:is([data-height], [data-measuring]) :is(.wfn-field-task, .wfn-field-fill) .wfn-input {
+  min-height: 2lh;
   max-height: none;
+  contain: size;
 }
 
 .wfn-stage .wfn-pill > span {
