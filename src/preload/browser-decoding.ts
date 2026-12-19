@@ -11,6 +11,7 @@ import {
   type BrowserElementNotes,
   type BrowserEnvironment,
   type BrowserHttpSignIn,
+  type BrowserLiveViewDialog,
   type BrowserLiveViewEvent,
   type BrowserLocalSignInResult,
   type BrowserPermissionRequest,
@@ -98,19 +99,17 @@ export function decodeBrowserLiveViewEvent(value: unknown): BrowserLiveViewEvent
       return { type: "copied", tabId, text: requiredString(event, "text") };
     case "copyTooLarge":
       return { type: "copyTooLarge", tabId };
-    case "dialog": {
-      if (event.dialog === null) return { type: "dialog", tabId, dialog: null };
-      const dialog = decodeRecord(event.dialog, "browser live view dialog");
-      if (!isOneOf(DIALOG_TYPES, dialog.type)) throw new Error("Invalid browser live view dialog type.");
-      return {
-        type: "dialog",
-        tabId,
-        dialog: { id: requiredString(dialog, "id"), type: dialog.type, message: requiredString(dialog, "message") },
-      };
-    }
+    case "dialog":
+      return { type: "dialog", tabId, dialog: event.dialog === null ? null : browserDialog(event.dialog) };
     default:
       throw new Error("Invalid browser live view event type.");
   }
+}
+
+function browserDialog(value: unknown): BrowserLiveViewDialog {
+  const dialog = decodeRecord(value, "browser live view dialog");
+  if (!isOneOf(DIALOG_TYPES, dialog.type)) throw new Error("Invalid browser live view dialog type.");
+  return { id: requiredString(dialog, "id"), type: dialog.type, message: requiredString(dialog, "message") };
 }
 
 export function decodeBrowserPictureInPictureEvent(value: unknown): BrowserPictureInPictureEvent {
@@ -277,6 +276,7 @@ function browserTab(tab: DynamicRecord): BrowserTab {
     canGoForward,
     httpSignIn,
     elementNotes,
+    dialog,
   } = tab;
   if (recording !== undefined && !isBoolean(recording)) throw new Error("Invalid recording.");
   if (canGoBack !== undefined && !isBoolean(canGoBack)) throw new Error("Invalid canGoBack.");
@@ -303,6 +303,7 @@ function browserTab(tab: DynamicRecord): BrowserTab {
     ...(canGoForward === undefined ? {} : { canGoForward }),
     ...(httpSignIn === undefined ? {} : { httpSignIn: httpSignInOf(httpSignIn) }),
     ...(elementNotes === undefined ? {} : { elementNotes: elementNotesOf(elementNotes) }),
+    ...(dialog === undefined ? {} : { dialog: browserDialog(dialog) }),
   };
 }
 

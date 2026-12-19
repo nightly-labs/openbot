@@ -32,6 +32,7 @@ export interface ConversationPort {
   >;
   browser: Pick<
     OpenBotDesktopApi["browser"],
+    | "answerDialog"
     | "capturePreview"
     | "closeWindow"
     | "finishLocalSignIn"

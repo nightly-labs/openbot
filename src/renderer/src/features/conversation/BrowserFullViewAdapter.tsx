@@ -195,6 +195,11 @@ export default function BrowserFullViewAdapter(adapter: { pane?: BrowserPaneMode
           ? answerBrowserHttpSignIn
           : undefined
       }
+      onAnswerDialog={
+        props.runtime || props.server?.kind === "remote"
+          ? undefined
+          : (tabId, dialogId, accept) => conversationPort().browser.answerDialog({ tabId, dialogId, accept })
+      }
       teach={full() ? teach() : undefined}
       onPickElements={elementPicker()}
       dock={

@@ -1,5 +1,5 @@
 import type { BrowserTab, BrowserTabAgent } from "@openbot/contracts/ipc";
-import { Globe2, LoaderCircle } from "@openbot/ui";
+import { Globe2, LoaderCircle, MessageCircleQuestionMark } from "@openbot/ui";
 import { AgentAvatar } from "@openbot/ui/features/agents/AgentAvatar";
 import { useText } from "@openbot/ui/text";
 import { Show } from "solid-js";
@@ -22,11 +22,13 @@ export function BrowserOwnerIcon(props: { agent: BrowserTabAgent | undefined; ac
 
 export function BrowserTabIcon(props: { view: BrowserFullViewProps; tab: BrowserTab }) {
   return (
-    <Show when={!props.tab.loading} fallback={<LoaderCircle class="browser-full-spin" aria-hidden="true" />}>
-      <BrowserOwnerIcon
-        agent={props.view.ownerForTab(props.tab)}
-        acting={props.view.controlForTab(props.tab)?.phase === "acting"}
-      />
+    <Show when={!props.tab.dialog} fallback={<MessageCircleQuestionMark aria-hidden="true" />}>
+      <Show when={!props.tab.loading} fallback={<LoaderCircle class="browser-full-spin" aria-hidden="true" />}>
+        <BrowserOwnerIcon
+          agent={props.view.ownerForTab(props.tab)}
+          acting={props.view.controlForTab(props.tab)?.phase === "acting"}
+        />
+      </Show>
     </Show>
   );
 }

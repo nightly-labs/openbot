@@ -905,8 +905,9 @@ opens by itself in a tab that an agent runs (not a person's tab, a takeover, per
 sign-in) gets OK at once, and its redacted text goes to the agent as a `console` warning in the next
 snapshot. An alert in the 5 s after a person presses the mouse or a key in the tab stays for the
 person: the engine counts that input only while no agent command holds the debugger, because CDP
-input also fires `before-mouse-event`. Electron shows that box on the main window, so it would block the whole app. Every other
-dialog stays in Electron's native box for a person. `runTabAction` watches for a dialog only while
+input also fires `before-mouse-event`. Every other dialog stays open in its tab for a person. No page
+dialog opens Electron's native box: that box opened over the whole main window, with no site and no
+agent name, and stopped the app until somebody answered it (#30126). `runTabAction` watches for a dialog only while
 the agent's own input action runs (`BrowserDialogTurn` names the thread and turn), and until the page settles after it.
 The engine then sends `Page.enable` on its own debugger and keeps the debugger attached while a watch
 runs, so it also sees a dialog that a page load or a timer opens with no command in flight. A tab
@@ -916,28 +917,30 @@ stops with status `dialog`. The agent answers with `handle_dialog`, which sends
 `Page.handleJavaScriptDialog` and returns the next dialog or the page status. Until then, every other
 tool on that tab is refused; `close_tab` still works.
 
-Electron shows its own box for the same dialog, after the CDP event. After the CDP answer, the engine
-emits Electron's internal `-cancel-dialogs` on the tab, which aborts the box without its callback. The
-agent gets a dialog only when the engine owns the debugger and Electron has a `-cancel-dialogs`
-listener. Otherwise, for example under an external debugger, the result says that a person must answer.
-For a page's own `alert` with no watch, the engine calls the reply callback of Electron's internal
-`-run-dialog` event with OK, then emits `-cancel-dialogs`, so it needs no debugger.
-`scripts/browser-dialogs-e2e.ts` fails if an Electron upgrade changes these internal events.
+The engine replaces Electron's listener of the internal `-run-dialog` event on each tab, so Electron
+shows no box, and answers with the reply callback of that event, also with no debugger. The event comes
+a short time after the CDP event, so an answer waits up to 2 s for it before the fallback
+`Page.handleJavaScriptDialog` and `-cancel-dialogs`. A dialog with no CDP event of the engine's own
+debugger (for example under an external debugger) is a person's dialog. `-cancel-dialogs` forgets the
+held dialog, and a new main-frame document answers it with Cancel. The tab list carries the open dialog
+(`BrowserTab.dialog`). The desktop browser views show it as the live view sheet (below) over the hidden
+native page, mark the tab with a question mark, and answer with `browser.answerDialog`. The Team API
+removes `dialog` from its tab lists. `scripts/browser-dialogs-e2e.ts` fails if Electron's box opens.
 
 | Event | Dialog |
 | --- | --- |
 | Page's own `alert` in an agent tab, with no agent action and no person input in the last 5 s | OK at once. The agent gets the text in its next snapshot. |
-| Person's click, or a `confirm` from a tool that is not an input action, or any dialog in a person's tab | Native box. The agent is not told. A live view with `browser-view-dialog-v1` shows it (below). |
-| Turn ends | Handed off: the box stays for a person, and the agent can no longer answer it. |
+| Person's click, or a `confirm` from a tool that is not an input action, or any dialog in a person's tab | Sheet in the tab for a person. The agent is not told. A live view with `browser-view-dialog-v1` shows it (below). |
+| Turn ends | Handed off: the sheet stays for a person, and the agent can no longer answer it. |
 | Person answers first | `handle_dialog` fails with "This dialog is closed". |
-| Tab closed or browser destroyed | The engine detaches its debugger, so the tab queue drains. Then it cancels every box of the tab, a person's box too, also a box that shows after the close: Electron keeps a box open after its page closes. |
-| `prompt()` or `beforeunload` | Electron answers `prompt` with no box, and `will-prevent-unload` handles `beforeunload`. Not intercepted. |
+| Tab closed or browser destroyed | The engine detaches its debugger, so the tab queue drains. Then it forgets the held dialog of the tab, a person's dialog too, also one that comes after the close. |
+| `prompt()` or `beforeunload` | The engine answers `prompt` with Cancel, as Electron did, and `will-prevent-unload` handles `beforeunload`. |
 
 The agent never gets a dialog id for a dialog that an `evaluate`, `wait_for`, or `fill_fields` call opens,
-or one in a cross-origin frame. A `confirm` there stays native. An `alert` there in an agent tab gets
+or one in a cross-origin frame. A `confirm` there stays in the tab for a person. An `alert` there in an agent tab gets
 OK at once, as above, and the agent gets its text in the next snapshot.
 
-A member on a joined server cannot see the native box: it opens on the host's screen. While a dialog
+A member on a joined server cannot see the sheet: it shows on the host's screen. While a dialog
 is open, the page answers no CDP command that needs its renderer, so a live view that starts then
 waits in the lease before `Page.startScreencast`, and the client showed "Connecting" with no end
 (#12651). A host with `browser-view-dialog-v1` sends the open dialog (id, type, message, the same
@@ -945,13 +948,13 @@ redacted text that the agent gets) as a `dialog` message to a socket opened with
 `dialog: null` when it closes. `startView` sends it before the screencast starts, so the member sees
 it while the start waits. The member answers with a `dialog` input. The gateway handles that input
 when it arrives, not in the input queue, because queued input waits behind the dialog too. The answer
-uses the same CDP answer and `-cancel-dialogs` as `handle_dialog`, with no turn check: a person can
+uses the same answer as `handle_dialog`, with no turn check: a person can
 answer every dialog. Then the waiting start continues. While a view runs, the engine keeps `Page`
 events on, so it also sees a dialog that the member's own click opens. A pointer or key press from a
 view with `dialog=1` counts as person input, so a page `alert` that it opens in an agent tab stays for
 the member and is not answered with OK at once. A view without `dialog=1` cannot show the alert, so
-its input does not count. A dialog that opened while
-the engine did not watch stays unknown: `Page.enable` waits behind it and reports nothing. While a
+its input does not count. A dialog that opened while the engine did not watch is known from
+`-run-dialog`, so `startView` sends it too. While a
 dialog is open, the gateway drops pointer and key input and answers `copy` with no text. The desktop
 and web clients show the dialog as a sheet at the top of the page area, named after the site of the
 tab ("openbot.run says"). It dims only the page: the tabs, the address and the chat box stay usable.

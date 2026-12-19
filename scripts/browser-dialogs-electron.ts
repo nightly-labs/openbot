@@ -59,32 +59,10 @@ const server = createServer((request, response) => {
   else response.end(PAGE);
 });
 
-interface NativeBox {
-  message: string;
-  aborted: boolean;
-  answer: (response: number) => void;
-}
-const boxes: NativeBox[] = [];
-const boxListeners = new Set<() => void>();
+const boxes: string[] = [];
 dialog.showMessageBox = (...args: Array<BaseWindow | MessageBoxOptions>): Promise<MessageBoxReturnValue> => {
-  const options = args.find((item): item is MessageBoxOptions => "message" in item);
-  return new Promise((resolve) => {
-    const box: NativeBox = {
-      message: options?.message ?? "",
-      aborted: false,
-      answer: (response) => resolve({ response, checkboxChecked: false }),
-    };
-    options?.signal?.addEventListener(
-      "abort",
-      () => {
-        box.aborted = true;
-        resolve({ response: options.cancelId ?? 0, checkboxChecked: false });
-      },
-      { once: true },
-    );
-    boxes.push(box);
-    for (const listener of boxListeners) listener();
-  });
+  boxes.push(args.find((item): item is MessageBoxOptions => "message" in item)?.message ?? "");
+  return new Promise(() => undefined);
 };
 
 let browser: BrowserHost | undefined;
@@ -154,7 +132,7 @@ async function main(): Promise<void> {
     };
     const agentDialog = (result: DynamicToolResult) => {
       const parsed = parsedDialog(result);
-      assert(parsed.dialog.id, "The agent got no dialog id. Check Electron's -cancel-dialogs listener.");
+      assert(parsed.dialog.id, "The agent got no dialog id.");
       return { ...parsed.dialog, id: parsed.dialog.id };
     };
     const failure = (result: DynamicToolResult, pattern: RegExp) => {
@@ -172,19 +150,28 @@ async function main(): Promise<void> {
       return { tabId: tab.id, contents };
     };
     const title = async (contents: WebContents) => String(await contents.executeJavaScript("document.title"));
+    const tabDialog = (tabId: string) => host.listTabs().find((tab) => tab.id === tabId)?.dialog;
+    const heldDialog = async (tabId: string) => {
+      await waitUntil(async () => tabDialog(tabId) !== undefined);
+      const held = tabDialog(tabId);
+      assert(held, "The tab shows no dialog.");
+      return held;
+    };
+    const personAnswer = (tabId: string, dialogId: string, accept: boolean) =>
+      runCauseEffect(host.answerViewDialog(tabId, dialogId, accept));
+    const noBox = () => assert.deepEqual(boxes, [], "Electron showed its native box.");
 
     phase("cases");
 
     {
       const { tabId, contents } = await open();
-      const box = nextBox();
       const opened = agentDialog(await click(tabId, "#confirm"));
       assert.equal(opened.type, "confirm");
       assert.equal(opened.message, "Delete the test item?");
       recordCases("action-returns-dialog");
-      assert.equal((await box).message, "Delete the test item?");
-      assert.equal((await box).aborted, false);
-      recordCases("native-box-shown-for-person");
+      assert.deepEqual(tabDialog(tabId), { id: opened.id, type: "confirm", message: "Delete the test item?" });
+      noBox();
+      recordCases("tab-shows-dialog-with-no-native-box");
       const refused = await call("snapshot", { tabId, image: "never" });
       failure(refused, /Answer it first with handle_dialog/);
       assert.match(text(refused), new RegExp(opened.id));
@@ -198,8 +185,8 @@ async function main(): Promise<void> {
       assert.equal(JSON.parse(text(answered)).answered, "accepted");
       assert.equal(await title(contents), "confirm:true");
       recordCases("accept-presses-ok");
-      assert.equal((await box).aborted, true, "Electron's box stayed open after the answer.");
-      recordCases("native-box-closed-after-answer");
+      assert.equal(tabDialog(tabId), undefined, "The tab kept the dialog after the answer.");
+      recordCases("tab-dialog-cleared-after-answer");
 
       const dismissed = agentDialog(await click(tabId, "#confirm"));
       assert.equal(JSON.parse(text(await answer(tabId, dismissed.id, false))).answered, "dismissed");
@@ -267,17 +254,16 @@ async function main(): Promise<void> {
 
     {
       const { tabId, contents } = await open();
-      const box = nextBox();
       const opened = agentDialog(await click(tabId, "#confirm"));
       host.endControl(THREAD_ID, TURN_ID);
-      assert.equal((await box).aborted, false, "The turn end closed Electron's box.");
+      assert.equal(tabDialog(tabId)?.id, opened.id, "The turn end closed the dialog.");
       failure(await answer(tabId, opened.id, true, "turn-2"), /Only a person can answer/);
       const personRefusal = await call("snapshot", { tabId, image: "never" }, "turn-2");
       failure(personRefusal, /only a person can answer it/);
       assert.match(text(personRefusal), /A confirm dialog .*"Delete the test item\?"/);
       assert(!text(personRefusal).includes(opened.id), "The agent got the id of a person's dialog.");
       recordCases("turn-end-hands-off");
-      (await box).answer(0);
+      await personAnswer(tabId, opened.id, true);
       await waitUntil(async () => (await title(contents)) === "confirm:true");
       recordCases("person-answers-after-handoff");
       await waitUntil(async () => (await call("snapshot", { tabId, image: "never" }, "turn-2")).success);
@@ -285,24 +271,49 @@ async function main(): Promise<void> {
     }
 
     {
-      const { contents } = await open();
-      const box = nextBox();
-      const clicked = contents.executeJavaScript("document.getElementById('confirm').click()", true);
-      assert.equal((await box).aborted, false);
-      (await box).answer(1);
-      await clicked;
-      assert.equal(await title(contents), "confirm:false");
-      recordCases("person-dialog-stays-native");
+      const { tabId, contents } = await open();
+      await contents.executeJavaScript("setTimeout(() => { document.title = 'timer:' + confirm('Keep the draft?') })");
+      const held = await heldDialog(tabId);
+      assert.equal(held.type, "confirm");
+      assert.equal(held.message, "Keep the draft?");
+      noBox();
+      recordCases("page-confirm-held-in-agent-tab");
+      failure(await call("snapshot", { tabId, image: "never" }), /only a person can answer it/);
+      recordCases("agent-refused-page-confirm");
+      await personAnswer(tabId, held.id, false);
+      await waitUntil(async () => (await title(contents)) === "timer:false");
+      recordCases("person-answers-page-confirm");
     }
 
     {
       const { tabId, contents } = await open();
-      const box = nextBox();
+      await contents.executeJavaScript("setTimeout(() => confirm('Leave?'))");
+      await heldDialog(tabId);
+      void contents.loadURL(`${origin}/done`).catch(() => undefined);
+      await waitUntil(async () => tabDialog(tabId) === undefined && (await title(contents)) === "done");
+      noBox();
+      recordCases("navigation-answers-held-dialog");
+    }
+
+    {
+      const { tabId, contents } = await open();
+      const clicked = contents.executeJavaScript("document.getElementById('confirm').click()", true);
+      const held = await heldDialog(tabId);
+      await personAnswer(tabId, held.id, false);
+      await clicked;
+      assert.equal(await title(contents), "confirm:false");
+      noBox();
+      recordCases("person-dialog-held-in-tab");
+    }
+
+    {
+      const { tabId, contents } = await open();
       await contents.executeJavaScript(
         "setTimeout(() => { alert('Session expired password=hunter2'); document.title = 'noticed' })",
       );
       await waitUntil(async () => (await title(contents)) === "noticed");
-      assert.equal((await box).aborted, true, "Electron's box stayed open after the page alert.");
+      assert.equal(tabDialog(tabId), undefined, "The tab kept the page alert.");
+      noBox();
       recordCases("page-alert-accepted-in-agent-tab");
       const snapshot = await call("snapshot", { tabId, image: "never" });
       assert.equal(snapshot.success, true, text(snapshot));
@@ -316,8 +327,6 @@ async function main(): Promise<void> {
       await runCauseEffect(host.activate(tabId));
       await runCauseEffect(host.setVisible({ visible: true, bounds: { x: 0, y: 0, width: 800, height: 600 } }));
       contents.focus();
-      const shownBefore = boxes.length;
-      const box = nextBox();
       let personKeySeen = false;
       const notePersonKey = (_event: Electron.Event, input: Electron.Input) => {
         if (input.type === "keyDown") personKeySeen = true;
@@ -330,26 +339,27 @@ async function main(): Promise<void> {
       contents.off("before-input-event", notePersonKey);
       phase("person-input-alert-open");
       await contents.executeJavaScript("setTimeout(() => document.getElementById('alert').click())");
-      await waitUntil(async () => boxes.length > shownBefore);
+      const held = await heldDialog(tabId);
       phase("cases");
-      assert.equal((await box).aborted, false, "A person's alert in an agent tab got OK with no person.");
-      (await box).answer(0);
+      assert.equal(held.type, "alert", "A person's alert in an agent tab got OK with no person.");
+      await personAnswer(tabId, held.id, true);
       await waitUntil(async () => (await title(contents)) === "alert:done");
       await runCauseEffect(host.setVisible({ visible: false }));
-      recordCases("person-input-alert-in-agent-tab-stays-native");
+      noBox();
+      recordCases("person-input-alert-in-agent-tab-stays-for-person");
     }
 
     {
       const tab = await runCauseEffect(host.open(`${origin}/person-${++sequence}`));
       const contents = webContents.getAllWebContents().find((item) => item.getURL() === tab.url);
       assert(contents, "Missing person tab contents.");
-      const box = nextBox();
       const shown = contents.executeJavaScript("alert('Hello'); document.title = 'person:alert'", true);
-      assert.equal((await box).aborted, false);
-      (await box).answer(0);
+      const held = await heldDialog(tab.id);
+      await personAnswer(tab.id, held.id, true);
       await shown;
       assert.equal(await title(contents), "person:alert");
-      recordCases("person-tab-alert-stays-native");
+      noBox();
+      recordCases("person-tab-alert-stays-for-person");
       await runCauseEffect(host.close(tab.id));
     }
 
@@ -357,12 +367,11 @@ async function main(): Promise<void> {
       const { tabId, contents } = await open();
       contents.debugger.attach("1.3");
       await contents.debugger.sendCommand("Page.enable");
-      const box = nextBox();
       const opened = parsedDialog(await click(tabId, "#confirm", "turn-3"));
       assert.equal(opened.dialog.id, undefined, "The agent got a dialog of another debugger.");
       assert.match(opened.note, /only a person can answer/);
-      assert.equal((await box).aborted, false);
-      (await box).answer(0);
+      const held = await heldDialog(tabId);
+      await personAnswer(tabId, held.id, true);
       await waitUntil(async () => (await title(contents)) === "confirm:true");
       contents.debugger.detach();
       recordCases("external-debugger-leaves-dialog-to-person");
@@ -370,23 +379,21 @@ async function main(): Promise<void> {
 
     {
       const { tabId } = await open();
-      const box = nextBox();
       agentDialog(await click(tabId, "#confirm", "turn-4"));
       const closed = await call("close_tab", { tabId }, "turn-4");
       assert.equal(closed.success, true, text(closed));
       assert(!host.listTabs().some((tab) => tab.id === tabId));
-      const shown = await box;
-      await waitUntil(async () => shown.aborted);
+      noBox();
       recordCases("close-tab-with-open-dialog");
     }
 
     {
       const { tabId, contents } = await open();
-      const box = nextBox();
       void contents.executeJavaScript("document.getElementById('confirm').click()", true).catch(() => undefined);
-      const shown = await box;
+      await heldDialog(tabId);
       await runCauseEffect(host.close(tabId));
-      await waitUntil(async () => shown.aborted);
+      assert(!host.listTabs().some((tab) => tab.id === tabId));
+      noBox();
       recordCases("person-dialog-closed-with-tab");
     }
 
@@ -406,9 +413,7 @@ async function main(): Promise<void> {
       const viewAddress = viewServer.address();
       assert(viewAddress && typeof viewAddress === "object", "View server address missing.");
       try {
-        const box = nextBox();
         const opened = agentDialog(await click(tabId, "#confirm", "turn-view"));
-        await box;
         const session = gateway.createSession({ memberId: VIEW_MEMBER, teamSessionId: "fixture-session", tabId });
         const socket = new WebSocket(
           `ws://127.0.0.1:${viewAddress.port}${session.streamPath}?${BROWSER_VIEW_DIALOG_QUERY}=1`,
@@ -433,10 +438,9 @@ async function main(): Promise<void> {
         socket.send(encodeBrowserViewInput({ type: "dialog", id: opened.id, accept: true }));
         await waitUntil(async () => frames > 0 && dialogs.at(-1) === null);
         assert.equal(await title(contents), "confirm:true");
-        assert.equal((await box).aborted, true, "Electron's box stayed open after the person answered.");
+        assert.equal(tabDialog(tabId), undefined, "The tab kept the dialog after the person answered.");
         recordCases("view-answer-starts-the-view");
 
-        const pageBox = nextBox();
         const shownBefore = dialogs.length;
         void contents.executeJavaScript("document.getElementById('confirm').click()", true).catch(() => undefined);
         await waitUntil(async () => dialogs.length > shownBefore);
@@ -446,10 +450,8 @@ async function main(): Promise<void> {
         socket.send(encodeBrowserViewInput({ type: "dialog", id: pageDialog.id, accept: false }));
         await waitUntil(async () => dialogs.at(-1) === null);
         assert.equal(await title(contents), "confirm:false");
-        assert.equal((await pageBox).aborted, true, "Electron's box stayed open after the person answered.");
         recordCases("view-shows-dialog-that-opens-while-watched");
 
-        const alertBox = nextBox();
         const shownBeforeAlert = dialogs.length;
         const target: { x: number; y: number } = await contents.executeJavaScript(
           "(() => { const r = document.getElementById('alert').getBoundingClientRect(); return { x: (r.x + r.width / 2) / innerWidth, y: (r.y + r.height / 2) / innerHeight }; })()",
@@ -474,13 +476,13 @@ async function main(): Promise<void> {
         assert.equal(personAlert.type, "alert");
         assert.equal(personAlert.message, "Saved");
         assert.equal(
-          (await alertBox).aborted,
-          false,
+          tabDialog(tabId)?.id,
+          personAlert.id,
           "The host answered the person's alert before the view showed it.",
         );
         socket.send(encodeBrowserViewInput({ type: "dialog", id: personAlert.id, accept: true }));
         await waitUntil(async () => (await title(contents)) === "alert:done");
-        assert.equal((await alertBox).aborted, true, "Electron's box stayed open after the person answered.");
+        noBox();
         recordCases("view-person-alert-in-agent-tab-shown");
         socket.close();
       } finally {
@@ -492,11 +494,10 @@ async function main(): Promise<void> {
 
     {
       const { tabId } = await open();
-      const box = nextBox();
       agentDialog(await click(tabId, "#confirm", "turn-5"));
       browser = undefined;
       await runCauseEffect(host.destroy());
-      assert.equal((await box).aborted, true, "Electron's box stayed open after the browser closed.");
+      noBox();
       recordCases("destroy-with-open-dialog");
     }
 
@@ -509,7 +510,7 @@ async function main(): Promise<void> {
       electron: process.versions.electron,
       cases,
       scope:
-        "Owned hidden native process, temporary profile, and a loopback page. BrowserHost tool calls, Electron's own dialog listeners, and a stand-in for the native box. No provider calls.",
+        "Owned hidden native process, temporary profile, and a loopback page. BrowserHost tool calls, Electron's own dialog events, and a stand-in for the native box that must never open. No provider calls.",
     };
     await mkdir(dirname(reportPath), { recursive: true });
     await writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`);
@@ -528,19 +529,6 @@ async function main(): Promise<void> {
     await new Promise<void>((resolve) => server.close(() => resolve()));
     app.exit(Number(process.exitCode ?? 0));
   }
-}
-
-function nextBox(): Promise<NativeBox> {
-  const index = boxes.length;
-  return new Promise((resolve) => {
-    const check = () => {
-      const box = boxes[index];
-      if (!box) return;
-      boxListeners.delete(check);
-      resolve(box);
-    };
-    boxListeners.add(check);
-  });
 }
 
 async function waitUntil(check: () => Promise<boolean>): Promise<void> {

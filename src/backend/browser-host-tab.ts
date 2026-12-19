@@ -157,7 +157,13 @@ export function toPublicTab(tab: BrowserHostTab): BrowserTab {
       ? { httpSignIn: { origin: tab.httpSignIn.origin, ...(tab.httpSignIn.refused ? { refused: true as const } : {}) } }
       : {}),
     ...elementNotesField(tab),
+    ...dialogField(tab),
   };
+}
+
+function dialogField(tab: BrowserHostTab): Pick<BrowserTab, "dialog"> {
+  const dialog = tab.engine.dialog;
+  return dialog ? { dialog: { id: dialog.id, type: dialog.type, message: dialog.message } } : {};
 }
 
 function elementNotesField(tab: BrowserHostTab): Pick<BrowserTab, "elementNotes"> {

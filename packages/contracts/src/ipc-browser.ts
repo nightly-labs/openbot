@@ -20,6 +20,7 @@ export interface BrowserTab {
   canGoForward?: boolean;
   httpSignIn?: BrowserHttpSignIn;
   elementNotes?: BrowserElementNotes;
+  dialog?: BrowserLiveViewDialog;
 }
 
 export interface BrowserPermissionRequest {
@@ -52,6 +53,12 @@ export function browserHttpSignInPrompts(
   return tabs.flatMap((tab) =>
     tab.httpSignIn ? [{ tabId: tab.id, origin: tab.httpSignIn.origin, refused: tab.httpSignIn.refused === true }] : [],
   );
+}
+
+export interface BrowserDialogAnswer {
+  tabId: string;
+  dialogId: string;
+  accept: boolean;
 }
 
 export type BrowserHttpSignInInput = { tabId: string } & ({ username: string; password: string } | { cancel: true });

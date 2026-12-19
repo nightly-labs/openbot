@@ -128,6 +128,7 @@ function BrowserWindowPage() {
       canOpenWindow={false}
       onBack={() => void browser.dockWindow()}
       onEnterPip={() => undefined}
+      onAnswerDialog={(tabId, dialogId, accept) => browser.answerDialog({ tabId, dialogId, accept })}
       onHttpSignIn={(tabId, answer) =>
         browser.answerHttpSignIn(answer ? { tabId, ...answer } : { tabId, cancel: true })
       }

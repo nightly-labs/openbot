@@ -65,10 +65,10 @@ export interface BrowserRouteDependencies {
 const TEAM_BROWSER_TAB_TITLE_LIMIT = 2_000;
 
 export function teamBrowserTabs(tabs: BrowserTab[]): BrowserTab[] {
-  return tabs.every(fitsTeamBrowserTab) ? tabs : tabs.map(teamBrowserTab);
+  return tabs.map(teamBrowserTab);
 }
 
-function teamBrowserTab(tab: BrowserTab): BrowserTab {
+function teamBrowserTab({ dialog: _dialog, ...tab }: BrowserTab): BrowserTab {
   if (fitsTeamBrowserTab(tab)) return tab;
   return {
     ...tab,

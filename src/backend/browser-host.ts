@@ -3459,7 +3459,7 @@ export class BrowserHost {
     const tabs = allTabs
       .filter((tab) => this.#canUseToolTab(params, tab, chatOf))
       .map((listed): ToolTab => {
-        const { elementNotes: _userNotes, ...tab } = listed;
+        const { elementNotes: _userNotes, dialog: _personDialog, ...tab } = listed;
         const hostTab = this.#tabs.get(tab.id);
         const engine = hostTab?.engine;
         const scrubbed = engine ? { ...tab, title: engine.scrubText(tab.title), url: engine.scrubText(tab.url) } : tab;
@@ -4496,6 +4496,13 @@ export class BrowserHost {
   #bindTabEvents(tab: BrowserHostTab): void {
     const contents = tab.contents;
     const changed = () => this.#emitChanged();
+    const engine = tab.engine;
+    let shownDialogId = engine.dialog?.id;
+    engine.onDialogChange(() => {
+      if (engine.dialog?.id === shownDialogId) return;
+      shownDialogId = engine.dialog?.id;
+      changed();
+    });
     tab.engine.acceptPageAlerts((message) => {
       if (tab.closing || !this.#agentRunsTab(tab)) return false;
       tab.diagnostics.add({ kind: "console", level: "warning", message: `${PAGE_ALERT_ACCEPTED}${message}` });
