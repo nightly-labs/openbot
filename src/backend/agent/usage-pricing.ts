@@ -5,6 +5,7 @@ const OPENAI = "https://developers.openai.com/api/docs/pricing";
 const CLAUDE = "https://platform.claude.com/docs/en/about-claude/pricing";
 const GROK = "https://docs.x.ai/developers/pricing";
 const GEMINI = "https://ai.google.dev/gemini-api/docs/pricing";
+const MINIMAX = "https://platform.minimax.io/docs/pricing/overview";
 interface Rates {
   input: number;
   cached: number;
@@ -32,6 +33,21 @@ const antigravityClaude = (input: number, cached: number, output: number): Price
   short: { input, cached, output },
 });
 const PRICES: Readonly<Record<string, Price>> = {
+  "minimax:MiniMax-M4": {
+    source: MINIMAX,
+    verified: "2026-12-11",
+    short: { input: 0.8, cached: 0.05, output: 3.1 },
+  },
+  "minimax:MiniMax-M3.1-Flash": {
+    source: MINIMAX,
+    verified: "2026-12-11",
+    short: { input: 0.15, cached: 0.015, output: 0.6 },
+  },
+  "minimax:MiniMax-M3": {
+    source: MINIMAX,
+    verified: "2026-12-11",
+    short: { input: 0.3, cached: 0.06, output: 1.2 },
+  },
   "codex:gpt-6-astra": {
     source: OPENAI,
     short: { input: 10, cached: 1, cacheWrite: 12.5, output: 50 },

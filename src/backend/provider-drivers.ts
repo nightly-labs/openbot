@@ -28,6 +28,7 @@ import {
   HERMES_ACP_FLAVOR,
   KIMI_ACP_FLAVOR,
   KIMI_CLI_ACP_FLAVOR,
+  MINIMAX_ACP_FLAVOR,
   MISTRAL_ACP_FLAVOR,
 } from "./acp-flavor";
 import {
@@ -66,6 +67,7 @@ import {
   compareReleases,
   isVersion,
   kimiLoginArgs,
+  MINIMAX_ENV,
   resolveAntigravityCli,
   resolveClaudeCli,
   resolveClineCli,
@@ -76,6 +78,7 @@ import {
   resolveGrokCli,
   resolveHermesCli,
   resolveKimiCli,
+  resolveMinimaxCli,
   resolveMistralCli,
   resolveMuseCli,
   resolveOpencodeCli,
@@ -106,6 +109,7 @@ import type {
   McpServerSource,
   McpToolRuntimeSource,
 } from "./mcp-provider-shapes";
+import { checkMiniMaxApiKey, readMiniMaxUsage } from "./minimax-usage";
 import { MuseAgentClient } from "./muse-client";
 import { isPublicAddress } from "./network-address";
 import {
@@ -156,6 +160,7 @@ import {
   hermesStatePaths,
   kimiCodeStatePaths,
   kimiStatePaths,
+  minimaxStatePaths,
   mistralHomeDirectory,
   mistralStatePaths,
   museStatePaths,
@@ -483,6 +488,17 @@ function requireHermesProvider(_connection: ClientSideConnection, initialization
   const methods = initialization.authMethods ?? [];
   return methods.length > 0 && methods.every((method) => method.id === HERMES_SETUP_METHOD)
     ? Effect.fail(providerFailure(RequestError.authRequired()))
+    : Effect.void;
+}
+
+const MINIMAX_KEY_AUTH_METHOD = "minimax-code-api-key-global";
+function authenticateMinimaxProvider(
+  connection: ClientSideConnection,
+  initialization: InitializeResponse,
+  hasKey: boolean,
+) {
+  return hasKey && initialization.authMethods?.some((method) => method.id === MINIMAX_KEY_AUTH_METHOD)
+    ? providerCall(() => connection.authenticate({ methodId: MINIMAX_KEY_AUTH_METHOD })).pipe(Effect.asVoid)
     : Effect.void;
 }
 
@@ -1685,6 +1701,78 @@ export const BUILT_IN_PROVIDER_DRIVERS: readonly BuiltInProviderDriver[] = [
         servesModel: context.servesModel,
       }),
     authState: (account) => ({ kind: "hermes", email: account?.email ?? null }),
+    validateAccount: () => undefined,
+  },
+  {
+    id: "minimax",
+    signIn: {
+      kind: "cli-command",
+      command: {
+        argv: ["login", "--region", "global"],
+        env: () => ({ ...MINIMAX_ENV }),
+        timeoutMs: CLI_LOGIN_TIMEOUT_MS,
+      },
+    },
+    signOut: { argv: ["logout"], env: () => ({ ...MINIMAX_ENV }), timeoutMs: 30_000 },
+    accounts: {
+      keyEnvironment: (key) => ({ ...MINIMAX_ENV, MCODE_PROVIDER_API_KEY: key }),
+      checkKey: checkMiniMaxApiKey,
+    },
+    resolveCli: resolveMinimaxCli,
+    createClient: (cli, timeout, context, confinement) =>
+      new AcpAgentClient(cli, timeout, {
+        launchProcess: context.launchProcess,
+        provider: "minimax",
+        flavor: MINIMAX_ACP_FLAVOR,
+        argv: ["acp"],
+        env: { ...MINIMAX_ENV },
+        ...(confinement
+          ? {
+              confine: (target) =>
+                confineWithState(target, confinement, minimaxStatePaths, context.agentEnvironment?.()),
+            }
+          : {}),
+        extraEnv: () => ({
+          ...MINIMAX_ENV,
+          ...context.agentEnvironment?.(),
+          ...context.accountEnvironment,
+        }),
+        authenticate: (connection, initialization) =>
+          authenticateMinimaxProvider(connection, initialization, context.accountEnvironment !== undefined),
+        signInMessage: sourceText("error.provider.minimaxSignIn"),
+        ...(context.accountEnvironment
+          ? { savedKeyRefusedMessage: () => sourceText("error.provider.accountKeyRefused", { provider: "MiniMax" }) }
+          : {
+              readRateLimits: () =>
+                readMiniMaxUsage({ ...process.env, ...context.agentEnvironment?.() }).pipe(
+                  Effect.mapError((failure) => providerFailure(failure.cause)),
+                ),
+            }),
+        servesModel: context.servesModel,
+        mcpServers: context.mcpServers,
+        fitImage: context.fitImage,
+        reportMcpDrops: context.reportMcpDrops,
+        mcpToolRuntimes: context.mcpToolRuntimes,
+        mcpEndpoint: context.mcpEndpoint,
+        history: context.history?.("minimax"),
+      }),
+    createProfileClient: (cli, timeout, context) =>
+      new AcpAgentClient(cli, timeout, {
+        launchProcess: context.launchProcess,
+        provider: "minimax",
+        flavor: MINIMAX_ACP_FLAVOR,
+        argv: ["acp"],
+        profileGeneration: true,
+        env: { ...MINIMAX_ENV },
+        extraEnv: () => ({
+          ...MINIMAX_ENV,
+          ...context.agentEnvironment?.(),
+          ...context.accountEnvironment,
+        }),
+        signInMessage: sourceText("error.provider.minimaxSignIn"),
+        servesModel: context.servesModel,
+      }),
+    authState: (account) => ({ kind: "minimax", email: account?.email ?? null }),
     validateAccount: () => undefined,
   },
   {

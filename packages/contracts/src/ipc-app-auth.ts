@@ -430,6 +430,7 @@ export type ExternalDestination =
   | "agent-setup"
   | "claude-install"
   | "hermes-install"
+  | "minimax-install"
   | "feedback"
   | "report-problem"
   | "message"

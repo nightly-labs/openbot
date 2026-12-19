@@ -75,6 +75,13 @@ const KEY_TEXT = {
     descriptionHost: "provider.openrouterKey.descriptionHost",
     label: "provider.openrouterKey.label",
   },
+  minimax: {
+    name: "MiniMax",
+    title: "provider.minimaxKey.title",
+    description: "provider.minimaxKey.description",
+    descriptionHost: "provider.minimaxKey.descriptionHost",
+    label: "provider.minimaxKey.label",
+  },
 } as const satisfies Record<string, KeyDialogText>;
 
 export interface KeyDialogText {

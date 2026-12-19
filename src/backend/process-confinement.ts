@@ -308,6 +308,21 @@ export function mistralStatePaths(env: NodeJS.ProcessEnv = process.env, home = h
   };
 }
 
+export function minimaxHomeDirectory(env: NodeJS.ProcessEnv = process.env, home = homedir()): string {
+  return env.MINIMAX_HOME?.trim() || join(home, ".minimax", "mcode");
+}
+
+export function minimaxStatePaths(env: NodeJS.ProcessEnv = process.env, home = homedir()): ProviderStatePaths {
+  const mcodeHome = minimaxHomeDirectory(env, home);
+  return {
+    writable: [mcodeHome],
+    writableContents: keychainLockFiles(),
+    protected: ["config.yaml", "credentials", "auth.json", "AGENTS.md", "skills", "plugins"].map((name) =>
+      join(mcodeHome, name),
+    ),
+  };
+}
+
 function makeMistralTrustedFolders(vibeHome: string): void {
   mkdirSync(vibeHome, { recursive: true, mode: 0o700 });
   try {
