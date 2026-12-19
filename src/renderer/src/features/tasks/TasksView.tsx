@@ -563,7 +563,8 @@ export function TasksView(props: TasksViewProps) {
     const files = draft.attachments;
     const message = sendIds([serverId, taskId, text, files.map((file) => file.id)]);
     updateDraft(taskId, { sendingId: message.id });
-    const sent = await runAction(async () => {
+    let sent = false;
+    try {
       if (taskOf(taskId)?.state === "closed") await props.source.reopen(target, serverId);
       await props.source.send(
         {
@@ -574,8 +575,12 @@ export function TasksView(props: TasksViewProps) {
         },
         serverId,
       );
-    }, "conversation.tasks.error.send");
-    if (!sent) message.failed();
+      sent = true;
+    } catch (error) {
+      message.failed();
+      if (tasksPageDrafts[owner]?.[taskId]?.sendingId === message.id)
+        toastError(error, "conversation.tasks.error.send");
+    }
     setTasksPageDrafts((drafts) => {
       const byTask = drafts[owner];
       const current = byTask?.[taskId];

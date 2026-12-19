@@ -461,6 +461,9 @@ type TasksPageDraft = Pick<ComposerDraft, "text" | "attachments"> & { sendingId?
 
 export function createServerConversationState(keepSidePanelFiles = false) {
   const [tasksPageDrafts, setTasksPageDrafts] = createStore<Record<string, Record<string, TasksPageDraft>>>({});
+  onCleanup(() => {
+    setTasksPageDrafts(() => ({}));
+  });
   const storedSidePanels = keepSidePanelFiles ? readStoredSidePanels() : { shown: false, side: {} };
   const [showComposerActions, setShowComposerActions] = createSignal(false);
   const [importingDrafts, setImportingDrafts] = createSignal<ReadonlySet<string>>(new Set());
