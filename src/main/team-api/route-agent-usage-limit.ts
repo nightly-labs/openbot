@@ -10,6 +10,7 @@ import {
   AGENT_USAGE_LIMIT_LIST_LIMIT,
   AGENT_USAGE_LIMIT_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-usage-limit-v1";
+import { PROVIDER_ACCOUNT_MODELS_V2_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-models-v2";
 import { sourceText } from "@openbot/i18n/source";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import type { TeamApiAgents } from "./dependencies";
@@ -63,6 +64,8 @@ export async function routeAgentUsageLimit(
     providerAccountId: account === DEFAULT_PROVIDER_ACCOUNT_ID ? null : account,
     leaveUsageLimit: true,
   };
-  await runCauseEffect(agents.updateAgent(input, undefined, false));
+  await runCauseEffect(
+    agents.updateAgent(input, undefined, false, capabilities.has(PROVIDER_ACCOUNT_MODELS_V2_CAPABILITY)),
+  );
   return json(200, {});
 }

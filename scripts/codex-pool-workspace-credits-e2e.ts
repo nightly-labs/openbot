@@ -4,6 +4,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { AGENT_PROVIDERS, type AgentEvent, DEFAULT_PROVIDER_ACCOUNT_ID } from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { completeLines } from "./complete-lines";
@@ -16,6 +17,7 @@ const accountsRoot = join(root, "provider-accounts");
 const fakeCodex = join(root, "codex");
 const turnLog = join(root, "codex-turns.jsonl");
 const emptyAccountFile = join(root, "empty-account");
+const releaseFile = join(root, "release-turn");
 
 process.env.HOME = home;
 process.env.CODEX_HOME = join(home, ".codex");
@@ -32,9 +34,10 @@ const { OpenBotDatabase } = await import("../src/backend/openbot-database");
 const MARK = "CREDITS-OUT";
 const CREDITS_TEXT = "Your workspace is out of credits. Add credits to continue.";
 const CATALOG = [{ model: "gpt-6-luna", displayName: "GPT-6 Luna" }];
+const DEFAULT_CATALOG = [...CATALOG, { model: "gpt-6.1-sol", displayName: "GPT-6.1 Sol" }];
 
 const FAKE_CODEX = `#!/usr/bin/env node
-const { appendFileSync, readFileSync } = require("node:fs");
+const { appendFileSync, existsSync, readFileSync } = require("node:fs");
 if (process.argv.includes("--version")) {
   process.stdout.write("codex-cli 0.172.0\\n");
   process.exit(0);
@@ -62,7 +65,7 @@ const answer = (message) => {
     case "initialize": return write({ id: message.id, result: {} });
     case "account/read": return write({ id: message.id, result: { account: { type: "chatgpt", email: account + "@example.com" } } });
     case "account/rateLimits/read": return write({ id: message.id, result: { rateLimits: { limitId: "codex", primary: null, secondary: null }, rateLimitsByLimitId: null } });
-    case "model/list": return write({ id: message.id, result: { data: ${JSON.stringify(CATALOG)} } });
+    case "model/list": return write({ id: message.id, result: { data: account === "second" && !existsSync(${JSON.stringify(join(root, "list-sol"))}) ? ${JSON.stringify(CATALOG)} : ${JSON.stringify(DEFAULT_CATALOG)} } });
     case "plugin/list": return write({ id: message.id, result: { marketplaces: [] } });
     case "config/read": return write({ id: message.id, result: config });
     case "config/batchWrite": return write({ id: message.id, result: {} });
@@ -80,7 +83,8 @@ const answer = (message) => {
       appendFileSync(${JSON.stringify(turnLog)}, JSON.stringify({ account, turnId, marked, empty }) + "\\n");
       write({ id: message.id, result: { turn: { id: turnId, status: "inProgress", items: [] } } });
       write({ method: "turn/started", params: { threadId: params.threadId, turn: { id: turnId } } });
-      return setTimeout(() => {
+      return setTimeout(function finish() {
+        if (text.includes("HOLD-TURN") && !existsSync(${JSON.stringify(releaseFile)})) return setTimeout(finish, 20);
         if (empty) {
           const error = { message: ${JSON.stringify(CREDITS_TEXT)}, codexErrorInfo: "usageLimitExceeded" };
           write({ method: "error", params: { threadId: params.threadId, turnId, error, willRetry: false } });
@@ -193,14 +197,16 @@ assert.ok(second, "The second Codex account was not created.");
 const database = new OpenBotDatabase(userData);
 const store = new AgentStore(userData, home, database);
 const mailbox = new MailboxStore(userData, store.sharedRoot, store.database);
-const agents = new AgentService({
-  store,
-  mailbox,
-  browser,
-  providerAccounts: accounts,
-  preferredProvider: "codex",
-  offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "codex"),
-});
+const createService = () =>
+  new AgentService({
+    store,
+    mailbox,
+    browser,
+    providerAccounts: accounts,
+    preferredProvider: "codex",
+    offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "codex"),
+  });
+let agents = createService();
 const events: AgentEvent[] = [];
 agents.on("event", (event: AgentEvent) => events.push(event));
 
@@ -259,8 +265,131 @@ const showsCreditsText = (result: CaseResult) =>
   result.shownErrors.some((text) => text.includes(CREDITS_TEXT)) || (result.deliveryError ?? "").includes(CREDITS_TEXT);
 
 try {
-  await runCauseEffect(agents.initialize());
+  let savedId = "";
+  await runCauseEffect(
+    agents.initialize({
+      beforeProviderStart: Effect.gen(function* () {
+        const saved = yield* store.createAgent({
+          name: "Saved",
+          description: "Saved",
+          avatarSeed: "saved",
+          avatarHue: null,
+        });
+        savedId = saved.id;
+        yield* store.updateAgent({
+          agentId: savedId,
+          provider: "codex",
+          providerAccountId: second.id,
+          model: "gpt-6.1-sol",
+        });
+      }).pipe(Effect.orDie),
+    }),
+  );
 
+  const account = () =>
+    agents
+      .getStatus()
+      .providers?.find((row) => row.id === "codex")
+      ?.accounts?.find((row) => row.id === second.id);
+  const listed = await waitFor("the second ChatGPT model list", () => account()?.listedModelIds);
+  pass(
+    "The second account lists only Luna and the default account also lists Sol",
+    listed.length === 1 &&
+      listed[0] === "gpt-6-luna" &&
+      agents.listModels().some((model) => model.id === "gpt-6.1-sol"),
+    listed,
+  );
+  await waitFor("the saved model to move to Luna", () => store.get(savedId)?.model === "gpt-6-luna");
+  pass(
+    "A saved mismatch uses a listed model on the same account and keeps the original choice for a return",
+    accountOf(savedId) === second.id && store.get(savedId)?.usageLimitReturn?.model === "gpt-6.1-sol",
+  );
+  const agentId = await create("Select");
+  await runCauseEffect(agents.updateAgent({ agentId, model: "gpt-6.1-sol", providerAccountId: null }));
+  await runCauseEffect(agents.updateAgent({ agentId, providerAccountId: second.id }));
+  pass(
+    "Changing only the account selects a listed model",
+    accountOf(agentId) === second.id && store.get(agentId)?.model === "gpt-6-luna",
+  );
+  await assert.rejects(runCauseEffect(agents.updateAgent({ agentId, model: "gpt-6.1-sol" })), /gpt-6.1-sol/u);
+  pass(
+    "A rejected model leaves the second account and its model in place",
+    accountOf(agentId) === second.id && store.get(agentId)?.model === "gpt-6-luna",
+  );
+  await runCauseEffect(agents.updateAgent({ agentId, model: "gpt-6.1-sol", providerAccountId: null }));
+  pass(
+    "Switching back to the default account allows Sol",
+    accountOf(agentId) === DEFAULT_PROVIDER_ACCOUNT_ID && store.get(agentId)?.model === "gpt-6.1-sol",
+  );
+  await assert.rejects(
+    runCauseEffect(
+      agents.updateAgent({
+        agentId,
+        backupModels: {
+          automatic: false,
+          order: [{ provider: "codex", model: "gpt-6.1-sol", providerAccountId: second.id }],
+        },
+      }),
+    ),
+    /gpt-6.1-sol/u,
+  );
+  const invalid = {
+    name: "Invalid",
+    description: "Invalid",
+    avatarSeed: "invalid",
+    avatarHue: null,
+    initialMessage: "Hello.",
+    model: "gpt-6.1-sol",
+    providerAccountId: second.id,
+  };
+  await assert.rejects(runCauseEffect(agents.createAgent({ ...invalid, provider: "codex" })), /gpt-6.1-sol/u);
+  await assert.rejects(runCauseEffect(agents.createAgent(invalid)), {
+    message: sourceText("error.agent.modelUnavailable"),
+  });
+  const busy = await create("Busy");
+  const turns = turnLogs().length;
+  await runCauseEffect(agents.sendMessage({ agentId: busy, text: "HOLD-TURN" }));
+  await waitFor("a running turn", () => turnLogs().length > turns);
+  const sol = { agentId: busy, model: "gpt-6.1-sol" };
+  const legacyChoice = { ...sol, providerAccountId: second.id };
+  await assert.rejects(runCauseEffect(agents.updateAgent(legacyChoice)), /gpt-6.1-sol/u);
+  const accepted = await runCauseEffect(agents.updateAgent(legacyChoice, undefined, true, false));
+  assert.equal(accepted.pendingRuntime?.providerAccountId, second.id);
+  await runCauseEffect(agents.updateAgent({ agentId: busy, model: "gpt-6-luna" }));
+  await assert.rejects(runCauseEffect(agents.updateAgent(sol)), /gpt-6.1-sol/u);
+  const edited = await runCauseEffect(agents.updateAgent(sol, undefined, true, false));
+  pass(
+    "An older client can edit its queued model on the second account",
+    edited.pendingRuntime?.providerAccountId === second.id && edited.pendingRuntime.model === sol.model,
+  );
+  await writeFile(releaseFile, "");
+  await waitFor("the pending change to settle", () => idle(busy) && !store.get(busy)?.pendingRuntime);
+  pass(
+    "The host applies the older client's accepted choice after the turn",
+    accountOf(busy) === second.id && store.get(busy)?.model === sol.model,
+    store.get(busy)?.model,
+  );
+
+  await runCauseEffect(accounts.setPool("codex", { leftOut: [] }));
+  const pin = await runCauseEffect(agents.updateAgent({ agentId, providerAccountId: second.id }, busy));
+  pass(
+    "Pinning a pooled account alone picks a model that the account lists",
+    pin.providerAccountId === second.id && pin.pinnedAccountId === second.id && pin.model === "gpt-6-luna",
+  );
+  await runCauseEffect(accounts.setPool("codex", null));
+  await writeFile(join(root, "list-sol"), "");
+  await runCauseEffect(agents.stop());
+  agents = createService();
+  agents.on("event", (event: AgentEvent) => events.push(event));
+  await runCauseEffect(agents.initialize());
+  await waitFor("the updated account list", () => account()?.listedModelIds?.includes("gpt-6.1-sol"));
+  await waitFor("the original model to return", () => store.get(savedId)?.model === "gpt-6.1-sol");
+  pass(
+    "The same account returns to Sol when it lists Sol again",
+    accountOf(savedId) === second.id &&
+      !store.get(savedId)?.usageLimitReturn &&
+      account()?.listedModelIds?.includes("gpt-6.1-sol") === true,
+  );
   const alone = await create("Alone");
   const aloneResult = await runEmptyWorkspaceTurn("Pool off", alone);
   pass(

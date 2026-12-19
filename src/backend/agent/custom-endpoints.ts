@@ -525,6 +525,12 @@ export class CustomEndpoints {
     const offered = (list: readonly AgentModelOption[]) =>
       list.filter((model) => this.#offered(provider, agent, model));
     if (!this.#providers.hasProviderAccount(provider, agent.providerAccountId ?? "")) return offered(models);
+    const pinned = this.#providers.pinnedChatGptModels(
+      provider,
+      agent.providerAccountId,
+      agent.pinnedAccountId === agent.providerAccountId,
+    );
+    if (pinned) return pinned.length ? offered(pinned) : null;
     const own = this.#providers.listedAccountModels(provider, agent.providerAccountId);
     if (!own?.length) return null;
     return offered([...models, ...own.filter((model) => !models.some((listed) => listed.id === model.id))]);
@@ -596,8 +602,14 @@ export class CustomEndpoints {
     if (models.length === 0) return;
     for (const agent of this.#agentsOffList(provider, models, agentIds)) {
       const offered = models.filter((model) => this.#offered(provider, agent, model));
-      const providerFallback = offered.find((model) => model.id === defaultProviderModel(provider)) ?? offered[0];
       const listed = this.#agentModels(provider, agent, models) ?? offered;
+      const pinned = this.#providers.pinnedChatGptModels(
+        provider,
+        agent.providerAccountId,
+        agent.pinnedAccountId === agent.providerAccountId,
+      );
+      const candidates = pinned ? listed : offered;
+      const providerFallback = candidates.find((model) => model.id === defaultProviderModel(provider)) ?? candidates[0];
       const variant = provider === "acp" ? null : effortVariant(listed, agent.model);
       const family = provider === "acp" || variant ? null : newestOfFamily(listed, agent.model);
       const nearest =
@@ -606,7 +618,7 @@ export class CustomEndpoints {
         (provider === "acp"
           ? listed.find((model) => sameCustomAgent(model.id, agent.model) && !isCustomAgentDefaultModel(model.id))
           : undefined);
-      const backup = nearest || provider === "acp" ? null : this.#hooks.removedModelBackup(agent);
+      const backup = nearest || pinned || provider === "acp" ? null : this.#hooks.removedModelBackup(agent);
       const fallback = nearest ?? (provider === "acp" ? undefined : providerFallback);
       const keptEffort =
         family && family.reasoningEffortConfigurable !== false
@@ -633,7 +645,7 @@ export class CustomEndpoints {
         ...(agent.providerAccountId ? { providerAccountId: agent.providerAccountId } : {}),
       };
       const returnTo: AgentUsageLimitReturn | null =
-        returnWhenListed && !variant
+        (returnWhenListed || pinned) && !variant
           ? {
               ...removed,
               reasoningEffort: agent.reasoningEffort,

@@ -147,6 +147,7 @@ function useBackupModelOptions(
       ready:
         !blocked &&
         (models === undefined || model !== undefined) &&
+        account?.listedModelIds?.includes(choice.model) !== false &&
         (providerAccounts !== undefined
           ? account?.state === "connected"
           : accounts === null || accountId === DEFAULT_PROVIDER_ACCOUNT_ID),
@@ -156,7 +157,8 @@ function useBackupModelOptions(
     (models ?? []).flatMap((model) => {
       const accountIds = accounts?.providers
         .find((entry) => entry.provider === model.provider)
-        ?.accounts.map((account) => account.id) ?? [DEFAULT_PROVIDER_ACCOUNT_ID];
+        ?.accounts.filter((account) => account.listedModelIds?.includes(model.id) !== false)
+        .map((account) => account.id) ?? [DEFAULT_PROVIDER_ACCOUNT_ID];
       return accountIds.flatMap((accountId) => {
         const choice: AgentModelChoice = {
           provider: model.provider,

@@ -39,6 +39,7 @@ import {
   PROVIDER_ACCOUNT_KEYS_CAPABILITY,
 } from "@openbot/contracts/team-protocol/provider-account-keys-v1";
 import { PROVIDER_ACCOUNT_MODELS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-models-v1";
+import { PROVIDER_ACCOUNT_MODELS_V2_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-models-v2";
 import { PROVIDER_ACCOUNT_POOL_MODELS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-pool-models-v1";
 import { PROVIDER_ACCOUNT_POOL_STRATEGY_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-pool-strategy-v1";
 import { PROVIDER_ACCOUNT_POOL_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-pool-v1";
@@ -189,7 +190,7 @@ function webProviderAdmin(
   keyRoutes: () => typeof PROVIDERS_ADMIN_ROUTES | typeof PROVIDERS_V5_ROUTES | typeof PROVIDERS_V8_ROUTES,
   customRoutes: () => CustomProviderRoutes,
   accountRelay: () => ProviderAccountRelay | null,
-  accountModels: () => boolean,
+  accountModels: () => boolean | "v2",
   accountPools: () => boolean,
   accountPoolStrategy: () => boolean,
   liveVoiceAccount: () => boolean,
@@ -436,7 +437,10 @@ export function createWebProviderSettings(options: WebProviderSettingsOptions) {
           : PROVIDERS_ADMIN_ROUTES,
     () => webCustomProviderRoutes(options.server()),
     accountRelayOfServer,
-    () => serverSupportsCapability(options.server(), PROVIDER_ACCOUNT_MODELS_CAPABILITY),
+    () =>
+      serverSupportsCapability(options.server(), PROVIDER_ACCOUNT_MODELS_V2_CAPABILITY)
+        ? "v2"
+        : serverSupportsCapability(options.server(), PROVIDER_ACCOUNT_MODELS_CAPABILITY),
     () => serverSupportsCapability(options.server(), PROVIDER_ACCOUNT_POOL_CAPABILITY),
     () => serverSupportsCapability(options.server(), PROVIDER_ACCOUNT_POOL_STRATEGY_CAPABILITY),
     () => serverSupportsCapability(options.server(), LIVE_VOICE_ACCOUNT_CAPABILITY),

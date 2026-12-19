@@ -68,8 +68,8 @@ export class ProviderAccountsHost {
     return accountList(this.#dependencies.service.getStatus(), this.#dependencies.service.listAgents());
   }
 
-  models() {
-    return accountModels(this.#dependencies.service.getStatus());
+  models(includeListed = false) {
+    return accountModels(this.#dependencies.service.getStatus(), includeListed);
   }
 
   pools() {
@@ -201,9 +201,9 @@ export class ProviderAccountsHost {
     return this.#dependencies.service.removeProviderAccount(provider, accountId).pipe(Effect.asVoid);
   }
 
-  setAgentAccount(agentId: string, accountId: string | null) {
+  setAgentAccount(agentId: string, accountId: string | null, checkAccountModels = true) {
     return this.#dependencies.service
-      .updateAgent({ agentId, providerAccountId: accountId }, undefined, false)
+      .updateAgent({ agentId, providerAccountId: accountId }, undefined, false, checkAccountModels)
       .pipe(Effect.asVoid);
   }
 
@@ -248,7 +248,9 @@ function accountChangeKeys(
       rows.map(({ row, accounts }) => [
         row.id,
         accounts.flatMap((account) =>
-          account.models?.length ? [[account.id, account.models.map((model) => model.id).join("\n")]] : [],
+          account.models?.length || account.listedModelIds
+            ? [[account.id, account.models?.map((model) => model.id), account.listedModelIds]]
+            : [],
         ),
       ]),
     ]),
@@ -264,7 +266,7 @@ function accountList(status: AgentStatus, agentList: readonly AgentSummary[]) {
       ? [
           {
             provider: row.id,
-            accounts: row.accounts.map(({ models: _models, ...account }) => ({
+            accounts: row.accounts.map(({ models: _models, listedModelIds: _ids, ...account }) => ({
               ...account,
               message: account.message?.slice(0, PROVIDER_ACCOUNTS_MESSAGE_LIMIT) ?? null,
             })),
@@ -280,20 +282,17 @@ function accountList(status: AgentStatus, agentList: readonly AgentSummary[]) {
   return { providers, agents };
 }
 
-function accountModels(status: AgentStatus) {
+function accountModels(status: AgentStatus, includeListed: boolean) {
   const providers = (status.providers ?? []).flatMap((row) => {
-    const accounts = (row.accounts ?? []).flatMap((account) =>
-      account.models?.length
-        ? [
-            {
-              accountId: account.id,
-              models: account.models
-                .slice(0, PROVIDER_ACCOUNT_MODELS_LIMIT)
-                .map(({ provider: _provider, listing: _listing, ...model }) => model),
-            },
-          ]
-        : [],
-    );
+    const accounts = (row.accounts ?? []).flatMap((account) => {
+      const ids = includeListed ? account.listedModelIds : undefined;
+      const listed = ids && ids.length <= PROVIDER_ACCOUNT_MODELS_LIMIT ? ids : undefined;
+      if (!account.models?.length && !listed) return [];
+      const models = (account.models ?? [])
+        .slice(0, PROVIDER_ACCOUNT_MODELS_LIMIT)
+        .map(({ provider: _provider, listing: _listing, ...model }) => model);
+      return [{ accountId: account.id, models, ...(listed ? { listedModelIds: listed } : {}) }];
+    });
     return accounts.length ? [{ provider: row.id, accounts }] : [];
   });
   return { providers };

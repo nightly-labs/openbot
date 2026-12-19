@@ -1584,7 +1584,13 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         onAccountModelsListed: (provider, accountId) =>
           requireProviderDriver(provider).catalog?.partialListAtStart
             ? Effect.void
-            : this.#endpoints.moveAccountAgentsOffUnlistedModels(provider, accountId),
+            : this.#endpoints.moveAccountAgentsOffUnlistedModels(provider, accountId).pipe(
+                Effect.tap(() =>
+                  Effect.sync(() => {
+                    if (provider === "codex") this.#returnToListedModels(provider);
+                  }),
+                ),
+              ),
         onProviderResumed: (provider) => {
           this.#drain.providerResumed(provider);
           this.#drain.scheduleDrains(
@@ -3842,8 +3848,13 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       : this.#providers.accountModels(provider, accountId).find((option) => option.id === model);
   }
 
-  #agentModels(agent: { provider: AgentProvider; providerAccountId?: string | undefined }): AgentModelOption[] {
+  #agentModels(
+    agent: { provider: AgentProvider; providerAccountId?: string | undefined },
+    checkAccountModels = true,
+  ): AgentModelOption[] {
     const models = this.#endpoints.available();
+    const pinned = checkAccountModels && this.#providers.pinnedChatGptModels(agent.provider, agent.providerAccountId);
+    if (pinned) return [...pinned, ...models.filter((model) => model.provider !== agent.provider)];
     const own = this.#providers
       .accountModels(agent.provider, agent.providerAccountId)
       .filter((option) => !models.some((model) => model.provider === option.provider && model.id === option.id));
@@ -4583,7 +4594,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     return this.#endpoints
       .runExclusive(() =>
         Effect.gen({ self: this }, function* () {
-          const available = this.#endpoints.available();
+          const available =
+            input.providerAccountId && (input.provider === "codex" || input.provider === undefined)
+              ? this.#agentModels({ provider: "codex", providerAccountId: input.providerAccountId })
+              : this.#endpoints.available();
           const poolAccount =
             input.provider && input.model && !input.providerAccountId
               ? available.some((model) => model.provider === input.provider && model.id === input.model)
@@ -4852,13 +4866,19 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     input: AgentUpdate,
     initiatingAgentId?: string,
     queueWhileBusy = true,
+    checkAccountModels = true,
   ): Effect.Effect<AgentSummary, AgentLifecycleFailed> {
     return this.#endpoints
       .runExclusive(() => {
         const before = this.#store.get(input.agentId);
-        return this.#applyAgentUpdate(this.#withAccountModel(input), initiatingAgentId, null, queueWhileBusy).pipe(
-          Effect.tap((agent) => Effect.sync(() => this.#modelChosen(before, agent))),
-        );
+        return this.#applyAgentUpdate(
+          this.#withAccountModel(input, initiatingAgentId !== undefined),
+          initiatingAgentId,
+          null,
+          queueWhileBusy,
+          null,
+          checkAccountModels,
+        ).pipe(Effect.tap((agent) => Effect.sync(() => this.#modelChosen(before, agent))));
       })
       .pipe(Effect.mapError((failure) => new AgentLifecycleFailed({ operation: "updateAgent", cause: failure.cause })));
   }
@@ -4886,12 +4906,16 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     return input.providerAccountId === DEFAULT_PROVIDER_ACCOUNT_ID ? DEFAULT_PROVIDER_ACCOUNT_ID : null;
   }
 
-  #withAccountModel(input: AgentUpdate): AgentUpdate {
+  #withAccountModel(input: AgentUpdate, pinAccount: boolean): AgentUpdate {
     if (input.providerAccountId === undefined || input.model !== undefined || input.provider !== undefined)
       return input;
     const agent = this.#store.get(input.agentId);
     const model = agent
-      ? this.#modelForAccount({ ...agent, provider: providerForAgent(agent) }, input.providerAccountId ?? undefined)
+      ? this.#modelForAccount(
+          { ...agent, provider: providerForAgent(agent) },
+          input.providerAccountId ?? undefined,
+          pinAccount,
+        )
       : null;
     return model ? { ...input, ...model } : input;
   }
@@ -4899,11 +4923,14 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   #modelForAccount(
     choice: AgentModelChoice & { reasoningEffort: AgentReasoningEffort },
     accountId: string | undefined,
+    pinAccount = false,
   ): { model: AgentModelId; reasoningEffort: AgentReasoningEffort } | null {
     const lists = (models: AgentModelOption[]) =>
       models.some((model) => model.provider === choice.provider && model.id === choice.model);
-    const models = this.#agentModels({ provider: choice.provider, providerAccountId: accountId });
-    if (lists(models) || !lists(this.#providers.accountModels(choice.provider, choice.providerAccountId))) return null;
+    const pinned = this.#providers.pinnedChatGptModels(choice.provider, accountId, pinAccount);
+    const models = pinned ?? this.#agentModels({ provider: choice.provider, providerAccountId: accountId }, false);
+    if (lists(models) || (!pinned && !lists(this.#providers.accountModels(choice.provider, choice.providerAccountId))))
+      return null;
     const model = this.#offeredStartingModel(
       choice.provider,
       models,
@@ -5060,6 +5087,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     move: ModelMove | null = null,
     queueWhileBusy = false,
     returnWhenListed: AgentUsageLimitReturn | null = null,
+    checkAccountModels = true,
   ) {
     const returning = move === "return" || move === "trial-return";
     const failingOver = move === "provider-error";
@@ -5160,6 +5188,42 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
               provider: requestedProvider ? providerLabel(requestedProvider) : "",
             }),
           );
+        if (
+          checkAccountModels &&
+          move !== "next-turn" &&
+          requestedProvider === "codex" &&
+          (input.model || input.providerAccountId !== undefined)
+        ) {
+          const queued =
+            queueWhileBusy &&
+            input.providerAccountId === undefined &&
+            previous?.pendingRuntime?.provider === requestedProvider
+              ? previous.pendingRuntime
+              : undefined;
+          const account = queued ? queued.providerAccountId : (requestedAccount ?? undefined);
+          const pinned =
+            initiatingAgentId !== undefined &&
+            (input.providerAccountId !== undefined
+              ? Boolean(input.providerAccountId)
+              : previous?.pinnedAccountId === account);
+          const catalog = this.#providers.pinnedChatGptModels(requestedProvider, account, pinned);
+          const model = input.model ?? previous?.model;
+          if (catalog && model && !catalog.some((option) => option.id === model))
+            throw modelUnavailableError(model, requestedProvider, catalog, this.#providers.status().providers ?? []);
+        }
+        if (checkAccountModels && input.backupModels) {
+          for (const choice of input.backupModels.order) {
+            if (previous?.backupModels?.order.some((saved) => sameAgentModelChoice(saved, choice))) continue;
+            const catalog = this.#providers.pinnedChatGptModels(choice.provider, choice.providerAccountId);
+            if (catalog && !catalog.some((option) => option.id === choice.model))
+              throw modelUnavailableError(
+                choice.model,
+                choice.provider,
+                catalog,
+                this.#providers.status().providers ?? [],
+              );
+          }
+        }
         if (previous && requestedAccount !== previousAccount && !queueWhileBusy) requireIdle(previous);
         return { previous, requestedModel, requestedProvider, previousAccount, requestedAccount, poolAccount };
       });
@@ -5200,7 +5264,9 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
                 }
               : undefined,
           );
-    const pin = pinnedAccountId === undefined ? {} : { pinnedAccountId };
+    const keepPin =
+      returnWhenListed?.provider === "codex" && returnWhenListed.providerAccountId === previous?.pinnedAccountId;
+    const pin = pinnedAccountId === undefined || keepPin ? {} : { pinnedAccountId };
     const queue = (pendingRuntime: AgentPendingRuntime, pinUpdate: typeof pin = pin) =>
       this.#store.updateAgent({ agentId: input.agentId, pendingRuntime, ...pinUpdate }, initiatingAgentId).pipe(
         Effect.tap(() =>
@@ -5223,7 +5289,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       (!requestedModel || requestedModel.provider === queued.provider) &&
       (!providerBound || queued.provider === providerForAgent(previous))
     ) {
-      const queuedModels = this.#agentModels(queued);
+      const queuedModels = this.#agentModels(queued, checkAccountModels);
       const listedOnQueuedAccount = queuedModels.find(
         (model) => model.provider === queued.provider && model.id === (requestedModel?.id ?? queued.model),
       );
@@ -5453,7 +5519,17 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     if (this.#runsTurn(agentId) || this.#mailbox.hasStartedDelivery(agentId)) return null;
     const move = (choice: AgentModelChoice, reasoningEffort = agent.reasoningEffort) =>
       this.#moveInput(agentId, choice, reasoningEffort);
-    const returnTo = agent.usageLimitReturn && this.#returnTarget(agent.usageLimitReturn);
+    const saved = agent.usageLimitReturn;
+    const pinned =
+      saved?.cause === MODEL_REMOVED_RETURN_CAUSE &&
+      saved.provider === "codex" &&
+      saved.providerAccountId &&
+      saved.providerAccountId === agent.pinnedAccountId;
+    const returnTo = pinned
+      ? this.#providers
+          .pinnedChatGptModels(saved.provider, saved.providerAccountId, true)
+          ?.some((model) => model.id === saved.model) && saved
+      : saved && this.#returnTarget(saved);
     const check =
       returnTo && this.#usageLimitReady(returnTo)
         ? returnTo.cause === MODEL_REMOVED_RETURN_CAUSE || returnTo.cause === "provider-error"

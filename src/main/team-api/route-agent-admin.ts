@@ -54,6 +54,7 @@ import {
   AGENT_TASK_LIMIT_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-task-limit-v1";
 import { MODEL_STEERING_CAPABILITY, MODEL_STEERING_ROUTES } from "@openbot/contracts/team-protocol/model-steering-v1";
+import { PROVIDER_ACCOUNT_MODELS_V2_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-models-v2";
 import { sourceText } from "@openbot/i18n/source";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import { AgentNotFoundError } from "../agent-admin-settings";
@@ -163,7 +164,10 @@ export async function routeAgentBackupModels(
         ...input,
         backupModels: keepSavedEfforts(input.backupModels, settings.readBackupModels(input.agentId).backupModels),
       };
-    return json(200, await runCauseEffect(settings.updateBackupModels(input)));
+    return json(
+      200,
+      await runCauseEffect(settings.updateBackupModels(input, capabilities.has(PROVIDER_ACCOUNT_MODELS_V2_CAPABILITY))),
+    );
   } catch (error) {
     if (error instanceof AgentNotFoundError) throw new HttpError(404, error.message);
     throw error;
