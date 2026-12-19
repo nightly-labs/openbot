@@ -8,6 +8,7 @@ import {
   AGENT_PROVIDERS,
   CONVERSATION_SNAPSHOT_MESSAGE_LIMIT,
   type ConversationMessage,
+  isQueuedMessageReceipt,
   latestTurnAnswer,
 } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
@@ -15,7 +16,12 @@ import { z } from "zod";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { completeLines } from "./complete-lines";
 
-const OUT = resolve(import.meta.dirname, "../.openbot-build/agent-message-access-e2e");
+const replyReceiptOnly = process.argv.includes("--reply-receipt-only");
+const OUT = resolve(
+  import.meta.dirname,
+  "../.openbot-build",
+  replyReceiptOnly ? "reply-receipt-e2e" : "agent-message-access-e2e",
+);
 const root = await mkdtemp(join(tmpdir(), "openbot-message-access-"));
 const userData = join(root, "user-data");
 const home = join(root, "home");
@@ -94,8 +100,7 @@ const answer = (message) => {
       const call = step ? JSON.parse(readFileSync(PLAN, "utf8"))[step] : undefined;
       if (!call) return setTimeout(() => finish(params.threadId, turnId), 20);
       const id = "tool-" + turnId;
-      waiting.set(id, { threadId: params.threadId, turnId, step });
-      return write({
+      const request = {
         id,
         method: "item/tool/call",
         params: {
@@ -106,7 +111,9 @@ const answer = (message) => {
           tool: "tool_call",
           arguments: { name: "openbot." + call.tool, arguments: call.args },
         },
-      });
+      };
+      waiting.set(id, { threadId: params.threadId, turnId, step, request });
+      return write(request);
     }
     case "turn/interrupt": {
       write({ id: message.id, result: {} });
@@ -130,7 +137,11 @@ process.stdin.on("data", (chunk) => {
         const turn = waiting.get(message.id);
         waiting.delete(message.id);
         appendFileSync(LOG, JSON.stringify({ step: turn.step, result: message.result ?? null, error: message.error ?? null }) + "\\n");
-        finish(turn.threadId, turn.turnId);
+        if (turn.step === "refresh-reply") {
+          const id = "retry-" + message.id;
+          waiting.set(id, { ...turn, step: "replayed-reply" });
+          write({ ...turn.request, id });
+        } else finish(turn.threadId, turn.turnId);
       }
     }
     newline = buffer.indexOf("\\n");
@@ -264,6 +275,76 @@ async function create(name: string) {
   );
   await idle(agent.id);
   return agent;
+}
+
+async function checkReplyReceipt(sender: string, recipient: string) {
+  const send = async (agentId: string, step: string, target: string, text: string, replyToMessageId?: string) => {
+    const args = { recipientAgentIds: [target], text, expectsReply: false, replyToMessageId };
+    writeFileSync(planFile, JSON.stringify({ [step]: { tool: "send_message", args } }));
+    await runCauseEffect(agents.sendMessage({ agentId, text: `STEP:${step}` }, PERSON));
+    const result = await stepResult(step);
+    await idle(agentId);
+    return result;
+  };
+  const request = await send(recipient, "original-message", sender, "Check the report.");
+  assert.ok(request.success, request.text);
+  const original = JSON.parse(request.text);
+  assert.ok(isQueuedMessageReceipt(original));
+  await idle(sender);
+  const replies = () =>
+    agents.listQueue(recipient).deliveries.filter((item) => item.replyToMessageId === original.messageId);
+  database.connection.exec(`
+    CREATE TEMP TRIGGER reject_reply BEFORE INSERT ON projection_mailbox_messages
+    WHEN NEW.reply_to_message_id IS NOT NULL
+    BEGIN SELECT RAISE(ABORT, 'Test mailbox write failure'); END
+  `);
+  try {
+    const rejected = await send(sender, "reject-reply", recipient, "Rejected reply.", original.messageId);
+    pass(
+      "A failed mailbox write reports failure and saves no reply",
+      !rejected.success && rejected.text.includes("Test mailbox write failure") && replies().length === 0,
+      rejected.text,
+    );
+  } finally {
+    database.connection.exec("DROP TRIGGER reject_reply");
+  }
+  const thread = store.ensureThreadIdNow(sender);
+  const read = database.deletedConversationMessageIds;
+  let failed = false;
+  database.deletedConversationMessageIds = (threadId) => {
+    if (!failed && threadId === thread && replies().length > 0) {
+      failed = true;
+      throw new Error("database disk image is malformed");
+    }
+    return read.call(database, threadId);
+  };
+  try {
+    const sent = await send(sender, "refresh-reply", recipient, "Report checked.", original.messageId);
+    const replay = await stepResult("replayed-reply");
+    pass("A failed chat refresh keeps the successful send result", failed && sent.success, sent.text);
+    const receipt = JSON.parse(sent.text);
+    const repeated = JSON.parse(replay.text);
+    assert.ok(isQueuedMessageReceipt(receipt) && isQueuedMessageReceipt(repeated));
+    await idle(recipient);
+    const [delivery] = replies();
+    pass(
+      "A repeated call returns the same receipt and delivers the reply once",
+      replay.success &&
+        repeated.messageId === receipt.messageId &&
+        replies().length === 1 &&
+        delivery?.messageId === receipt.messageId &&
+        delivery.id === receipt.deliveries[0]?.id &&
+        delivery.id === repeated.deliveries[0]?.id &&
+        delivery.status === "completed",
+    );
+    const chat = await runCauseEffect(agents.readConversation(sender));
+    pass(
+      "The sender sees one copy after the chat refreshes",
+      chat.messages.filter((message) => message.exchange?.messageId === receipt.messageId).length === 1,
+    );
+  } finally {
+    database.deletedConversationMessageIds = read;
+  }
 }
 
 async function checkPreviewOutsideSnapshot() {
@@ -406,10 +487,12 @@ async function checkDeletedPreviews() {
 const hiddenDeliveries = (agentId: string) =>
   agents.listQueue(agentId).deliveries.filter((delivery) => delivery.sender.kind === "agent").length;
 
-try {
+async function checkMessages() {
   await runCauseEffect(agents.initialize());
   const lead = await create("Lead");
   const helper = await create("Helper");
+  await checkReplyReceipt(helper.id, lead.id);
+  if (replyReceiptOnly) return;
   const secret = await create("Secret");
   hidden.agentId = secret.id;
   await runCauseEffect(pages.initialize());
@@ -681,6 +764,10 @@ try {
     onward.text,
   );
   pass("A delegated agent cannot delegate another hop", !(await stepResult("mcp-loop")).success);
+}
+
+try {
+  await checkMessages();
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

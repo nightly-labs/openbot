@@ -273,7 +273,7 @@ export class MailboxSync {
     return hold ? { ...queue, hold } : queue;
   }
 
-  emitQueue(agentId: string): void {
+  emitQueue(agentId: string, deferredSenderId?: string): void {
     const queue = this.queueSnapshot(agentId);
     const routinesChanged = this.#routines.reconcileDeliveries(agentId, [
       ...queue.deliveries,
@@ -284,6 +284,7 @@ export class MailboxSync {
     this.#emitThreadRequests();
     const affectedAgents = new Set([agentId, ...this.#mailbox.senderAgentIdsForRecipient(agentId)]);
     for (const affectedAgentId of affectedAgents) {
+      if (affectedAgentId === deferredSenderId) continue;
       const snapshot = this.#conversation.snapshotToUpdate(affectedAgentId);
       if (!snapshot) continue;
       const before = syncedFields(snapshot);

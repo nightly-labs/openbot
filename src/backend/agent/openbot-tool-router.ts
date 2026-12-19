@@ -5030,13 +5030,13 @@ export class OpenBotToolRouter {
     Effect.uninterruptible,
   );
 
-  #steerDeliveries(deliveries: QueuedMessageReceipt["deliveries"]) {
+  #steerDeliveries(deliveries: QueuedMessageReceipt["deliveries"], deferredSenderId?: string) {
     return Effect.forEach(
       deliveries,
       (delivery) =>
         this.#hooks.steerAgentMessage(delivery.recipientAgentId, delivery.id).pipe(
           Effect.map((steer) => {
-            this.#mailboxSync.emitQueue(delivery.recipientAgentId);
+            this.#mailboxSync.emitQueue(delivery.recipientAgentId, deferredSenderId);
             this.#drain.scheduleDrain(delivery.recipientAgentId);
             return sentDelivery(delivery, steer);
           }),
@@ -5158,10 +5158,20 @@ export class OpenBotToolRouter {
           idempotencyKey: toolCallIdempotencyKey(params),
         })
         .pipe(toToolOperationFailed);
-      const deliveries = yield* this.#steerDeliveries(receipt.deliveries);
-      const snapshot = this.#conversation.ensureSnapshot(senderAgentId, params.threadId);
-      this.#mailboxSync.syncMailboxMessages(snapshot);
-      this.#conversation.emitConversation(snapshot);
+      const senderThreadId = this.#conversation.publicThreadId(senderAgentId, params.threadId);
+      const deferredSenderId = this.#conversation.isExecutionThread(senderThreadId) ? undefined : senderAgentId;
+      const deliveries = yield* this.#steerDeliveries(receipt.deliveries, deferredSenderId);
+      const refresh = yield* Effect.result(
+        toolStep(() => {
+          const snapshot = this.#conversation.ensureSnapshot(senderAgentId, params.threadId);
+          this.#mailboxSync.syncMailboxMessages(snapshot);
+          this.#conversation.emitConversation(snapshot);
+        }),
+      );
+      if (Result.isFailure(refresh))
+        logger.warn("The sender's chat could not be updated after the message was queued.", {
+          error: toLogValue(refresh.failure.cause),
+        });
       return {
         success: true,
         contentItems: [{ type: "inputText", text: JSON.stringify({ ...receipt, deliveries }) }],
