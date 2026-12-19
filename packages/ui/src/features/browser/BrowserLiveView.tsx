@@ -31,6 +31,8 @@ interface BrowserLiveViewProps {
   tabId: string;
   active: boolean;
   clipboard: boolean;
+  focus?: boolean;
+  onFocused?: (() => void) | undefined;
   site?: string | undefined;
   onFrameSize?: (size: { width: number; height: number }) => void;
 }
@@ -277,6 +279,15 @@ export default function BrowserLiveView(props: BrowserLiveViewProps) {
     if (props.clipboard) copy(cut);
     else toast.error(t("browser.liveView.clipboardUnsupported"), { id: CLIPBOARD_UNSUPPORTED_TOAST });
   };
+
+  createEffect(
+    () => (props.focus === true && state.live ? { element: canvas(), onFocused: props.onFocused } : undefined),
+    (request) => {
+      if (!request?.element) return;
+      request.element.focus({ preventScroll: true });
+      request.onFocused?.();
+    },
+  );
 
   createEffect(
     () => canvas(),
