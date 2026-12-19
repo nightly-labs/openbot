@@ -103,6 +103,13 @@ function SettingRowChatCard(props: SettingLinkChatCardProps) {
     if (settingId === "credits.explainer") return { title: "", path: [], open: undefined, note: undefined };
     const target = appSettingLinkTarget(settingId, platform.appInfo()?.platform);
     const open = props.appSettingOpener?.(settingId);
+    if (settingId === "general.analytics" && view.props.runtime)
+      return {
+        title: t(target.row),
+        path: [t("app.rail.settings"), t("webClient.settings.preferences.title")],
+        open,
+        note: undefined,
+      };
     if (settingId === "proactivity.enabled")
       return {
         title: t(target.row),
