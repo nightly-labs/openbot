@@ -214,6 +214,8 @@ const BLOCKED_BACKUPS_TEXT = {
 const QUIET_END_MS = 30_000;
 const QUIET_END_MAX_MS = 2 * 60_000;
 const QUIET_REPEAT_POLL_MS = 1_000;
+const REPLY_WAIT_NOTE_AFTER = 3;
+const REPLY_WAIT_STOP_AFTER = 8;
 const TURN_USAGE_MARGIN_MS = 60 * 60 * 1_000;
 const TEXT_RESET_MARGIN_MS = 60_000;
 export const FAILOVER_CAUSES: ReadonlySet<CauseCode> = new Set([
@@ -505,6 +507,12 @@ interface RunningTurn {
   taskReports: Map<string, string[]>;
 }
 
+interface ReplyWaitPolls {
+  readonly mark: string;
+  readonly calls: Map<string, number>;
+  stopping: boolean;
+}
+
 export class TurnLifecycle {
   readonly #store: AgentStore;
   readonly #mailbox: MailboxStore;
@@ -578,6 +586,8 @@ export class TurnLifecycle {
   readonly #heldNoAnswerNotices = new Map<string, HeldNoAnswerNotice>();
   readonly #quietEndTimers = new Map<string, NodeJS.Timeout>();
   readonly #quietStops = new Set<string>();
+  readonly #replyWaitPolls = new WeakMap<RunningTurn, ReplyWaitPolls>();
+  readonly #replyRequests = new WeakMap<RunningTurn, Set<string>>();
   readonly #skippedWelcomes = new Set<string>();
   readonly #openBotStops = new Map<string, OpenBotStop>();
   readonly #stopNotes = new Map<string, StopNote & { agentId: string }>();
@@ -753,7 +763,7 @@ export class TurnLifecycle {
     }
     if (
       stop !== undefined &&
-      (status !== "completed" || stop === "quiet") &&
+      (status !== "completed" || stop === "quiet" || stop === "replyWait") &&
       !this.#conversation.isRoutineSession(threadId)
     )
       this.#stopNotes.set(threadId, { agentId, text: openBotStopNote(stop) });
@@ -1453,11 +1463,22 @@ export class TurnLifecycle {
     this.#interruptForOpenBot(client, threadId, turnId, "compaction");
   }
 
-  #interruptForOpenBot(client: AgentClient, threadId: string, turnId: string, stop: OpenBotStop): void {
+  #interruptForOpenBot(
+    client: AgentClient,
+    threadId: string,
+    turnId: string,
+    stop: OpenBotStop,
+    failed: () => void = () => {},
+  ): void {
     this.#openBotStops.set(turnId, stop);
     Effect.runFork(
       client.request("turn/interrupt", { threadId, turnId }, decodeRecordResponse).pipe(
-        Effect.tapError(() => Effect.sync(() => this.forgetOpenBotStop(turnId))),
+        Effect.tapError(() =>
+          Effect.sync(() => {
+            this.forgetOpenBotStop(turnId);
+            failed();
+          }),
+        ),
         Effect.ignore,
       ),
     );
@@ -3124,6 +3145,72 @@ export class TurnLifecycle {
       return "quiet";
     }
     return this.#quietRoutineTurn(agentId, threadId, deliveries, true, () => true) ? "unanswered" : "shown";
+  }
+
+  trackReplyRequest(agentId: string, turnId: string, messageId: string): void {
+    const running = this.#runningTurns.get(turnId);
+    if (!running || running.agentId !== agentId) return;
+    const requests = this.#replyRequests.get(running) ?? new Set<string>();
+    requests.add(messageId);
+    this.#replyRequests.set(running, requests);
+  }
+
+  countReplyWaitPoll(agentId: string, turnId: string, call: string): boolean {
+    const running = this.#runningTurns.get(turnId);
+    if (!running || running.agentId !== agentId) return false;
+    const mark = this.#replyWaitMark(running, turnId);
+    if (mark === null) {
+      this.#replyWaitPolls.delete(running);
+      return false;
+    }
+    const kept = this.#replyWaitPolls.get(running);
+    const polls = kept?.mark === mark ? kept : { mark, calls: new Map<string, number>(), stopping: false };
+    const count = (polls.calls.get(call) ?? 0) + 1;
+    polls.calls.set(call, count);
+    this.#replyWaitPolls.set(running, polls);
+    if (count >= REPLY_WAIT_STOP_AFTER && !polls.stopping) {
+      polls.stopping = true;
+      this.#endReplyWait(turnId, polls);
+    }
+    return count >= REPLY_WAIT_NOTE_AFTER;
+  }
+
+  #replyWaitMark(running: RunningTurn, turnId: string): string | null {
+    const requests = this.#replyRequests.get(running);
+    const awaited = requests ? this.#mailbox.awaitedReplies(running.agentId, requests) : [];
+    if (awaited.length === 0) return null;
+    const deliveries = this.#mailbox.findDeliveriesByTurn(running.agentId, turnId).map(({ delivery }) => delivery.id);
+    return [...awaited, ...deliveries].join("\n");
+  }
+
+  #endReplyWait(turnId: string, polls: ReplyWaitPolls): void {
+    const check = () => {
+      const running = this.#runningTurns.get(turnId);
+      if (!running || this.#quietStops.has(turnId) || this.#replyWaitPolls.get(running) !== polls) return;
+      if (
+        polls.mark !== this.#replyWaitMark(running, turnId) ||
+        this.#hooks.turnStopped(running.agentId, this.#taskForThread(running.agentId, running.threadId), turnId) ||
+        this.#stopKillsBackgroundWork(running.client, running.threadId)
+      ) {
+        polls.stopping = false;
+        return;
+      }
+      if (running.openTools.size > 0 || this.#attention.hasAttentionForTurn(running.threadId, turnId)) {
+        setTimeout(check, QUIET_REPEAT_POLL_MS).unref?.();
+        return;
+      }
+      this.#quietStops.add(turnId);
+      logger.info("A turn kept checking for a teammate reply that OpenBot delivers by itself; OpenBot ends it.", {
+        agentId: running.agentId,
+        turnId,
+        provider: running.client.provider,
+      });
+      this.#interruptForOpenBot(running.client, running.threadId, turnId, "replyWait", () => {
+        this.#quietStops.delete(turnId);
+        polls.stopping = false;
+      });
+    };
+    setTimeout(check, 0).unref?.();
   }
 
   #quietAfterNoUpdate(agentId: string, threadId: string, turnId: string): boolean {
