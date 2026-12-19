@@ -242,6 +242,11 @@
   flex-shrink: 0;
   margin: var(--openbot-space-3);
 }
+.agent-skills-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--openbot-space-2);
+}
 
 .agent-skills-tab-content {
   display: flex;

@@ -17,7 +17,6 @@ import {
   Ellipsis,
   IconButton,
   SlidingTabs,
-  Store,
   Switch,
   Trash2,
   X,
@@ -402,16 +401,6 @@ export function AgentSkillsModal(props: AgentSkillsModalProps) {
                     </Show>
                   )}
                 </Show>
-                <Show when={!selectedSkill() && mutable()}>
-                  <IconButton
-                    label={t("skill.addFromMarketplace")}
-                    variant="ghost"
-                    disabled={!canAdd()}
-                    onClick={addFromMarketplace}
-                  >
-                    <Store />
-                  </IconButton>
-                </Show>
                 <IconButton label={t("skill.close")} variant="ghost" onClick={() => props.onOpenChange(false)}>
                   <X />
                 </IconButton>
@@ -426,6 +415,8 @@ export function AgentSkillsModal(props: AgentSkillsModalProps) {
               <Show when={!selectedSkill() && mutable()}>
                 <SkillLibraryToolbar
                   localTab={localLibrary()}
+                  canAddFromMarketplace={canAdd()}
+                  onAddFromMarketplace={addFromMarketplace}
                   canCreate={Boolean(props.onCreateSkill) && !atCap()}
                   onCreate={() => {
                     props.onCreateSkill?.();
@@ -491,11 +482,6 @@ export function AgentSkillsModal(props: AgentSkillsModalProps) {
                                       <p class="agent-memory-state">
                                         {filter() === "enabled" ? t("skill.emptyEnabled") : t("skill.emptyAssigned")}
                                       </p>
-                                      <Show when={canAdd()}>
-                                        <Button size="sm" onClick={addFromMarketplace}>
-                                          {t("skill.addFromMarketplace")}
-                                        </Button>
-                                      </Show>
                                     </div>
                                   }
                                 >
