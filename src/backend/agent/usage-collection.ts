@@ -116,8 +116,6 @@ export function collectProviderUsage(
   }
   if (session.provider === "opencode") {
     const output = count(value.outputTokens);
-    const optionalCount = (field: unknown) => count(field === undefined ? 0 : field);
-    const thought = optionalCount(value.thoughtTokens);
     usage.record({
       agentId: agent.id,
       sessionId: session.id,
@@ -127,12 +125,13 @@ export function collectProviderUsage(
       counterId: `${session.id}:opencode:${getString(params, "promptId") ?? turnId}`,
       costCounterId: `${session.id}:opencode:cost`,
       reportedCost: isDynamicRecord(params) ? cost(params.cost) : null,
+      ...(isDynamicRecord(params) && "modelCost" in params ? { reportedModelCost: cost(params.modelCost) } : {}),
       baseline: false,
       tokens: {
         uncachedInput: count(value.inputTokens),
-        cachedInput: optionalCount(value.cachedReadTokens),
-        cacheCreation: optionalCount(value.cachedWriteTokens),
-        output: output === null || thought === null ? null : output + thought,
+        cachedInput: count(value.cachedReadTokens ?? 0),
+        cacheCreation: count(value.cachedWriteTokens ?? 0),
+        output: output === null ? null : output + (count(value.thoughtTokens ?? 0) ?? 0),
       },
     });
     return;

@@ -797,12 +797,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     this.#flavor = options.flavor;
     this.#cli = cli;
     this.#transport = this.#newTransport((error) => {
-      if (this.provider === "opencode") {
-        for (const id of this.#threads.ids()) {
-          const thread = this.#threads.get(id);
-          if (thread?.activeTurn?.usagePending) this.#reportOpenCodeUsage(thread, thread.activeTurn, null);
-        }
-      }
+      this.#flushOpenCodeUsage();
       this.#stopSubagents();
       this.emit("exit", error);
     });
@@ -1862,6 +1857,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     const transport: AcpConnection = this.#newTransport(() => {
       const thread = owner();
       if (thread?.transport !== transport) return;
+      this.#flushOpenCodeUsage(thread);
       thread.needsResume = true;
       thread.workHold?.commands.clear();
     });
@@ -3468,6 +3464,14 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     return sourceText("error.provider.acpServerLostEnded", { provider: this.#label });
   }
 
+  #flushOpenCodeUsage(owner?: AcpThread): void {
+    if (this.provider !== "opencode") return;
+    for (const id of owner ? [owner.id] : this.#threads.ids()) {
+      const thread = owner ?? this.#threads.get(id);
+      if (thread?.activeTurn?.usagePending) this.#reportOpenCodeUsage(thread, thread.activeTurn, null);
+    }
+  }
+
   #reportOpenCodeUsage(thread: AcpThread, turn: AcpTurn, usage: PromptResponse["usage"]): boolean {
     if (!turn.openCodeUsage || !turn.usagePending) return false;
     turn.usagePending = false;
@@ -5001,6 +5005,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
 
   #endAgentProcess(message: string): Effect.Effect<void> {
     return Effect.suspend(() => {
+      this.#flushOpenCodeUsage();
       this.emit("exit", new Error(message));
       return Effect.forkDetach(this.stop().pipe(Effect.ignore), { startImmediately: true }).pipe(Effect.asVoid);
     });

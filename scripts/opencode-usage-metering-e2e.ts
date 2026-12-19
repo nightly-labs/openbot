@@ -39,14 +39,14 @@ const write = (message) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0",
 const MODEL = "opencode/big-pickle";
 const setup = (sessionId) => ({ sessionId, models: { availableModels: [{ modelId: MODEL, name: "Big Pickle" }], currentModelId: MODEL } });
 let sessions = 0;
-function saveSteps(sessionId, input, cached, written, output, thought, cost, mixed, go) {
+function saveSteps(sessionId, input, cached, written, output, thought, cost, mixed, go, missingCost) {
   const db = new DatabaseSync(process.env.OPENCODE_DB);
   db.exec("CREATE TABLE IF NOT EXISTS session_v2(id TEXT PRIMARY KEY, parent_id TEXT, cost REAL)");
   db.exec("CREATE TABLE IF NOT EXISTS session_message(id TEXT UNIQUE, session_id TEXT, seq INTEGER PRIMARY KEY AUTOINCREMENT, type TEXT, time_created INTEGER, data TEXT)");
   db.prepare("INSERT OR REPLACE INTO session_v2 VALUES (?, NULL, ?)").run(sessionId, cost);
   const insert = db.prepare("INSERT INTO session_message(id,session_id,type,time_created,data) VALUES (?,?,?,?,?)");
   const model = { providerID: go ? "opencode-go" : "deepseek", id: "deepseek-flash" };
-  const save = (id, session, type, at, tokens) => insert.run(id + cost, session, type, at, JSON.stringify({ model, tokens, cost: 0.02 }));
+  const save = (id, session, type, at, tokens) => insert.run(id + cost, session, type, at, JSON.stringify({ model, tokens, cost: missingCost && id === "second" ? null : 0.02 }));
   const now = Date.now();
   const first = { input, output: 0, reasoning: 0, cache: { read: cached, write: 0 } };
   save("old", sessionId, "assistant", now - 86400000, first);
@@ -78,7 +78,9 @@ function handle(message) {
     const [input, cached, written, output, thought] = match.slice(1).map(Number);
     const cost = /cost=([\\d.]+)/.exec(text);
     if (text.includes("save-steps") && cost) {
-      saveSteps(params.sessionId, input, cached, written, output, thought, Number(cost[1]), text.includes("mixed-steps"), text.includes("go-first"));
+      if (text.includes("early-update"))
+        write({ method: "session/update", params: { sessionId: params.sessionId, update: { sessionUpdate: "usage_update", used: input, size: 200000, cost: { amount: Number(cost[1]) - 0.02, currency: "USD" } } } });
+      saveSteps(params.sessionId, input, cached, written, output, thought, Number(cost[1]), text.includes("mixed-steps"), text.includes("go-first"), text.includes("missing-cost"));
       if (text.includes("fail-prompt"))
         return write({ id: message.id, error: { code: -32603, message: "Failed after a model step" } });
     }
@@ -118,6 +120,8 @@ interface Turn {
   failPrompt?: boolean;
   mixed?: boolean;
   goFirst?: boolean;
+  earlyUpdate?: boolean;
+  missingCost?: boolean;
 }
 
 interface CaseReport {
@@ -239,7 +243,9 @@ const message = (turn: Turn) =>
   (turn.saveSteps ? " save-steps" : "") +
   (turn.failPrompt ? " fail-prompt" : "") +
   (turn.mixed ? " mixed-steps" : "") +
-  (turn.goFirst ? " go-first" : "");
+  (turn.goFirst ? " go-first" : "") +
+  (turn.earlyUpdate ? " early-update" : "") +
+  (turn.missingCost ? " missing-cost" : "");
 
 async function check(
   name: string,
@@ -441,6 +447,19 @@ try {
     typeof row.estimated_cost_usd === "number" ? row.estimated_cost_usd : null,
   );
   assert.ok(Math.abs(Number(goThenApi[1]?.estimated_cost_usd) - 0.02) < 1e-9, JSON.stringify(goThenApi));
+  const stale = { ...failed, sessionCost: 0.52, earlyUpdate: true };
+  await send(agent.id, stale, "failed after an early cost update");
+  await check("newer saved cost", threadId, 11, stale, 0.04);
+  await send(agent.id, { ...recovered, sessionCost: 0.56, mixed: true, missingCost: true }, "missing second price");
+  const incomplete = sqlite()
+    .prepare("SELECT estimated_cost_usd FROM agent_usage_records WHERE turn_id = ? ORDER BY rowid")
+    .all(turnsOf(threadId)[12] ?? "");
+  assert.equal(incomplete.length, 2);
+  assert.equal(incomplete[0]?.estimated_cost_usd, 0.02);
+  assert.equal(incomplete[1]?.estimated_cost_usd, null);
+  const next = { ...fallback, sessionCost: 0.57 };
+  await send(agent.id, next, "after a missing price");
+  await check("only the next prompt's cost", threadId, 13, next, 0.01);
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

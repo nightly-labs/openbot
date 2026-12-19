@@ -138,9 +138,9 @@ function readStepUsage(database: DatabaseSync, sessionId: string, after: number,
     };
     group.usage.inputTokens = addKnown(group.usage.inputTokens, input);
     group.usage.outputTokens = addKnown(group.usage.outputTokens, output);
-    group.usage.thoughtTokens = addKnown(group.usage.thoughtTokens, reasoning);
-    group.usage.cachedReadTokens = addKnown(group.usage.cachedReadTokens, cached);
-    group.usage.cachedWriteTokens = addKnown(group.usage.cachedWriteTokens, written);
+    group.usage.thoughtTokens = addKnown(group.usage.thoughtTokens, reasoning ?? 0);
+    group.usage.cachedReadTokens = addKnown(group.usage.cachedReadTokens, cached ?? 0);
+    group.usage.cachedWriteTokens = addKnown(group.usage.cachedWriteTokens, written ?? 0);
     group.stepCost = addKnown(group.stepCost, cost);
     groups.delete(key);
     groups.set(key, group);
@@ -155,6 +155,12 @@ function matchesPrompt(groups: OpenCodeModelUsage[], usage: NonNullable<PromptRe
 }
 
 function withSessionCosts(groups: OpenCodeModelUsage[], cumulative: number | null) {
+  if (groups.slice(1).some((group) => group.stepCost === null))
+    return groups.map(({ stepCost, ...group }, index) => ({
+      ...group,
+      cost: index === groups.length - 1 ? cumulative : null,
+      modelCost: stepCost,
+    }));
   const reports = [];
   for (const { stepCost, ...group } of groups.toReversed()) {
     reports.push({ ...group, cost: cumulative });
@@ -179,7 +185,9 @@ export function openCodeTurnUsage(path: string, sessionId: string) {
               if (usage) since = Date.now() + 1;
               return [];
             }
-            return withSessionCosts(groups, cost ?? Option.getOrNull(readSessionCost(database, sessionId)));
+            const saved = Option.getOrNull(readSessionCost(database, sessionId));
+            const total = cost === null || saved === null ? (cost ?? saved) : Math.max(cost, saved);
+            return withSessionCosts(groups, total);
           },
           0,
         ),

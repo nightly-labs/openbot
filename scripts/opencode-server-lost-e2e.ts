@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { AGENT_PROVIDERS, COMPUTER_USE_MCP_SERVER_ID, COMPUTER_USE_MCP_SERVER_NAME } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
@@ -19,6 +20,7 @@ const logPath = join(root, "protocol.jsonl");
 const fakeOpenCode = join(root, "opencode");
 
 process.env.HOME = home;
+process.env.OPENCODE_DB = join(root, "opencode.db");
 process.env.OPENBOT_OPENCODE_PATH = fakeOpenCode;
 process.env.OPENBOT_FAKE_OPENCODE_LOG = logPath;
 process.env.OPENBOT_FAKE_OPENCODE_LOST = join(root, "server-lost");
@@ -56,6 +58,13 @@ function handle(message) {
     const marker = process.env.OPENBOT_FAKE_OPENCODE_LOST + "-" + lost;
     if (lost && !fs.existsSync(marker)) {
       fs.writeFileSync(marker, "");
+      if (lost === "exit") {
+        const db = new (require("node:sqlite").DatabaseSync)(process.env.OPENCODE_DB);
+        db.exec("CREATE TABLE session_message(id TEXT, session_id TEXT, seq INTEGER, type TEXT, time_created INTEGER, data TEXT)");
+        db.prepare("INSERT INTO session_message VALUES ('saved', ?, 1, 'assistant', ?, ?)").run(params.sessionId, Date.now(),
+          JSON.stringify({ model: { providerID: "deepseek", id: "deepseek-flash" }, tokens: { input: 12, output: 7 } }));
+        db.close();
+      }
       chunk(params.sessionId, "Here is the first part");
       setTimeout(() => {
         write({ id: message.id, error: { code: -32603, message: "Internal error: OpenCode server is unavailable", data: { errorName: "ServerUnavailable" } } });
@@ -93,6 +102,7 @@ interface ProtocolLine {
 
 interface Report {
   passed: boolean;
+  savedOutput?: number;
   computerUseOwnProcess?: boolean;
   lostPid?: number;
   restartedPid?: number;
@@ -245,6 +255,17 @@ try {
     startsAfter: protocol().filter((line) => line.start).length - starts,
   };
   const firstStart = protocol().find((line) => line.start)?.pid;
+  const reader = new DatabaseSync(database.path, { readOnly: true });
+  try {
+    const saved = reader
+      .prepare(
+        "SELECT json_extract(tokens_json, '$.output') AS output FROM agent_usage_records WHERE model = 'deepseek/deepseek-flash'",
+      )
+      .all();
+    if (saved.length === 1 && typeof saved[0]?.output === "number") report.savedOutput = saved[0].output;
+  } finally {
+    reader.close();
+  }
   report.computerUseOwnProcess = protocol().some(
     (line) =>
       line.pid === lost.pid &&
@@ -252,6 +273,7 @@ try {
       line.mcpServers?.includes(COMPUTER_USE_MCP_SERVER_NAME) === true,
   );
   report.passed =
+    report.savedOutput === 7 &&
     report.computerUseOwnProcess === COMPUTER_USE &&
     report.continuationPrompt !== null &&
     report.secondDelivery?.status === "completed" &&
