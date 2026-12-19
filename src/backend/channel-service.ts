@@ -1638,7 +1638,15 @@ export class ChannelService {
           );
           const timedOut = Result.isFailure(generated) && routingTimedOut(generated.failure.cause);
           const usedTool = Result.isFailure(generated) && routingUsedTool(generated.failure.cause);
-          const response = timedOut || usedTool ? "" : channelResult(generated);
+          const leadNow = this.hooks.agents().find((agent) => agent.id === lead.id);
+          const unexplained =
+            Result.isFailure(generated) &&
+            routingUnexplained(generated.failure.cause) &&
+            leadNow !== undefined &&
+            sameAgentModelChoice(lead, leadNow) &&
+            !this.hooks.usageLimited?.(lead.id) &&
+            !this.hooks.failedOver?.(lead.id);
+          const response = timedOut || usedTool || unexplained ? "" : channelResult(generated);
           if (this.#deletedChannels.has(channelId)) return;
           if (this.routingState(channelId) !== revision) {
             this.#wakeAgain.add(channelId);
@@ -1656,6 +1664,14 @@ export class ChannelService {
             decision = { agentId: lead.id };
           } else if (usedTool) {
             logger.warn("A routing turn tried to use a tool, so the lead takes the request.", {
+              channelId,
+              provider: lead.provider,
+              model: lead.model,
+            });
+            decision = { agentId: lead.id };
+          } else if (unexplained && Result.isFailure(generated)) {
+            this.hooks.routingFailed?.({ channelId, taskId: task.id, lead, error: generated.failure.cause });
+            logger.warn("A routing turn failed with no known cause, so the lead takes the request.", {
               channelId,
               provider: lead.provider,
               model: lead.model,
@@ -4358,6 +4374,13 @@ function routingTimedOut(error: unknown): boolean {
 
 function routingUsedTool(error: unknown): boolean {
   return error instanceof Error && error.message === sourceText("error.agent.profileToolUse");
+}
+
+function routingUnexplained(error: unknown): boolean {
+  return (
+    routingFailureText(error) === sourceText("error.backend.channelLeadFailed") &&
+    !(error instanceof Error && error.message === sourceText("error.agent.profileEndpointsChanged"))
+  );
 }
 
 const CHANNEL_LEAD_FAILURE_KEYS = [

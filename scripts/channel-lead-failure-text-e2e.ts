@@ -182,7 +182,13 @@ async function createAgent(name: string) {
   return agent;
 }
 
-async function route(name: string, text: string, leadId: string, memberId: string): Promise<CaseResult> {
+async function route(
+  name: string,
+  text: string,
+  leadId: string,
+  memberId: string,
+  leadTakes = false,
+): Promise<CaseResult> {
   const person = { id: "local", name: "Alex" };
   const channelId = randomUUID();
   await runCauseEffect(
@@ -217,7 +223,17 @@ async function route(name: string, text: string, leadId: string, memberId: strin
     ),
   );
   const task = await waitFor(`the ${name} request to stop`, () =>
-    agents.channels.store.tasks(channelId).find((item) => item.parentTaskId === null && item.state === "paused"),
+    agents.channels.store
+      .tasks(channelId)
+      .find((item) =>
+        leadTakes
+          ? item.parentTaskId === null &&
+            item.ownerAgentId === leadId &&
+            item.state !== "queued" &&
+            item.state !== "running" &&
+            agents.listQueue(leadId).deliveries.every((delivery) => ended(delivery.status))
+          : item.parentTaskId === null && item.state === "paused",
+      ),
   );
   const result: CaseResult = {
     name,
@@ -276,7 +292,6 @@ const CASES = [
     text: "ROUTE-FAIL-EXIT cause:unknown",
     shown: sourceText("error.backend.channelLeadStopped"),
   },
-  { name: "unknown cause", text: "ROUTE-FAIL cause:unknown", shown: sourceText("error.backend.channelLeadFailed") },
 ] as const;
 
 try {
@@ -289,6 +304,15 @@ try {
     assert.equal(result.error, item.shown, `${item.name}: the stopped request shows its reason.`);
     assert.deepEqual(result.coordinatorMessages, [item.shown], `${item.name}: the Coordinator posts the reason.`);
   }
+  const unknown = await route("unknown cause", "ROUTE-FAIL cause:unknown", lead.id, writer.id, true);
+  assert.equal(unknown.ownerAgentId, lead.id, "unknown cause: the lead takes the request.");
+  assert.equal(unknown.state, "failed", "unknown cause: the lead's own turn ends as failed.");
+  assert.equal(
+    unknown.error,
+    "The upstream service refused the call.",
+    "unknown cause: the task shows the provider's reason from the lead's own turn.",
+  );
+  assert.deepEqual(unknown.coordinatorMessages, [], "unknown cause: the Coordinator posts no notice.");
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);

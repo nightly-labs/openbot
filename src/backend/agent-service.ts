@@ -2122,6 +2122,16 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
                 return Effect.void;
               }),
               Effect.mapError((failure) => {
+                const said = failure.cause instanceof Error ? failure.cause.message : null;
+                if (
+                  !background &&
+                  selected !== lead &&
+                  said !== sourceText("error.agent.profileTimedOut") &&
+                  said !== sourceText("error.agent.profileToolUse")
+                )
+                  return new ProfileGenerationFailed({
+                    cause: new Error(sourceText("error.backend.channelLeadModelUnavailable"), { cause: failure }),
+                  });
                 const failed: { causeCode: CauseCode; message: string } | null = providerError;
                 const ended =
                   failure instanceof ProfileGenerationFailed && failure.cause instanceof Error ? failure.cause : null;
