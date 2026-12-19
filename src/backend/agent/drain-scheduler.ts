@@ -693,7 +693,12 @@ export class DrainScheduler {
     if (hold === "active-turn") this.#settleStaleTurn(lane);
     if (hold === "pending-runtime") this.#hooks.settleStaleTaskTurns(lane.agentId);
     if (hold === "machine") this.#recoverIdleLane(lane);
-    if (followUsageLimit && hold === "sign-in" && this.#hooks.followPendingRuntime(lane.agentId)) return true;
+    if (
+      followUsageLimit &&
+      (hold === "sign-in" || hold === "provider-start") &&
+      this.#hooks.followPendingRuntime(lane.agentId)
+    )
+      return true;
     if (followUsageLimit && (!hold || hold === "usage-limit") && this.#hooks.followUsageLimit(lane.agentId))
       return true;
     if (hold) return false;
@@ -1758,6 +1763,10 @@ export class DrainScheduler {
 
   providerResumed(provider: AgentProvider): void {
     this.#startRetry.providerResumed(provider);
+  }
+
+  forgetStartRetries(agentId: string): void {
+    this.#startRetry.forgetAgent(agentId);
   }
 
   readonly #retryRoutineStart = Effect.fn("DrainScheduler.retryRoutineStart")(function* (
