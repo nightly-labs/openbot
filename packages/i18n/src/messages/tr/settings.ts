@@ -1081,6 +1081,10 @@ export const messages = {
   "settings.transfer.export.again": "Tekrar dışa aktar",
   "settings.transfer.import.title": "Bu sunucuya içe aktar",
   "settings.transfer.import.lede": "Diğer sunucudan dışa aktardığınız dosyayı seçin. Dosya adı .zip ile biter.",
+  "settings.transfer.unconfirmed": "Aktarım doğrulanamadı",
+  "settings.transfer.checkBeforeRetry":
+    "Sunucu hâlâ ajan ekliyor olabilir. Aynı ajanları tekrar eklememek için aktarımı yinelemeden önce sunucuyu kontrol edin.",
+  "settings.transfer.checkServer": "Sunucuyu kontrol et",
   "settings.transfer.import.choose": "Dosya seç…",
   "settings.transfer.import.reading": "Dosya okunuyor…",
   "settings.transfer.upload.label": "Sunucuya yükleme",

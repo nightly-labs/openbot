@@ -1904,6 +1904,10 @@ export const messages = {
   "mobile.server.transfer.exportAgain": "Tekrar dışa aktar",
   "mobile.server.transfer.importLede":
     "Diğer sunucudan dışa aktardığınız dosyayı seçin. Dosya adı .zip ile biter ve dosya 100 MB'tan küçük olmalıdır.",
+  "mobile.server.transfer.unconfirmed": "Aktarım doğrulanamadı",
+  "mobile.server.transfer.checkBeforeRetry":
+    "Sunucu hâlâ ajan ekliyor olabilir. Aynı ajanları tekrar eklememek için aktarımı yinelemeden önce sunucuyu kontrol edin.",
+  "mobile.server.transfer.checkServer": "Sunucuyu kontrol et",
   "mobile.server.transfer.choose": "Dosya seç",
   "mobile.server.transfer.reading": "Dosya okunuyor…",
   "mobile.server.transfer.sending": "Dosya gönderiliyor… %{percent}",

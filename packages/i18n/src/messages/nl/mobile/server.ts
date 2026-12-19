@@ -1891,6 +1891,10 @@ export const messages = {
   "mobile.server.transfer.exportAgain": "Opnieuw exporteren",
   "mobile.server.transfer.importLede":
     "Kies het bestand dat je van de andere server hebt geëxporteerd. Het eindigt op .zip en moet kleiner zijn dan 100 MB.",
+  "mobile.server.transfer.unconfirmed": "Overdracht niet bevestigd",
+  "mobile.server.transfer.checkBeforeRetry":
+    "De server voegt mogelijk nog agents toe. Controleer de server voordat je de overdracht herhaalt om dubbele agents te voorkomen.",
+  "mobile.server.transfer.checkServer": "Server controleren",
   "mobile.server.transfer.choose": "Kies bestand",
   "mobile.server.transfer.reading": "Bestand lezen…",
   "mobile.server.transfer.sending": "Bestand versturen… {percent}%",

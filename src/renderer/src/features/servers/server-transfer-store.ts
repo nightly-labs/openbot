@@ -4,6 +4,7 @@ import type {
   InstanceTransferSummary,
   OpenBotDesktopApi,
 } from "@openbot/contracts/ipc";
+import { LOCAL_SERVER_ID } from "@openbot/contracts/ipc";
 import { toast } from "@openbot/ui";
 import type {
   InstanceExportOptions,
@@ -13,6 +14,7 @@ import type {
   TransferUploadState,
 } from "@openbot/ui/features/transfer/InstanceTransferView";
 import { currentText } from "@openbot/ui/text";
+import { isTransferConnectionError } from "@openbot/user-errors";
 import { createEffect, createStore, onCleanup } from "solid-js";
 import { desktopAnalytics } from "../../analytics";
 
@@ -104,6 +106,7 @@ export function createServerTransferStore(serverId: string, calls: ServerTransfe
 
   function setScreen(screen: InstanceTransferScreen): void {
     setState((draft) => {
+      if (draft.importPhase === "unconfirmed") draft.importPhase = "idle";
       draft.screen = screen;
       draft.exportError = null;
       draft.importError = null;
@@ -213,6 +216,13 @@ export function createServerTransferStore(serverId: string, calls: ServerTransfe
         });
       })
       .catch((error: unknown) => {
+        if (serverId !== LOCAL_SERVER_ID && isTransferConnectionError(error)) {
+          setState((draft) => {
+            draft.importPhase = "unconfirmed";
+            draft.preview = null;
+          });
+          return;
+        }
         desktopAnalytics.track("server_transfer_action", {
           action: "import",
           result: "failed",

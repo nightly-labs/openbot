@@ -1938,6 +1938,10 @@ export const messages = {
   "mobile.server.transfer.exportAgain": "Exportar de nuevo",
   "mobile.server.transfer.importLede":
     "Elige el archivo que exportaste del otro servidor. Termina en .zip y debe ocupar menos de 100 MB.",
+  "mobile.server.transfer.unconfirmed": "Transferencia sin confirmar",
+  "mobile.server.transfer.checkBeforeRetry":
+    "Es posible que el servidor aún esté añadiendo agentes. Comprueba el servidor antes de repetir la transferencia para evitar duplicados.",
+  "mobile.server.transfer.checkServer": "Comprobar servidor",
   "mobile.server.transfer.choose": "Elegir archivo",
   "mobile.server.transfer.reading": "Leyendo el archivo…",
   "mobile.server.transfer.sending": "Enviando el archivo… {percent} %",

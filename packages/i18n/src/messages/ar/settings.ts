@@ -1140,6 +1140,10 @@ export const messages = {
   "settings.transfer.export.again": "التصدير مرة أخرى",
   "settings.transfer.import.title": "الاستيراد إلى هذا الخادم",
   "settings.transfer.import.lede": "اختر الملف الذي صدّرته من الخادم الآخر. ينتهي بـ .zip.",
+  "settings.transfer.unconfirmed": "لم يتأكد اكتمال النقل",
+  "settings.transfer.checkBeforeRetry":
+    "قد يستمر الخادم في إضافة الوكلاء. تحقق من الخادم قبل تكرار النقل لتجنب إنشاء نسخ مكررة من الوكلاء.",
+  "settings.transfer.checkServer": "تحقق من الخادم",
   "settings.transfer.import.choose": "اختيار ملف…",
   "settings.transfer.import.reading": "جارٍ قراءة الملف…",
   "settings.transfer.upload.label": "الرفع إلى الخادم",

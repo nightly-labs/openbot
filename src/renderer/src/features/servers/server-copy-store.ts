@@ -6,6 +6,7 @@ import type {
 } from "@openbot/ui/features/transfer/CopyAgentsDialog";
 import type { TransferUploadState } from "@openbot/ui/features/transfer/InstanceTransferView";
 import { currentText } from "@openbot/ui/text";
+import { errorReference } from "@openbot/user-errors";
 import { createEffect, createStore, onCleanup, untrack } from "solid-js";
 import { desktopAnalytics } from "../../analytics";
 
@@ -150,6 +151,14 @@ export function createServerCopyStore(
       },
       (error: unknown) => {
         if (!settled()) return;
+        if (errorReference(error) === "transfer/unconfirmed") {
+          setState((draft) => {
+            draft.phase = "unconfirmed";
+            draft.progress = null;
+          });
+          load("to", copying.toId);
+          return;
+        }
         setState((draft) => {
           draft.phase = "idle";
           draft.progress = null;
@@ -186,17 +195,19 @@ export function createServerCopyStore(
     runningCopies.set(serverId, copying);
     void copying.result.then(
       () => desktopAnalytics.track("server_transfer_action", { action: "copy", result: "succeeded" }),
-      () =>
+      (error: unknown) => {
+        if (errorReference(error) === "transfer/unconfirmed") return;
         desktopAnalytics.track("server_transfer_action", {
           action: "copy",
           result: "failed",
           failure_code: "copy_failed",
-        }),
+        });
+      },
     );
     followCopy(copying);
   }
 
-  return { state, loadError, setFrom, setTo, setIncludeFiles, copy };
+  return { state, checkServer: () => load("to", state.toId), loadError, setFrom, setTo, setIncludeFiles, copy };
 }
 
 function message(error: unknown, fallback: "settings.transfer.copy.loadFailed" | "settings.transfer.copy.failed") {

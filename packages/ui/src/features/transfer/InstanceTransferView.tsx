@@ -39,7 +39,7 @@ import { AgentAvatar } from "../agents/AgentAvatar";
 
 export type InstanceTransferScreen = "home" | "export" | "import";
 export type InstanceExportPhase = "options" | "exporting" | "saved";
-export type InstanceImportPhase = "idle" | "reading" | "review" | "importing" | "done";
+export type InstanceImportPhase = "idle" | "reading" | "review" | "importing" | "unconfirmed" | "done";
 
 export type TransferUploadState = Pick<InstanceTransferUploadProgress, "sent" | "total">;
 
@@ -70,6 +70,7 @@ export interface InstanceTransferViewProps {
   result: InstanceTransferResult | null;
   importError: string | null;
   importProgress?: TransferUploadState | null | undefined;
+  onCheckServer?: () => Promise<InstanceTransferSummary>;
   onChoose: () => void;
   onImport: (keys: string[], includeSettings: boolean, includeServerPreferences: boolean) => void;
   onCancelImport: () => void;
@@ -411,11 +412,65 @@ function ExportSaved(props: {
   );
 }
 
+function UnconfirmedImport(props: { check: () => Promise<InstanceTransferSummary> }) {
+  const { t } = useText();
+  const [status, setStatus] = createSignal<InstanceTransferSummary | "checking" | "failed" | null>(null);
+  const summary = () => {
+    const current = status();
+    return typeof current === "object" ? current : null;
+  };
+  async function check() {
+    setStatus("checking");
+    try {
+      setStatus(await props.check());
+    } catch {
+      setStatus("failed");
+    }
+  }
+  return (
+    <>
+      <TransferAlert title={t("settings.transfer.unconfirmed")} description={t("settings.transfer.checkBeforeRetry")} />
+      <div class="agent-import-actions instance-transfer-start">
+        <Button type="button" loading={status() === "checking"} onClick={() => void check()}>
+          {t("settings.transfer.checkServer")}
+        </Button>
+      </div>
+      <Show when={status() === "failed"}>
+        <p role="alert">{t("settings.transfer.copy.loadFailed")}</p>
+      </Show>
+      <Show when={summary()} keyed>
+        {(current) => (
+          <>
+            <p class="storage-summary-total" role="status">
+              {t("import.count.agent", { count: current.agents.length })}
+            </p>
+            <ul class="storage-rows">
+              <For each={current.agents}>
+                {(agent) => (
+                  <li class="storage-row">
+                    <span class="storage-row-copy">
+                      <span class="storage-row-title">{agent.name}</span>
+                      <span class="storage-row-meta">{contentsLabel(agent, t)}</span>
+                    </span>
+                  </li>
+                )}
+              </For>
+            </ul>
+          </>
+        )}
+      </Show>
+    </>
+  );
+}
+
 function ImportScreen(props: InstanceTransferViewProps) {
   const { t } = useText();
   const uploading = () => (props.importPhase === "reading" ? props.importProgress : null);
   return (
     <>
+      <Show when={props.importPhase === "unconfirmed" && props.onCheckServer} keyed>
+        {(check) => <UnconfirmedImport check={check} />}
+      </Show>
       <Show when={props.importPhase === "idle" || (props.importPhase === "reading" && !props.preview)}>
         <h3 class="agent-import-heading">{t("settings.transfer.import.title")}</h3>
         <p class="agent-import-lede">{t("settings.transfer.import.lede")}</p>
@@ -593,10 +648,10 @@ function ImportResult(props: {
   return (
     <>
       <p class="storage-summary-total agent-import-done" role="status">
-        <Show when={props.result.agents.length > 0}>
+        <Show when={(props.result.importedCount ?? props.result.agents.length) > 0}>
           <CircleCheck class="agent-import-done-icon" aria-hidden="true" />
         </Show>
-        {t("settings.transfer.result.imported", { count: props.result.agents.length })}
+        {t("settings.transfer.result.imported", { count: props.result.importedCount ?? props.result.agents.length })}
       </p>
       <p class="agent-import-lede">{t("settings.transfer.result.next")}</p>
       <Show when={props.result.signIn.length > 0}>
@@ -872,7 +927,10 @@ export function TransferNotes(props: { title: string; notes: readonly string[] }
   );
 }
 
-function contentsLabel(agent: ChecklistAgent, t: AppTranslate): string {
+function contentsLabel(
+  agent: Pick<ChecklistAgent, "skillCount" | "routineCount" | "memoryCount" | "fileCount">,
+  t: AppTranslate,
+): string {
   const parts = [
     t("import.count.skill", { count: agent.skillCount }),
     t("import.count.routine", { count: agent.routineCount }),

@@ -1099,6 +1099,10 @@ export const messages = {
   "settings.transfer.export.again": "Esporta di nuovo",
   "settings.transfer.import.title": "Importa in questo server",
   "settings.transfer.import.lede": "Scegli il file che hai esportato dall'altro server. Termina con .zip.",
+  "settings.transfer.unconfirmed": "Trasferimento non confermato",
+  "settings.transfer.checkBeforeRetry":
+    "Il server potrebbe ancora aggiungere agenti. Controlla il server prima di ripetere il trasferimento per evitare duplicati.",
+  "settings.transfer.checkServer": "Controlla server",
   "settings.transfer.import.choose": "Scegli file…",
   "settings.transfer.import.reading": "Lettura del file…",
   "settings.transfer.upload.label": "Caricamento sul server",

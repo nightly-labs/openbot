@@ -82,6 +82,7 @@ export interface InstanceTransferUploadProgress {
 }
 
 export interface InstanceTransferResult {
+  importedCount?: number;
   agents: ClientAgentSummary[];
   skipped: AgentImportSkipped[];
   signIn: AgentProviderId[];
@@ -234,6 +235,7 @@ export function decodeInstanceTransferResult(value: unknown): InstanceTransferRe
   if (!isUniqueList(result.signIn, 32, isAgentProvider)) invalid("transfer result");
   return {
     agents: result.agents,
+    ...(result.importedCount === undefined ? {} : { importedCount: count(result.importedCount, "imported count") }),
     skipped: decodeAgentImportSkipped(result.skipped, "skipped agent"),
     signIn: result.signIn,
     warnings: messages(result.warnings, "transfer warnings"),
@@ -268,7 +270,7 @@ export function decodeRemoteInstanceTransferPreview(value: unknown): InstanceTra
   return decoded;
 }
 
-export interface RemoteInstanceTransferResult extends Omit<InstanceTransferResult, "agents"> {
+export interface RemoteInstanceTransferResult extends Omit<InstanceTransferResult, "agents" | "importedCount"> {
   agents: { agentId: string; name: string }[];
 }
 
@@ -283,7 +285,10 @@ export function decodeRemoteInstanceTransferResult(value: unknown): RemoteInstan
   });
   if (!isUniqueList(result.signIn, 32, isAgentProviderRef)) invalid("transfer result");
   const signIn = result.signIn.filter(isAgentProvider);
-  return { ...decodeInstanceTransferResult({ ...result, agents: [], signIn }), agents };
+  return {
+    ...decodeInstanceTransferResult({ skipped: result.skipped, warnings: result.warnings, agents: [], signIn }),
+    agents,
+  };
 }
 
 export function resolveRemoteInstanceTransferResult(
@@ -291,5 +296,5 @@ export function resolveRemoteInstanceTransferResult(
   agents: readonly ClientAgentSummary[],
 ): InstanceTransferResult {
   const ids = new Set(result.agents.map((agent) => agent.agentId));
-  return { ...result, agents: agents.filter((agent) => ids.has(agent.id)) };
+  return { ...result, importedCount: result.agents.length, agents: agents.filter((agent) => ids.has(agent.id)) };
 }

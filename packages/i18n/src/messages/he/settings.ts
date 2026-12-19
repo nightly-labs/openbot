@@ -1084,6 +1084,10 @@ export const messages = {
   "settings.transfer.export.again": "ייצוא חוזר",
   "settings.transfer.import.title": "ייבוא לשרת הזה",
   "settings.transfer.import.lede": "יש לבחור את הקובץ שיוצא מהשרת האחר. הוא מסתיים ב-.zip.",
+  "settings.transfer.unconfirmed": "ההעברה לא אושרה",
+  "settings.transfer.checkBeforeRetry":
+    "ייתכן שהשרת עדיין מוסיף סוכנים. כדי למנוע כפילויות, יש לבדוק את השרת לפני העברה חוזרת.",
+  "settings.transfer.checkServer": "בדיקת השרת",
   "settings.transfer.import.choose": "בחירת קובץ…",
   "settings.transfer.import.reading": "קורא את הקובץ…",
   "settings.transfer.upload.label": "העלאה לשרת",

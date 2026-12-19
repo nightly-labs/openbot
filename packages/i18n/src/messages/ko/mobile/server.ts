@@ -1852,6 +1852,10 @@ export const messages = {
   "mobile.server.transfer.shareAgain": "파일 다시 공유",
   "mobile.server.transfer.exportAgain": "다시 내보내기",
   "mobile.server.transfer.importLede": "다른 서버에서 내보낸 파일을 선택해요. 확장자는 .zip이고 100MB 미만이어야 해요.",
+  "mobile.server.transfer.unconfirmed": "전송 완료를 확인할 수 없어요",
+  "mobile.server.transfer.checkBeforeRetry":
+    "서버에서 아직 에이전트를 추가하고 있을 수 있어요. 에이전트가 중복되지 않도록 다시 전송하기 전에 서버를 확인해 주세요.",
+  "mobile.server.transfer.checkServer": "서버 확인",
   "mobile.server.transfer.choose": "파일 선택",
   "mobile.server.transfer.reading": "파일을 읽는 중…",
   "mobile.server.transfer.sending": "파일을 보내는 중… {percent}%",

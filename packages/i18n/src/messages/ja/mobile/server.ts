@@ -1898,6 +1898,10 @@ export const messages = {
   "mobile.server.transfer.exportAgain": "もう一度エクスポート",
   "mobile.server.transfer.importLede":
     "別のサーバーからエクスポートしたファイルを選択してください。ファイル名は .zip で終わり、100 MB 未満である必要があります。",
+  "mobile.server.transfer.unconfirmed": "転送の完了を確認できません",
+  "mobile.server.transfer.checkBeforeRetry":
+    "サーバーがまだエージェントを追加している可能性があります。重複を防ぐため、もう一度転送する前にサーバーを確認してください。",
+  "mobile.server.transfer.checkServer": "サーバーを確認",
   "mobile.server.transfer.choose": "ファイルを選択",
   "mobile.server.transfer.reading": "ファイルを読み込んでいます…",
   "mobile.server.transfer.sending": "ファイルを送信しています… {percent}%",

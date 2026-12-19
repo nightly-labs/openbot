@@ -2234,6 +2234,10 @@ export const messages = {
   "mobile.server.transfer.exportAgain": "ייצוא מחדש",
   "mobile.server.transfer.importLede":
     "יש לבחור את הקובץ שיוצא מהשרת האחר. הוא מסתיים ב-.zip וחייב להיות קטן מ-100 MB.",
+  "mobile.server.transfer.unconfirmed": "ההעברה לא אושרה",
+  "mobile.server.transfer.checkBeforeRetry":
+    "ייתכן שהשרת עדיין מוסיף סוכנים. כדי למנוע כפילויות, יש לבדוק את השרת לפני העברה חוזרת.",
+  "mobile.server.transfer.checkServer": "בדיקת השרת",
   "mobile.server.transfer.choose": "בחירת קובץ",
   "mobile.server.transfer.reading": "קורא את הקובץ…",
   "mobile.server.transfer.sending": "שולח את הקובץ… {percent}%",

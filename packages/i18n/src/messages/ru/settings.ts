@@ -1121,6 +1121,10 @@ export const messages = {
   "settings.transfer.export.again": "Экспортировать снова",
   "settings.transfer.import.title": "Импорт на этот сервер",
   "settings.transfer.import.lede": "Выберите файл, экспортированный с другого сервера. Его имя заканчивается на .zip.",
+  "settings.transfer.unconfirmed": "Перенос не подтверждён",
+  "settings.transfer.checkBeforeRetry":
+    "Возможно, сервер ещё добавляет агентов. Проверьте сервер перед повторным переносом, чтобы не создать дубликаты.",
+  "settings.transfer.checkServer": "Проверить сервер",
   "settings.transfer.import.choose": "Выбрать файл…",
   "settings.transfer.import.reading": "Чтение файла…",
   "settings.transfer.upload.label": "Отправка на сервер",

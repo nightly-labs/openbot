@@ -231,6 +231,8 @@ import {
 } from "@openbot/contracts/team-protocol/current";
 import { FOCUS_USE_ROUTES } from "@openbot/contracts/team-protocol/focus-use-v1";
 import { FOLLOW_UPS_CAPABILITY } from "@openbot/contracts/team-protocol/follow-ups-v1";
+import { INSTANCE_TRANSFER_FULL_COPY_ROUTES } from "@openbot/contracts/team-protocol/instance-transfer-full-copy-v1";
+import { INSTANCE_TRANSFER_ROUTES } from "@openbot/contracts/team-protocol/instance-transfer-v1";
 import {
   decodeCreditsHoldResponse,
   decodeMediaApprovalReadResponse,
@@ -374,7 +376,7 @@ import {
 import type { BrowserViewRuntime } from "@openbot/ui/features/browser/BrowserLiveView";
 import { currentText } from "@openbot/ui/text";
 import { toast } from "@openbot/ui/toast";
-import { referenceFrom } from "@openbot/user-errors";
+import { isTransferConnectionError, referenceFrom } from "@openbot/user-errors";
 import { Effect } from "effect";
 import type { ServerAdminPort } from "../servers/servers-port";
 import { agentPictureDataUrl, agentPicturePath, readAgentPicture } from "./web-agent-pictures";
@@ -1060,11 +1062,20 @@ export function createWebWorkspaceRuntime(
       if (requestHostId) events.accessDenied?.(requestHostId, error);
       throw error;
     }
-    if (!result.ok || (result.status ?? 500) >= 400)
+    if (!result.ok || (result.status ?? 500) >= 400) {
+      const reference = result.status === undefined ? (result.reference ?? null) : referenceFrom("http", result.status);
+      const unconfirmed =
+        !result.ok &&
+        result.status === undefined &&
+        !reference?.startsWith("host/") &&
+        !reference?.startsWith("http/") &&
+        (path === INSTANCE_TRANSFER_ROUTES.apply || path === INSTANCE_TRANSFER_FULL_COPY_ROUTES.apply) &&
+        isTransferConnectionError(result.error);
       throw new WebHostRequestError(
         hostRefusal(result) ?? currentText().t("webClient.error.requestIncomplete"),
-        result.status === undefined ? (result.reference ?? null) : referenceFrom("http", result.status),
+        unconfirmed ? "transfer/unconfirmed" : reference,
       );
+    }
     return result.body;
   }
   async function teamApi<T>(

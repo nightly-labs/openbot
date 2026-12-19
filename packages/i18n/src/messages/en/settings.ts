@@ -1118,6 +1118,10 @@ export const messages = defineMessages("settings", {
   "settings.transfer.export.again": "Export again",
   "settings.transfer.import.title": "Import into this server",
   "settings.transfer.import.lede": "Choose the file you exported from the other server. It ends in .zip.",
+  "settings.transfer.unconfirmed": "Transfer not confirmed",
+  "settings.transfer.checkBeforeRetry":
+    "The server may still be adding agents. Check the server before you repeat the transfer to avoid duplicate agents.",
+  "settings.transfer.checkServer": "Check server",
   "settings.transfer.import.choose": "Choose file…",
   "settings.transfer.import.reading": "Reading the file…",
   "settings.transfer.upload.label": "Upload to the server",

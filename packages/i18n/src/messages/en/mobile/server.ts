@@ -2304,6 +2304,10 @@ export const messages = defineMessages("mobile.server", {
   "mobile.server.transfer.exportAgain": "Export again",
   "mobile.server.transfer.importLede":
     "Choose the file you exported from the other server. It ends in .zip and must be under 100 MB.",
+  "mobile.server.transfer.unconfirmed": "Transfer not confirmed",
+  "mobile.server.transfer.checkBeforeRetry":
+    "The server may still be adding agents. Check the server before you repeat the transfer to avoid duplicate agents.",
+  "mobile.server.transfer.checkServer": "Check server",
   "mobile.server.transfer.choose": "Choose file",
   "mobile.server.transfer.reading": "Reading the file…",
   "mobile.server.transfer.sending": "Sending the file… {percent}%",
