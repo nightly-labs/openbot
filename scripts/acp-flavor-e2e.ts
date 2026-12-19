@@ -68,14 +68,29 @@ interface HermesCase {
   error: string | null;
 }
 
+const KIRO_LABEL = "Kiro CLI";
+const KIRO_SCHEMA_REFUSAL = "input_schema does not support oneOf, allOf, or anyOf at the top level";
+const KIRO_CASES = [
+  { id: "kiro-default", args: ["acp"], guided: true },
+  { id: "kiro-v3", args: ["acp", "--agent-engine", "v3"], guided: false },
+  { id: "kiro-v2", args: ["acp", "--agent-engine=v2"], guided: false },
+] as const;
+
+interface KiroCase {
+  args: string;
+  status: string | null;
+  error: string | null;
+}
+
 interface Report {
   passed: boolean;
   cases: CaseResult[];
   hermesEmptyReply: HermesCase[];
+  kiroToolSchema: KiroCase[];
 }
 
 const root = await mkdtemp(join(tmpdir(), "openbot-acp-flavor-e2e-"));
-const report: Report = { passed: false, cases: [], hermesEmptyReply: [] };
+const report: Report = { passed: false, cases: [], hermesEmptyReply: [], kiroToolSchema: [] };
 const clients: AgentClient[] = [];
 
 try {
@@ -197,6 +212,44 @@ try {
       assert.equal(result.status, turn.status, `${name}: the turn status.`);
       assert.equal(result.reply, turn.reply, `${name}: the Hermes empty-reply notice is not the agent's reply.`);
       assert.equal(result.error, turn.error, `${name}: the turn error.`);
+    }
+  }
+
+  const kiro = join(root, "kiro", "bin", "kiro-cli");
+  await installFakeAgent(kiro, "kiro-tool-schema");
+  const kiroStore = new CustomAgentStore({ path: join(root, "kiro-agents.json"), cipher: xorCipher });
+  for (const entry of KIRO_CASES) {
+    await runCauseEffect(
+      kiroStore.save({
+        id: entry.id,
+        name: KIRO_LABEL,
+        command: kiro,
+        args: [...entry.args],
+        env: [],
+        usagePrompt: null,
+      }),
+    );
+  }
+  const kiroClient = driver.createClient(
+    cli,
+    20_000,
+    { ...context, customAgents: () => kiroStore.configs() },
+    undefined,
+  );
+  clients.push(kiroClient);
+  kiroClient.start();
+  const kiroGuidance = sourceText("error.provider.kiroNeedsV3Engine", { provider: KIRO_LABEL });
+  for (const entry of KIRO_CASES) {
+    const model = `${entry.id}/default`;
+    const threadId = await startThread(kiroClient, { model, cwd: workspace });
+    const result = await runTurn(kiroClient, threadId, { model, timeoutMs: 30_000 });
+    report.kiroToolSchema.push({ args: entry.args.join(" "), status: result.status, error: result.error });
+    const name = `Kiro CLI with "${entry.args.join(" ")}"`;
+    assert.equal(result.status, "failed", `${name}: the refused turn fails.`);
+    if (entry.guided) {
+      assert.equal(result.error, kiroGuidance, `${name}: the user is told to run Kiro on its v3 engine.`);
+    } else {
+      assert.ok(result.error?.includes(KIRO_SCHEMA_REFUSAL), `${name}: an engine that the user chose keeps the error.`);
     }
   }
 
