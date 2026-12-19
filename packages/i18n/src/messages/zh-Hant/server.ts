@@ -490,6 +490,7 @@ export const messages = {
     "該伺服器的成員、角色和智慧體存取權限的變更，最新的在前。主機保留最近 500 條變更。",
   "server.settings.remoteOnline": "主機線上。發布狀態由其所有者控制。",
   "server.settings.remoteOffline": "主機離線。發布狀態由其所有者控制。",
+  "server.settings.thisComputerPublication": "你登入期間，OpenBot 會發布這台電腦上的伺服器。",
   "server.settings.reachable": "可透過網路存取。只有受邀的人可以登入。",
   "server.settings.notReachable": "無法透過網路存取。現有成員和邀請仍然保留。",
   "server.settings.notPublished": "無法透過網路存取。",

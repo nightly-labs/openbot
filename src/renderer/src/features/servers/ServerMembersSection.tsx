@@ -133,7 +133,10 @@ export function createServerMembersSection(
   let expiryTimer: ReturnType<typeof setTimeout> | undefined;
   let inviteLinkSwapTimer: ReturnType<typeof setTimeout> | undefined;
 
-  const permanentSupported = () => local() || props.server.apiUrl === null || props.server.thisComputer === true;
+  const thisComputer = () => props.server.thisComputer === true;
+  const permanentSupported = () => local() || props.server.apiUrl === null || thisComputer();
+  const publishLabel = () =>
+    local() || thisComputer() ? t("server.settings.publish") : t("server.settings.published");
   const canManage = () => configured() && serverRoleCanAdminister(props.server);
   const activeInvites = createMemo(() =>
     props.invites.filter(
@@ -337,6 +340,7 @@ export function createServerMembersSection(
   }
 
   function accessDescription() {
+    if (thisComputer()) return t("server.settings.thisComputerPublication");
     if (!local()) return published() ? t("server.settings.remoteOnline") : t("server.settings.remoteOffline");
     if (published()) return t("server.settings.reachable");
     if (props.hostStatus?.message === sourceText("status.host.removed")) return t("status.host.removed");
@@ -453,7 +457,7 @@ export function createServerMembersSection(
               checked={published()}
               disabled={!local() || Boolean(busy())}
               onChange={(value) => void setPublished(value)}
-              label={local() ? t("server.settings.publish") : t("server.settings.published")}
+              label={publishLabel()}
               description={accessDescription()}
             />
           </ItemGroup>

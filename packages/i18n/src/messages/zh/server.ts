@@ -489,6 +489,7 @@ export const messages = {
     "该服务器的成员、角色和智能体访问权限的变更，最新的在前。主机保留最近 500 条变更。",
   "server.settings.remoteOnline": "主机在线。发布状态由其所有者控制。",
   "server.settings.remoteOffline": "主机离线。发布状态由其所有者控制。",
+  "server.settings.thisComputerPublication": "你登录期间，OpenBot 会发布这台电脑上的服务器。",
   "server.settings.reachable": "可通过网络访问。只有受邀的人可以登录。",
   "server.settings.notReachable": "无法通过网络访问。现有成员和邀请仍然保留。",
   "server.settings.notPublished": "无法通过网络访问。",

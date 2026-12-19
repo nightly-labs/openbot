@@ -521,6 +521,8 @@ export const messages = {
     "Wybierz agentów, których mogą używać członkowie. Członek dostaje najwyższy dostęp spośród roli Wszyscy i swoich ról. Właściciele i administratorzy mogą używać wszystkich agentów.",
   "server.settings.remoteOnline": "Host jest online. Publikacją zarządza jego właściciel.",
   "server.settings.remoteOffline": "Host jest offline. Publikacją zarządza jego właściciel.",
+  "server.settings.thisComputerPublication":
+    "OpenBot publikuje serwery na tym komputerze, dopóki konto jest zalogowane.",
   "server.settings.reachable": "Dostępny online. Zalogować się mogą tylko zaproszone osoby.",
   "server.settings.notReachable": "Niedostępny online. Obecni członkowie i zaproszenia pozostają.",
   "server.settings.notPublished": "Niedostępny online.",

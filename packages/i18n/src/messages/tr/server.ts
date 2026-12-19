@@ -502,6 +502,8 @@ export const messages = {
     "Üyelerin kullanabileceği ajanları seçin. Bir üye, Herkes ve kendi rolleri arasındaki en yüksek erişimi alır. Sahipler ve yöneticiler tüm ajanları kullanabilir.",
   "server.settings.remoteOnline": "Ana makine çevrimiçi. Yayını sahibi denetler.",
   "server.settings.remoteOffline": "Ana makine çevrimdışı. Yayını sahibi denetler.",
+  "server.settings.thisComputerPublication":
+    "Oturumunuz açık olduğu sürece OpenBot bu bilgisayardaki sunucuları yayınlar.",
   "server.settings.reachable": "Çevrim içi erişilebilir. Yalnızca davet edilen kişiler oturum açabilir.",
   "server.settings.notReachable": "Çevrimiçi erişilemiyor. Mevcut üyeler ve davetler kalır.",
   "server.settings.notPublished": "Çevrim içi erişilemez.",

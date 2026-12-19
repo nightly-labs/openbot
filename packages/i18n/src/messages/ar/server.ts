@@ -585,6 +585,7 @@ export const messages = {
     "التغييرات على أعضاء هذا الخادم وأدواره ووصول الوكلاء، الأحدث أولًا. يحتفظ المضيف بأحدث 500 تغيير.",
   "server.settings.remoteOnline": "المضيف متصل. يتحكم مالكه في النشر.",
   "server.settings.remoteOffline": "المضيف غير متصل. يتحكم مالكه في النشر.",
+  "server.settings.thisComputerPublication": "ينشر OpenBot الخوادم الموجودة على هذا الحاسوب ما دمت مسجّل الدخول.",
   "server.settings.reachable": "يمكن الوصول إليه عبر الإنترنت. لا يمكن تسجيل الدخول إلا للمدعوين.",
   "server.settings.notReachable": "لا يمكن الوصول إليه عبر الإنترنت. يبقى الأعضاء الحاليون والدعوات.",
   "server.settings.notPublished": "لا يمكن الوصول إليه عبر الإنترنت.",

@@ -548,6 +548,7 @@ export const messages = {
     "שינויים בחברים, בתפקידים ובגישה לסוכנים בשרת הזה, מהחדש לישן. המארח שומר את 500 השינויים האחרונים.",
   "server.settings.remoteOnline": "המארח מחובר. הפרסום נשלט על ידי הבעלים שלו.",
   "server.settings.remoteOffline": "המארח אינו מחובר. הפרסום נשלט על ידי הבעלים שלו.",
+  "server.settings.thisComputerPublication": "OpenBot מפרסם את השרתים במחשב הזה כל עוד יש חיבור לחשבון.",
   "server.settings.reachable": "נגיש ברשת. רק אנשים שהוזמנו יכולים להתחבר.",
   "server.settings.notReachable": "אינו נגיש ברשת. חברים והזמנות קיימים נשארים.",
   "server.settings.notPublished": "אינו נגיש ברשת.",

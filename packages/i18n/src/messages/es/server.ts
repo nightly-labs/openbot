@@ -508,6 +508,8 @@ export const messages = {
     "Elige los agentes que pueden usar los miembros. Un miembro tiene el acceso más alto de Todos y de sus roles. Los propietarios y administradores pueden usar todos los agentes.",
   "server.settings.remoteOnline": "El host está en línea. Su propietario controla la publicación.",
   "server.settings.remoteOffline": "El host está sin conexión. Su propietario controla la publicación.",
+  "server.settings.thisComputerPublication":
+    "OpenBot publica los servidores de este equipo mientras tienes la sesión iniciada.",
   "server.settings.reachable": "Accesible en línea. Solo las personas invitadas pueden iniciar sesión.",
   "server.settings.notReachable": "No accesible en línea. Los miembros y las invitaciones existentes se conservan.",
   "server.settings.notPublished": "No accesible en línea.",

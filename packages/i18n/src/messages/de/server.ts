@@ -511,6 +511,8 @@ export const messages = {
     "Wähle die Agenten, die Mitglieder nutzen können. Ein Mitglied hat den höchsten Zugriff aus Alle und seinen Rollen. Inhaber und Admins können alle Agenten nutzen.",
   "server.settings.remoteOnline": "Der Host ist online. Sein Eigentümer steuert die Veröffentlichung.",
   "server.settings.remoteOffline": "Der Host ist offline. Sein Eigentümer steuert die Veröffentlichung.",
+  "server.settings.thisComputerPublication":
+    "OpenBot veröffentlicht die Server auf diesem Computer, solange du angemeldet bist.",
   "server.settings.reachable": "Online erreichbar. Nur eingeladene Personen können sich anmelden.",
   "server.settings.notReachable": "Online nicht erreichbar. Bestehende Mitglieder und Einladungen bleiben erhalten.",
   "server.settings.notPublished": "Online nicht erreichbar.",

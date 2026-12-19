@@ -504,6 +504,8 @@ export const messages = {
     "Escolha os agentes que os membros podem usar. Um membro tem o maior acesso entre Todos e suas funções. Proprietários e administradores podem usar todos os agentes.",
   "server.settings.remoteOnline": "O anfitrião está online. A publicação é controlada pelo dono dele.",
   "server.settings.remoteOffline": "O anfitrião está offline. A publicação é controlada pelo dono dele.",
+  "server.settings.thisComputerPublication":
+    "O OpenBot publica os servidores deste computador enquanto você estiver conectado.",
   "server.settings.reachable": "Acessível online. Só as pessoas convidadas podem entrar.",
   "server.settings.notReachable": "Inacessível online. Os membros e os convites existentes continuam.",
   "server.settings.notPublished": "Não acessível online.",

@@ -620,6 +620,7 @@ export const messages = defineMessages("server", {
     "Changes to the members, roles and agent access of this server, newest first. The host keeps the newest 500 changes.",
   "server.settings.remoteOnline": "The host is online. Publication is controlled by its owner.",
   "server.settings.remoteOffline": "The host is offline. Publication is controlled by its owner.",
+  "server.settings.thisComputerPublication": "OpenBot publishes the servers on this computer while you are signed in.",
   "server.settings.reachable": "Reachable online. Only invited people can sign in.",
   "server.settings.notReachable": "Not reachable online. Existing members and invitations remain.",
   "server.settings.notPublished": "Not reachable online.",

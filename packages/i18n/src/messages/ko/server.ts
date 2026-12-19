@@ -500,6 +500,7 @@ export const messages = {
     "이 서버의 멤버, 역할, 에이전트 접근 권한 변경 내역이에요. 최신 항목이 먼저 보여요. 호스트는 최근 500개의 변경 내역을 보관해요.",
   "server.settings.remoteOnline": "호스트가 온라인이에요. 게시 여부는 소유자가 정해요.",
   "server.settings.remoteOffline": "호스트가 오프라인이에요. 게시 여부는 소유자가 정해요.",
+  "server.settings.thisComputerPublication": "로그인되어 있는 동안 OpenBot이 이 컴퓨터의 서버를 게시해요.",
   "server.settings.reachable": "온라인에서 접속할 수 있어요. 초대받은 사람만 로그인할 수 있어요.",
   "server.settings.notReachable": "온라인에서 접속할 수 없어요. 기존 멤버와 초대는 유지돼요.",
   "server.settings.notPublished": "온라인에서 접속할 수 없어요.",

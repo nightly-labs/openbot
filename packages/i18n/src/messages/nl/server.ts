@@ -520,6 +520,7 @@ export const messages = {
     "Wijzigingen in de leden, rollen en agenttoegang van deze server, nieuwste eerst. De host bewaart de nieuwste 500 wijzigingen.",
   "server.settings.remoteOnline": "De host is online. De publicatie wordt beheerd door de eigenaar.",
   "server.settings.remoteOffline": "De host is offline. De publicatie wordt beheerd door de eigenaar.",
+  "server.settings.thisComputerPublication": "OpenBot publiceert de servers op deze computer zolang je bent ingelogd.",
   "server.settings.reachable": "Online bereikbaar. Alleen uitgenodigde mensen kunnen inloggen.",
   "server.settings.notReachable": "Niet online bereikbaar. Bestaande leden en uitnodigingen blijven.",
   "server.settings.notPublished": "Niet online bereikbaar.",
