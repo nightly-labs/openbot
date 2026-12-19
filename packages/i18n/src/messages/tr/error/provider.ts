@@ -481,6 +481,8 @@ export const messages = {
     "Anthropic API anahtarında API kredisi yok. Claude planı, API anahtarıyla yapılan istekleri ödemez. Anthropic Console'da kredi ekleyin ya da Ayarlar'da Claude'da oturum açıp ajanın model menüsünde Claude hesabını seçin.",
   "error.provider.claudeAccountNoCredit":
     "Claude hesabınızın kredi bakiyesi çok düşük. Hızlı mod gibi bazı istekler, Claude planınızda kullanım kalsa da kullanım kredisi harcar. Claude hesabınıza kullanım kredisi ekleyin ya da ajanın model menüsünde başka bir model seçin.",
+  "error.provider.claudeSpendLimitReached":
+    "Claude kuruluşunuz Claude hesabınız için bir harcama sınırı belirledi ve bu sınıra ulaştınız. Kuruluşun yöneticisinden sınırı yükseltmesini isteyin. Şimdi devam etmek için ajanın model menüsünde başka bir sağlayıcının veya Claude hesabının modelini seçebilirsiniz.",
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code, Claude planınız yerine geçerli olmayan bir Anthropic API anahtarı kullanıyor. Anahtarı Claude Code ayarlarından veya ortam değişkenlerinden kaldırın, ardından OpenBot'u yeniden başlatın.",
   "error.provider.claudeCustomEndpointBilling":

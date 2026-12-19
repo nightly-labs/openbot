@@ -492,6 +492,8 @@ export const messages = {
     "La chiave API di Anthropic non ha credito API. Un piano Claude non paga le richieste fatte con una chiave API. Aggiungi credito nella Anthropic Console, oppure accedi a Claude nelle Impostazioni e seleziona l'account Claude nel menu dei modelli dell'agente.",
   "error.provider.claudeAccountNoCredit":
     "Il saldo crediti del tuo account Claude è troppo basso. Alcune richieste, come la modalità veloce, usano crediti di utilizzo anche se il tuo piano Claude non è esaurito. Aggiungi crediti nel tuo account Claude, oppure scegli un altro modello nel menu dei modelli dell'agente.",
+  "error.provider.claudeSpendLimitReached":
+    "La tua organizzazione Claude ha impostato un limite di spesa per il tuo account Claude, e l'hai raggiunto. Chiedi all'amministratore dell'organizzazione di alzarlo. Per continuare subito, puoi scegliere nel menu dei modelli dell'agente un modello di un altro provider o account Claude.",
   "error.provider.claudeExternalApiKeyRefused":
     "Claude Code usa una chiave API di Anthropic non valida al posto del tuo piano Claude. Rimuovi la chiave dalle impostazioni di Claude Code o dalle variabili d'ambiente, poi riavvia OpenBot.",
   "error.provider.claudeCustomEndpointBilling":
