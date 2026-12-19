@@ -4,6 +4,7 @@ import { mkdir, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { Readable, Writable } from "node:stream";
+import type { HostKeyHandover } from "@openbot/contracts/host-key-handover";
 import {
   type AgentSummary,
   isAgentSummary,
@@ -13,6 +14,7 @@ import {
 } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { registerSecretValue } from "@openbot/logging";
+import { followHostKeyHandovers } from "@openbot/team-client/host-key-handover";
 import { Deferred, Duration, Effect, Exit, Schema, Scope, Semaphore } from "effect";
 import { CLAUDE_USER_CONFIG_DIR_VARIABLE, claudeUserConfigDirectory } from "../../backend/claude-user-config";
 import { causeHelpers } from "../../backend/effect-boundary";
@@ -25,16 +27,19 @@ import {
   LOCAL_SERVER_OWNER_USERNAME,
   LOCAL_SERVER_READY_PREFIX,
   LOCAL_SERVER_WORKING_PREFIX,
+  type LocalKeyRequest,
   type LocalServerCommand,
   type LocalServerMarketplaceRequest,
   type LocalServerReady,
+  parseLocalKeyRequest,
   parseLocalServerMarketplaceRequest,
 } from "../local-server-child";
+import { verifyHostKeySignature } from "../remote-server-host-directory";
 import type { LocalServerAttachInput, RemoteServerManager } from "../remote-server-manager";
 import type { TokenCipher } from "../remote-server-store";
 import { isLocalDevelopmentApi } from "../remote-server-urls";
 import type { RemoteWorkflowError } from "../remote-service-effects";
-import { validateServerName } from "../team-store";
+import { fingerprint, validateServerName } from "../team-store";
 import { copyTelemetryPreference } from "../telemetry-preference";
 import type { DefaultServer, DefaultServerOwner } from "./default-server";
 import { LocalServerRegistry, type StoredLocalServer } from "./local-server-registry";
@@ -114,6 +119,7 @@ const readySchema = Schema.Struct({
   fingerprint: Schema.String,
   publicKey: Schema.String,
   ownerMemberId: Schema.String,
+  keyPending: Schema.optionalKey(Schema.Boolean),
 });
 const decodeReady = Schema.decodeUnknownSync(readySchema);
 
@@ -149,11 +155,14 @@ function startFailure(): LocalServerFailure {
 interface RunningChild {
   readonly child: ChildProcess;
   stopping: boolean;
+  attach?: LocalServerAttachInput;
 }
 
 interface LocalServerAccount {
   accountId(): string | null;
   accountPending(): boolean;
+  handOver?(handover: HostKeyHandover): Effect.Effect<"accepted" | "refused", RemoteWorkflowError>;
+  onKeyRotated?(): void;
   register(input: {
     hostId: string;
     name: string;
@@ -578,6 +587,111 @@ export class LocalServers {
     );
   }
 
+  readonly #changeKey = Effect.fn("LocalServers.changeKey")(function* (
+    this: LocalServers,
+    entry: StoredLocalServer,
+    running: RunningChild,
+    request: LocalKeyRequest,
+  ): Effect.fn.Return<"accepted" | "refused" | "unavailable", LocalServerFailure> {
+    const { id } = entry;
+    const ready = this.#ready.get(id);
+    const current = this.#registry.find(id);
+    const attach = running.attach;
+    const account = this.#options.account;
+    if (
+      !ready ||
+      !current ||
+      !attach ||
+      this.#running.get(id) !== running ||
+      running.stopping ||
+      current.serverId !== ready.serverId
+    )
+      return "unavailable";
+    const pending = current.pendingKey;
+    if ("handover" in request) return yield* this.#submitKey(running, ready, current, request.handover);
+    const { publicKey } = request;
+    if (!ready.keyPending || publicKey !== (pending?.publicKey ?? current.publicKey)) return "unavailable";
+    if (pending) {
+      if (!pending.accepted) return "unavailable";
+      const pin = { publicKey, fingerprint: fingerprint(publicKey) };
+      yield* this.#options.remoteServers.attachLocalServer({ ...attach, ...pin }).pipe(toLocalServerFailure);
+      Object.assign(attach, pin);
+      if (this.#running.get(id) !== running || running.stopping) return "unavailable";
+      yield* this.#registry.update(id, { ...pin, pendingKey: null }).pipe(toLocalServerFailure);
+      Object.assign(ready, pin);
+      account.onKeyRotated?.();
+    }
+    ready.keyPending = false;
+    if (!this.#published.has(id)) yield* this.#publishUnlocked(entry, running);
+    return "accepted";
+  });
+
+  readonly #submitKey = Effect.fn("LocalServers.submitKey")(function* (
+    this: LocalServers,
+    running: RunningChild,
+    ready: LocalServerReady,
+    current: StoredLocalServer,
+    handover: HostKeyHandover,
+  ): Effect.fn.Return<"accepted" | "refused" | "unavailable", LocalServerFailure> {
+    const { id } = current;
+    const pending = current.pendingKey;
+    const account = this.#options.account;
+    const owner = account.accountId();
+    if (
+      !owner ||
+      !account.handOver ||
+      (pending && pending.ownerId !== owner) ||
+      (!this.#published.has(id) && !ready.keyPending) ||
+      (this.#published.has(id) && owner !== this.#publishedAccountId)
+    )
+      return "unavailable";
+    if (
+      handover.hostId !== ready.serverId ||
+      handover.previousPublicKey !== current.publicKey ||
+      handover.publicKey === current.publicKey ||
+      !current.fingerprint ||
+      !(yield* followHostKeyHandovers({
+        hostId: ready.serverId,
+        trustedFingerprint: current.fingerprint,
+        advertisedPublicKey: handover.publicKey,
+        handovers: [handover],
+        verify: verifyHostKeySignature,
+      }))
+    )
+      return "refused";
+    if (pending && pending.publicKey !== handover.publicKey) return "unavailable";
+    if (pending?.accepted) return "accepted";
+    if (!pending && !this.#published.has(id)) return "refused";
+    ready.keyPending = true;
+    const change = { ownerId: owner, publicKey: handover.publicKey };
+    if (!pending) {
+      yield* this.#registry.update(id, { pendingKey: { ...change, accepted: false } }).pipe(toLocalServerFailure);
+      this.#retryPublish(current, running, 0, 0);
+    }
+    if (account.accountId() !== owner || this.#running.get(id) !== running || running.stopping) return "unavailable";
+    const outcome = yield* account.handOver(handover).pipe(toLocalServerFailure);
+    if (account.accountId() !== owner && outcome === "refused") return "unavailable";
+    yield* this.#registry
+      .update(id, { pendingKey: outcome === "accepted" ? { ...change, accepted: true } : null })
+      .pipe(toLocalServerFailure);
+    if (account.accountId() !== owner) return "unavailable";
+    return outcome;
+  });
+
+  #answerKey(entry: StoredLocalServer, running: RunningChild, request: LocalKeyRequest): void {
+    this.#background(
+      this.#accountSteps.withPermit(this.#changeKey(entry, running, request)).pipe(
+        Effect.catch(() => Effect.succeed("unavailable" as const)),
+        Effect.tap((result) =>
+          Effect.sync(() => {
+            if (this.#running.get(entry.id) === running)
+              this.#send(entry.id, { type: "key-result", id: request.id, result });
+          }),
+        ),
+      ),
+    );
+  }
+
   #readMarketplace(id: string, running: RunningChild, request: LocalServerMarketplaceRequest): void {
     const read = allowedMarketplaceRead(
       request,
@@ -641,7 +755,23 @@ export class LocalServers {
   ) {
     const accountId = this.#options.account.accountId();
     const ready = this.#ready.get(entry.id);
-    if (accountId === null || !ready || this.#stopped) return;
+    if (
+      accountId === null ||
+      !ready ||
+      !running.attach ||
+      this.#stopped ||
+      this.#running.get(entry.id) !== running ||
+      running.stopping
+    )
+      return;
+    const pending = this.#registry.find(entry.id)?.pendingKey;
+    if (pending && pending.ownerId !== accountId) return;
+    if (ready.keyPending) {
+      this.#send(entry.id, { type: "resume-key" });
+      this.#retryPublish(entry, running, attempt, 0);
+      return;
+    }
+    if (this.#published.has(entry.id) || pending) return;
     yield* this.#options.account
       .register({
         hostId: ready.serverId,
@@ -686,7 +816,11 @@ export class LocalServers {
         Effect.andThen(
           Effect.suspend(() => {
             this.#publishRetries.delete(running);
-            if (this.#running.get(entry.id) !== running || running.stopping || this.#published.has(entry.id))
+            if (
+              this.#running.get(entry.id) !== running ||
+              running.stopping ||
+              (this.#published.has(entry.id) && !this.#ready.get(entry.id)?.keyPending)
+            )
               return Effect.void;
             return this.#accountSteps.withPermit(this.#publishUnlocked(entry, running, attempt + 1));
           }),
@@ -766,6 +900,11 @@ export class LocalServers {
           this.#readMembers(entry.id);
           return;
         }
+        const key = parseLocalKeyRequest(line);
+        if (key) {
+          this.#answerKey(entry, running, key);
+          return;
+        }
         const marketplace = parseLocalServerMarketplaceRequest(line);
         if (marketplace) {
           this.#readMarketplace(entry.id, running, marketplace);
@@ -808,6 +947,7 @@ export class LocalServers {
       };
       const summary = yield* this.#options.remoteServers.attachLocalServer(attach).pipe(toLocalServerFailure);
       this.#options.log.info(`A server on this computer started (pid ${child.pid ?? "unknown"}).`);
+      running.attach = attach;
       this.#ready.set(entry.id, value);
       const register = this.#accountSteps.withPermit(this.#publishUnlocked(entry, running));
       if (awaitRegistration) yield* register;
@@ -823,6 +963,17 @@ export class LocalServers {
     ready: LocalServerReady,
   ): Effect.fn.Return<{ fingerprint: string; publicKey: string }, LocalServerFailure> {
     const current = this.#registry.find(entry.id) ?? entry;
+    if (
+      current.serverId === ready.serverId &&
+      current.pendingKey?.accepted &&
+      current.pendingKey.publicKey === ready.publicKey &&
+      fingerprint(ready.publicKey) === ready.fingerprint
+    ) {
+      yield* this.#registry
+        .update(entry.id, { publicKey: ready.publicKey, fingerprint: ready.fingerprint, pendingKey: null })
+        .pipe(toLocalServerFailure);
+      return { fingerprint: ready.fingerprint, publicKey: ready.publicKey };
+    }
     if (current.serverId === null || current.fingerprint === null || current.publicKey === null) {
       yield* this.#registry
         .update(entry.id, { serverId: ready.serverId, fingerprint: ready.fingerprint, publicKey: ready.publicKey })

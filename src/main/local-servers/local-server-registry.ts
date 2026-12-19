@@ -22,6 +22,15 @@ const storedLocalServerSchema = Schema.Struct({
   serverId: Schema.NullOr(Schema.String),
   fingerprint: Schema.NullOr(Schema.String),
   publicKey: Schema.NullOr(Schema.String),
+  pendingKey: Schema.optional(
+    Schema.NullOr(
+      Schema.Struct({
+        ownerId: Schema.String,
+        publicKey: Schema.String,
+        accepted: Schema.Boolean,
+      }),
+    ),
+  ),
 });
 
 const registryFileSchema = Schema.Struct({
