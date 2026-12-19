@@ -117,6 +117,8 @@ export const messages = {
   "error.workflow.githubRepositoryMissing": "Выберите репозиторий для этого вывода.",
   "error.workflow.githubItemMissing":
     "У этого вывода нет задачи или пул-реквеста. Запустите процесс из события GitHub или укажите номер на его входе.",
+  "error.workflow.githubItemOtherRepository":
+    "Событие GitHub пришло из {eventRepository}, но для этого вывода задан {repository}. Выберите для него репозиторий «Как в триггере» или укажите номер на его входе.",
   "error.workflow.githubPullRequestOnly": "Это действие работает только с пул-реквестами.",
   "error.workflow.githubTextMissing": "У этого вывода нет текста для отправки. Подключите шаг, который его пишет.",
   "error.workflow.githubEventText":

@@ -57,7 +57,7 @@ export function githubOutputPlan(
   let number: number | null = null;
   if (action !== "issue.create") {
     const item = outputItem(node, input, repository, runItem);
-    if (!item) return { kind: "failed", error: sourceText("error.workflow.githubItemMissing") };
+    if (!item) return { kind: "failed", error: itemMissingError(node, repository, runItem) };
     if (item.pullRequest === false && isOneOf(WORKFLOW_GITHUB_PULL_REQUEST_ACTIONS, action))
       return { kind: "failed", error: sourceText("error.workflow.githubPullRequestOnly") };
     number = item.number;
@@ -238,6 +238,10 @@ function outputRepository(
   return repositories.find((name) => name.toLowerCase() === eventRepository) ?? repositories[0] ?? null;
 }
 
+function itemMissingError(node: WorkflowNode, repository: string, runItem: WorkflowGitHubItem | null) {
+  if (!runItem || fieldText(node, "item") === "input") return sourceText("error.workflow.githubItemMissing");
+  return sourceText("error.workflow.githubItemOtherRepository", { eventRepository: runItem.repository, repository });
+}
 function outputItem(
   node: WorkflowNode,
   input: string,

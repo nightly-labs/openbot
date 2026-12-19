@@ -96,6 +96,8 @@ export const messages = {
   "error.workflow.githubRepositoryMissing": "יש לבחור מאגר לפלט הזה.",
   "error.workflow.githubItemMissing":
     "לפלט הזה אין issue או pull request. יש להפעיל את ההרצה מאירוע GitHub, או להזין את המספר בקלט שלו.",
+  "error.workflow.githubItemOtherRepository":
+    'אירוע ה-GitHub הגיע מ-{eventRepository}, אבל הפלט הזה מוגדר ל-{repository}. יש להגדיר את המאגר שלו ל"כמו בטריגר", או להזין את המספר בקלט שלו.',
   "error.workflow.githubPullRequestOnly": "הפעולה הזו פועלת רק על pull requests.",
   "error.workflow.githubTextMissing": "לפלט הזה אין טקסט לשליחה. יש לחבר שלב שכותב אותו.",
   "error.workflow.githubEventText":

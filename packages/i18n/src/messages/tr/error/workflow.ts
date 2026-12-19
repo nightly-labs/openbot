@@ -116,6 +116,8 @@ export const messages = {
   "error.workflow.githubRepositoryMissing": "Bu çıktı için bir depo seçin.",
   "error.workflow.githubItemMissing":
     "Bu çıktının bir sorunu veya çekme isteği yok. Çalıştırmayı bir GitHub olayından başlatın ya da numarayı girdisine yazın.",
+  "error.workflow.githubItemOtherRepository":
+    'GitHub olayı {eventRepository} deposundan geliyor, ancak bu çıktı {repository} olarak ayarlı. Deposunu "Tetikleyiciyle aynı" yapın ya da numarayı girdisine yazın.',
   "error.workflow.githubPullRequestOnly": "Bu eylem yalnızca çekme isteklerinde çalışır.",
   "error.workflow.githubTextMissing": "Bu çıktının gönderecek metni yok. Metni yazan bir adım bağlayın.",
   "error.workflow.githubEventText":

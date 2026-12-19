@@ -490,6 +490,27 @@ try {
     { markerEnd, markerStep },
   );
 
+  const pinned = await run(
+    workflows.create({
+      title: "Pinned",
+      graph: saying(lineOf("acme/pin-a", [githubOutput({ action: "comment", repository: "acme/pin-b" })])),
+    }),
+  );
+  const pinnedRun = await startedRun(pinned.summary.id, comment("acme/pin-a", 7, "ana").body);
+  const pinnedEnd = await runEnd(pinnedRun);
+  const pinnedStep = await outputStep(pinnedRun);
+  check(
+    "an output set to another repository names both repositories and posts nothing",
+    pinnedEnd.status === "failed" &&
+      pinnedStep?.error ===
+        sourceText("error.workflow.githubItemOtherRepository", {
+          eventRepository: "acme/pin-a",
+          repository: "acme/pin-b",
+        }) &&
+      !changes.some((change) => change.repository.startsWith("acme/pin-")),
+    { pinnedEnd, pinnedStep },
+  );
+
   const loopLine = lineOf("acme/loop", [
     { id: "review", kind: "approval", at: { x: 300, y: 0 }, fields: { question: "Review?" } },
     { id: "again", kind: "approval", at: { x: 450, y: 0 }, fields: { question: "Again?" } },

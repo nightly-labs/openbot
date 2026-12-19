@@ -118,6 +118,8 @@ export const messages = defineMessages("error.workflow", {
   "error.workflow.githubRepositoryMissing": "Choose a repository for this output.",
   "error.workflow.githubItemMissing":
     "This output has no issue or pull request. Start the run from a GitHub event, or put the number in its input.",
+  "error.workflow.githubItemOtherRepository":
+    "The GitHub event is from {eventRepository}, but this output is set to {repository}. Set its repository to “Same as trigger”, or put the number in its input.",
   "error.workflow.githubPullRequestOnly": "This action works only on pull requests.",
   "error.workflow.githubTextMissing": "This output has no text to send. Connect a step that writes it.",
   "error.workflow.githubEventText":
