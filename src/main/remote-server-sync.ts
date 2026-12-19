@@ -454,6 +454,7 @@ class RemoteSyncedPages<Row, Meta, Page> implements RemoteSyncRegistration {
   readonly #options: RemoteSyncedPagesOptions<Row, Meta, Page>;
   readonly #servers = new Map<string, PagedServer<Page>>();
   readonly #listeners = new Set<(serverId: string, param: string, page: Page) => void>();
+  readonly #staleListeners = new Set<(serverId: string, param: string, meta: Meta) => void>();
 
   constructor(capability: TeamCurrentCapability, options: RemoteSyncedPagesOptions<Row, Meta, Page>) {
     this.name = options.log.name;
@@ -501,6 +502,10 @@ class RemoteSyncedPages<Row, Meta, Page> implements RemoteSyncRegistration {
     this.#listeners.add(listener);
   }
 
+  onStale(listener: (serverId: string, param: string, meta: Meta) => void): void {
+    this.#staleListeners.add(listener);
+  }
+
   retain(serverId: string, params: ReadonlySet<string>): void {
     const server = this.#servers.get(serverId);
     if (!server) return;
@@ -532,6 +537,7 @@ class RemoteSyncedPages<Row, Meta, Page> implements RemoteSyncRegistration {
       if (page === null) {
         if (snapshot === undefined || scope.page === null || !this.#options.stale(log, snapshot)) return;
         scope.page = null;
+        for (const listener of this.#staleListeners) listener(serverId, param, snapshot);
         if (name !== undefined) server.changed(name);
         return;
       }
