@@ -109,6 +109,19 @@ export function useVoiceRecording(
     chunks.current = [];
     const startedAt = Date.now();
     const audio = native.addListener("onCaptureAudio", ({ pcm }) => chunks.current.push(base64ToBytes(pcm)));
+    const ended = native.addListener("onCaptureEnd", ({ error }) => {
+      if (stopper.current !== finish) return;
+      if (!error) {
+        stop();
+        return;
+      }
+      stopper.current = null;
+      close();
+      busy.current = false;
+      setRecording({ phase: "idle" });
+      onError({ text: currentText().t("mobile.settings.voice.profile.failed"), cause: new Error(error) });
+      void haptics.notification("error");
+    });
     const ticker = setInterval(() => {
       const elapsed = Date.now() - startedAt;
       if (elapsed >= LONGEST_RECORDING_MS) stop();
@@ -117,20 +130,22 @@ export function useVoiceRecording(
     const close = () => {
       clearInterval(ticker);
       audio.remove();
+      ended.remove();
       native.cancelCapture?.();
       native.setConversation?.(false, false);
     };
-    stopper.current = (keep) => {
+    const finish = (keep: boolean) => {
       close();
       if (keep) void save(joinChunks(chunks.current));
       else busy.current = false;
     };
+    stopper.current = finish;
     setRecording({ phase: "recording", seconds: 0 });
     void haptics.impact("light");
     native.setVoiceProfile?.(null, 0);
     native.setConversation?.(true, isIOS || useVoiceSettings.getState().interruptions);
     try {
-      await startCapture("stream");
+      await (isIOS ? startCapture("stream", undefined, true) : startCapture("stream"));
     } catch (cause) {
       stopper.current = null;
       close();
