@@ -31,7 +31,7 @@ export function localTime(now: number, timezone: string): string {
   return followUpLocalDate(iso(now), timezone);
 }
 
-export function dayAt(day: string, hour: number, timezone: string, plusDays = 0): number {
+function dayAt(day: string, hour: number, timezone: string, plusDays = 0): number {
   const date = iso(Date.parse(day) + plusDays * DAY).slice(0, 10);
   return routineOnceInstant({ kind: "once", date, time: `${String(hour).padStart(2, "0")}:00` }, timezone).getTime();
 }
