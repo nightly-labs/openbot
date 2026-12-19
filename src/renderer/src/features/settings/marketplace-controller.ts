@@ -1150,8 +1150,13 @@ export function createMarketplaceController(
 
   async function startedApp(app: MarketplacePluginApp, config: McpServerConfig): Promise<McpServerConfig | null> {
     const result = await testPluginApp(config);
-    if (!result.error) return config;
-    setError(t("marketplace.error.appNotConnected", { name: app.name, reason: sourceText(result.error) }));
+    if (result.error === null) return config;
+    setError(
+      t("marketplace.error.appNotConnected", {
+        name: app.name,
+        reason: result.error.trim() ? sourceText(result.error) : t("error.backend.mcpAccessUnconfirmed"),
+      }),
+    );
     return null;
   }
 
@@ -1322,9 +1327,9 @@ export function createMarketplaceController(
       const result = await calls().mcp.testMcpServer({ config }, serverId);
       analytics.track("team_action", {
         action: "mcp_server_tested",
-        result: result.error ? "failed" : "succeeded",
+        result: result.error !== null ? "failed" : "succeeded",
         server_kind: mcpServerKind(),
-        ...(result.error ? { failure_code: "mcp_server_test_failed" } : {}),
+        ...(result.error !== null ? { failure_code: "mcp_server_test_failed" } : {}),
       });
       return result;
     },

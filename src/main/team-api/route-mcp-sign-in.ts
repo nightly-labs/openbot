@@ -44,7 +44,7 @@ export async function routeMcpSignIn(
     case MCP_SIGN_IN_ROUTES.start: {
       const input = parseTestMcpServer(body);
       requireOwnMcpAddress(access, servers(), input.config.url);
-      await runCauseEffect(signIns.start(input));
+      await runCauseEffect(signIns.start(input, member.id));
       return json(200, {});
     }
     case MCP_SIGN_IN_ROUTES.status: {

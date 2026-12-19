@@ -73,9 +73,11 @@ export function useMcpSignInReturns(): void {
       try {
         if (arrival.query === null) throw endedError();
         const status = await result(arrival, arrival.query);
-        if (status.result?.error) throw new Error(currentText().sourceText(status.result.error));
+        const { t, sourceText } = currentText();
+        const error = status.result?.error;
+        if (error !== null)
+          throw new Error(error?.trim() ? sourceText(error) : t("error.backend.mcpAccessUnconfirmed"));
         void haptics.notification("success");
-        const { t } = currentText();
         showConfirmSheet(
           t("mobile.chat.mcpSignIn.signedIn"),
           t(

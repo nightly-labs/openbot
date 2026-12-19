@@ -352,6 +352,8 @@ export const messages = {
   "error.backend.mcpSignInTimedOut": "Oturum açma tarayıcıda tamamlanmadı.",
   "error.backend.mcpSignInRefused": "Oturum açma sayfası erişimi reddetti. Yeniden oturum açın.",
   "error.backend.mcpSignInResponseTimedOut": "Oturum açma yanıtı zamanında gelmedi.",
+  "error.backend.mcpAccessUnconfirmed":
+    "OpenBot bu sunucuya erişimi doğrulayamadı. Bağlantıyı test edip tekrar deneyin.",
   "error.backend.mcpSignInMetadataUnreadable":
     "OpenBot, bu sunucunun oturum açma bilgilerini okuyamadı. Sunucu adresini kontrol edip tekrar deneyin.",
   "error.backend.mcpSignInAnswerUnreadable":

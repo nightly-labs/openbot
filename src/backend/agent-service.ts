@@ -3639,9 +3639,10 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
     input: TestMcpServerInput,
     open?: McpSignInOpener,
     deepLinkRedirectUrl?: string,
+    memberId?: string,
   ): Effect.Effect<McpTestResult, AgentLifecycleFailed> {
     return this.#mcp
-      .signIn(input, open, deepLinkRedirectUrl)
+      .signIn(input, open, deepLinkRedirectUrl, memberId)
       .pipe(
         Effect.mapError((failure) => new AgentLifecycleFailed({ operation: "signInMcpServer", cause: failure.cause })),
       );

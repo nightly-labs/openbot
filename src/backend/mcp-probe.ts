@@ -16,6 +16,7 @@ import {
   InvalidClientError,
   InvalidClientMetadataError,
   InvalidGrantError,
+  InvalidRequestError,
   UnauthorizedClientError,
 } from "@modelcontextprotocol/sdk/server/auth/errors.js";
 import type { FetchLike, Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
@@ -101,6 +102,7 @@ export const inspectMcpServer = Effect.fnUntraced(function* (
   tools: McpToolRuntimes = NO_MCP_TOOL_RUNTIMES,
   oauth?: Pick<McpOAuthAuthority, "accessToken" | "signIn">,
   signInPlace: McpSignInPlace | null = null,
+  signInRequired = false,
 ) {
   clearMcpCommandCache();
   return yield* Effect.acquireUseRelease(
@@ -117,7 +119,7 @@ export const inspectMcpServer = Effect.fnUntraced(function* (
                   .pipe(Effect.map((authorization) => ({ url: subject.url, authorization, proxied: false })))
             : undefined,
         );
-        return yield* probeMcpServerEffect(server, timeoutMs, signIn, signInPlace);
+        return yield* probeMcpServerEffect(server, timeoutMs, signIn, signInPlace, signInRequired);
       }),
     (signIn) => Effect.sync(() => signIn?.abandon()),
   );
@@ -212,6 +214,7 @@ const probeMcpServerEffect = Effect.fnUntraced(function* (
   timeoutMs: number,
   signIn: McpSignIn | null,
   signInPlace: McpSignInPlace | null,
+  signInRequired: boolean,
 ): Effect.fn.Return<McpProbeOutcome> {
   const { config } = server;
   if (server.error !== undefined) return { toolCount: 0, error: boundedError(server.error), tools: [], needs: null };
@@ -222,9 +225,10 @@ const probeMcpServerEffect = Effect.fnUntraced(function* (
   const failure = (error: unknown, signedIn = false): McpProbeOutcome => {
     const accountRefused = refusesSignedInAccount(error, server, signIn, seen.challenge, signedIn);
     const described = describeProbeFailure(error, config, signIn, seen.challenge, signInPlace, accountRefused);
+    const message = redactMcpValues(described, probeSecrets(server, signIn));
     return {
       toolCount: 0,
-      error: boundedError(redactMcpValues(described, probeSecrets(server, signIn))),
+      error: message.trim() ? boundedError(message) : sourceText("error.backend.mcpAccessUnconfirmed"),
       tools: [],
       needs: signIn || accountRefused ? null : probeNeed(config, seen.challenge),
     };
@@ -250,7 +254,10 @@ const probeMcpServerEffect = Effect.fnUntraced(function* (
     if (!signIn) return found(first.success);
     const begun = yield* Effect.result(signIn.begin());
     if (Result.isFailure(begun)) return failure(begun.failure.cause);
-    return begun.success ? yield* afterSignIn(signIn) : found(first.success);
+    if (begun.success) return yield* afterSignIn(signIn);
+    if (signInRequired && first.success.count === 0 && !server.authorization)
+      return failure(new Error(sourceText("error.backend.mcpAccessUnconfirmed")));
+    return found(first.success);
   }
   const unexplained = seen.challenge;
   if (!signIn && signInPlace !== null && unexplained && !hasCredentialHeader(config)) {
@@ -911,7 +918,8 @@ function isRegistrationRefusal(error: unknown, signIn: McpSignIn): boolean {
     error instanceof AccessDeniedError ||
     error instanceof UnauthorizedClientError ||
     error instanceof InvalidClientError ||
-    error instanceof InvalidClientMetadataError
+    error instanceof InvalidClientMetadataError ||
+    (error instanceof InvalidRequestError && !error.message.trim())
   )
     return true;
   return isAccessRefusal(httpStatus(error));

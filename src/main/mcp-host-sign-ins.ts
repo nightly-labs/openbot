@@ -40,23 +40,27 @@ export class McpHostSignIns {
     this.#pages = new HostSignInPages(dependencies.browser);
   }
 
-  start(input: TestMcpServerInput) {
+  start(input: TestMcpServerInput, memberId?: string) {
     const key = signInKey(input.config.url);
     return this.#pages
       .interrupt(key)
       .pipe(
         Effect.andThen(
-          this.#pages.start(key, (openPage) => this.#dependencies.service.signInMcpServer(input, openPage), resultOf),
+          this.#pages.start(
+            key,
+            (openPage) => this.#dependencies.service.signInMcpServer(input, openPage, undefined, memberId),
+            resultOf,
+          ),
         ),
         Effect.asVoid,
       );
   }
 
-  startRelay(input: TestMcpServerInput, deepLinkRedirectUrl?: string) {
+  startRelay(input: TestMcpServerInput, deepLinkRedirectUrl?: string, memberId?: string) {
     return this.#pages
       .start(
         signInKey(input.config.url),
-        (openPage) => this.#dependencies.service.signInMcpServer(input, openPage, deepLinkRedirectUrl),
+        (openPage) => this.#dependencies.service.signInMcpServer(input, openPage, deepLinkRedirectUrl, memberId),
         resultOf,
         "relay",
       )

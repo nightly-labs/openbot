@@ -5,6 +5,7 @@ import {
   LOCAL_SERVER_ID,
   type OpenBotDesktopApi,
 } from "@openbot/contracts/ipc";
+import { sourceText } from "@openbot/i18n/source";
 import type { AgentMemorySourceApi, AgentMemorySourceRelay } from "@openbot/ui/features/conversation/AgentMemorySource";
 
 type MemorySourceCalls = Pick<
@@ -82,7 +83,8 @@ export function desktopMemorySourceApi(
       if (serverId && onRelay) void followSignInRelay(calls, config.url, serverId, () => waiting, onRelay);
       try {
         const result = await calls.signInMcpServer({ config }, mcpServerId);
-        if (result.error) throw new Error(result.error);
+        if (result.error !== null)
+          throw new Error(result.error.trim() || sourceText("error.backend.mcpAccessUnconfirmed"));
       } finally {
         waiting = false;
         onRelay?.(null);
@@ -100,7 +102,8 @@ export function desktopMemorySourceApi(
             if (connection.keepApiKey) return config.id;
             const result = await calls.testMcpServer({ config }, mcpServerId);
             if (connection.isCancelled?.()) return config.id;
-            if (result.error) throw new Error(result.error);
+            if (result.error !== null)
+              throw new Error(result.error.trim() || sourceText("error.backend.mcpAccessUnconfirmed"));
             await calls.saveMcpServer({ config }, mcpServerId);
             return config.id;
           },

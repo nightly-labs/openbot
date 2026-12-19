@@ -346,6 +346,8 @@ export const messages = {
   "error.backend.mcpSignInTimedOut": "브라우저에서 로그인을 마치지 않았어요.",
   "error.backend.mcpSignInRefused": "로그인 페이지에서 접근을 거부했어요. 다시 로그인하세요.",
   "error.backend.mcpSignInResponseTimedOut": "로그인 응답이 제시간에 도착하지 않았어요.",
+  "error.backend.mcpAccessUnconfirmed":
+    "OpenBot이 이 서버에 액세스할 수 있는지 확인하지 못했습니다. 연결을 테스트한 후 다시 시도하세요.",
   "error.backend.mcpSignInMetadataUnreadable":
     "OpenBot이 이 서버의 로그인 정보를 읽을 수 없었어요. 서버 주소를 확인한 후 다시 시도해 주세요.",
   "error.backend.mcpSignInAnswerUnreadable":
