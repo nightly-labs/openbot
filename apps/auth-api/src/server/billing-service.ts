@@ -326,6 +326,7 @@ export interface BillingServiceOptions {
   database: D1Database;
   hosts?: D1Database;
   hostTruth?: D1Database | null;
+  checkHostFence?: boolean;
   billing: D1Database;
   billingReads?: D1Database | null;
   walletCopy?: BillingWalletCopy | null;
@@ -488,7 +489,8 @@ export class BillingService {
     });
     this.credits = new CreditService({
       database,
-      hosts: options.hosts ?? database,
+      hosts: options.hostTruth ?? options.hosts ?? database,
+      checkHostFence: options.checkHostFence ?? false,
       billing: options.billing,
       billingReads: options.billingReads ?? null,
       walletCopy: options.walletCopy ?? null,

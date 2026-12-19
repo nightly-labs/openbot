@@ -546,6 +546,12 @@ host socket sets the presence check again for 3 s later.
 
 ### Reads when the object does not answer
 
+The objects Worker marks `HostState.readTruth`, `readTruthSession` and `readTruthHostSessions`
+as safe to repeat. If the connection fails after one of these reads starts, Cloudflare can
+[retry the read](https://developers.cloudflare.com/durable-objects/best-practices/automatic-retries/)
+within its existing retry limits. This does not mark socket upgrades, session changes or
+outbox writes as safe to repeat.
+
 Each object call stops after 2 s. For `unsynced` and `stale` the Worker syncs the host inline and
 asks once more. When the object does not answer, the Worker uses the last answer for the same host
 or session in this location, when it is at most 60 s old. Else it refuses with 503

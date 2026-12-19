@@ -191,12 +191,12 @@ export function createWorkerHandler(
     if (hostRedirect) return hostRedirect;
     if (isAccountLiveRequest(request)) {
       const { accountLiveResponse } = await import("./account-live-route");
-      return accountLiveResponse(request, bindings);
+      return withOverloadRetryAfter(await accountLiveResponse(request, bindings));
     }
     const liveHostId = hostLiveHostId(new URL(request.url).pathname);
     if (liveHostId !== null) {
       const { hostLiveResponse } = await import("./host-live-route");
-      return hostLiveResponse(request, liveHostId, bindings);
+      return withOverloadRetryAfter(await hostLiveResponse(request, liveHostId, bindings));
     }
     if (isMissingAssetRequest(request)) return missingAssetResponse();
     if (request.method === "GET" && new URL(request.url).pathname === "/billing/checkout-return") {

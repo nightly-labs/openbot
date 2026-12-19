@@ -41,7 +41,6 @@ interface KeptHostList {
 }
 
 interface HostListRead {
-  readonly generation: number;
   readonly userId: string;
   readonly email: string;
   readonly bookmark: string | null;
@@ -83,18 +82,13 @@ export class HostListCopy {
     )
       return Promise.resolve({ kind: "list", text: kept.text });
     const reading = this.#reading;
-    if (
-      reading &&
-      reading.generation === this.#generation &&
-      sameAccount(reading, user) &&
-      covers(reading.bookmark, bookmark)
-    )
-      return reading.reply;
+    if (reading && sameAccount(reading, user) && covers(reading.bookmark, bookmark)) return reading.reply;
+    this.#generation += 1;
     const generation = this.#generation;
     const reply: Promise<HostListCopyReply> = this.#read(generation, user, bookmark, now).finally(() => {
       if (this.#reading?.reply === reply) this.#reading = null;
     });
-    this.#reading = { generation, userId: user.id, email: user.email, bookmark, reply };
+    this.#reading = { userId: user.id, email: user.email, bookmark, reply };
     return reply;
   }
 
