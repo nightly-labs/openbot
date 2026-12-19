@@ -601,7 +601,7 @@ try {
     assert.equal(details.threadHasAnswer, false, "The archived side thread also shows the answer.");
   });
 
-  await step("notice and request steer the recipient's running turn", async (details) => {
+  await step("notice steers the recipient's running turn and each request waits for its own", async (details) => {
     const provider = toAgentInfo.provider;
     if (!isAgentProvider(provider) || agentProviderDescriptor(provider).steer !== "native") {
       details.skipped = `${provider} cannot steer a running turn.`;
@@ -696,35 +696,82 @@ try {
       details.noticeJoinedRunningTurn = joined?.turnId === turnId;
       assert.equal(details.noticeJoinedRunningTurn, true, "The notice waited for a new turn of B.");
       await waitFor(page, "A's own chat is idle", () => bridge.main(from), idle, TURN_MS);
-      const startId = (await bridge.main(to)).messages.find((m) => m.text.includes(start))?.id;
-      const result = (m: ConversationMessage) =>
-        m.senderAgentId === to &&
-        (startId === undefined || m.replyToMessageId !== startId) &&
-        m.text.replaceAll(run, "").includes("17");
-      const resultsBefore = count(await bridge.main(from), result);
+      const requests = [
+        { sender: from, word, question: "What is 9+8?", sum: "17" },
+        ...(also ? [{ sender: also, word: `M13B${run}`, question: "What is 6+7?", sum: "13" }] : []),
+      ];
       details.turnRunsBeforeRequest = (await bridge.main(to)).activeTurnId === turnId;
-      assert.equal(details.turnRunsBeforeRequest, true, "B's turn ended before A sent the request.");
-      await bridge.send(from, ask(word, "What is 9+8?", toAgentInfo.name));
-      const joinedRequest = await waitFor(
-        page,
-        "the request leaves B's queue",
-        () => fromA(word),
-        (entry) => entry !== null && entry.status !== "queued",
-        TURN_MS,
+      assert.equal(details.turnRunsBeforeRequest, true, "B's turn ended before the requests were sent.");
+      for (const request of requests) {
+        await bridge.send(request.sender, ask(request.word, request.question, toAgentInfo.name));
+        await waitFor(page, "the request comes to B's queue", () => fromA(request.word), Boolean, TURN_MS);
+        await waitFor(page, "the requester's own chat is idle", () => bridge.main(request.sender), idle, TURN_MS);
+      }
+      const queuedRequests = await Promise.all(requests.map((request) => fromA(request.word)));
+      details.requestStatuses = queuedRequests.map((entry) => entry?.status ?? "missing").join(",");
+      details.turnRunsAfterRequests = (await bridge.main(to)).activeTurnId === turnId;
+      assert.equal(details.turnRunsAfterRequests, true, "B's turn ended before the requests were checked.");
+      assert.ok(
+        queuedRequests.every((entry) => entry?.status === "queued"),
+        "A request joined B's running turn.",
       );
-      details.requestStatus = joinedRequest?.status;
-      details.requestJoinedRunningTurn = joinedRequest?.turnId === turnId;
-      assert.equal(details.requestJoinedRunningTurn, true, "The request waited for a new turn of B.");
-      await waitFor(page, "B's turn ends", () => bridge.main(to), idle, TURN_MS);
-      await waitFor(
-        page,
-        "A gets the result in its own chat",
-        () => bridge.main(from),
-        (s) => count(s, result) > resultsBefore,
-        TURN_MS,
+      const ownTurns = await Promise.all(
+        requests.map((request) =>
+          waitFor(
+            page,
+            "the request runs in a turn of its own",
+            () => fromA(request.word),
+            (entry) => entry !== null && entry.status !== "queued" && Boolean(entry.turnId),
+            TURN_MS,
+          ),
+        ),
       );
-      details.resultInSenderChat = true;
-      await waitFor(page, "A's own chat is idle at the end", () => bridge.main(from), idle, TURN_MS);
+      const requestTurnIds = ownTurns.map((entry) => entry?.turnId ?? null);
+      details.requestTurnIds = requestTurnIds.join(",");
+      assert.ok(
+        requestTurnIds.every((id) => id !== turnId) && new Set(requestTurnIds).size === requests.length,
+        "The requests did not each run in a turn of their own.",
+      );
+      const recipientChat = await bridge.main(to);
+      const requestIds = requests.map(
+        (request) =>
+          recipientChat.messages.find((m) => m.senderAgentId === request.sender && m.text.includes(request.word))?.id,
+      );
+      assert.ok(
+        requestIds.every((id) => id !== undefined),
+        "B's chat does not show each request.",
+      );
+      for (const [index, request] of requests.entries()) {
+        const result = (m: ConversationMessage): boolean =>
+          m.senderAgentId === to &&
+          m.replyToMessageId === requestIds[index] &&
+          m.text.replaceAll(run, "").includes(request.sum);
+        const chat: ConversationSnapshot = await waitFor(
+          page,
+          "the requester gets its own result in its own chat",
+          () => bridge.main(request.sender),
+          (s) => has(s, result),
+          TURN_MS,
+        );
+        const otherIds: (string | undefined)[] = requestIds.filter((_, other) => other !== index);
+        assert.equal(
+          has(
+            chat,
+            (m) => m.senderAgentId === to && otherIds.some((id: string | undefined) => id === m.replyToMessageId),
+          ),
+          false,
+          "A requester got the result of another request.",
+        );
+      }
+      details.resultsInSenderChats = requests.length;
+      for (const request of requests)
+        await waitFor(
+          page,
+          "the requester's own chat is idle at the end",
+          () => bridge.main(request.sender),
+          idle,
+          TURN_MS,
+        );
       await waitFor(page, "B's own chat is idle at the end", () => bridge.main(to), idle, TURN_MS);
     } finally {
       await mode(settings.busyMessageMode);
