@@ -144,6 +144,10 @@ async function main(): Promise<void> {
     measurements.freezeObservedMs = frozenAfterMs;
     measurements.frozenTicks = ticks(contents);
     recordCases("idle-unseen-selected-tab-freezes", "freeze-outlives-debugger-detach");
+    if (process.platform === "linux") {
+      assert.equal(helpers[0]?.isVisible(), false, "The last frozen tab kept the helper visible.");
+      recordCases("last-tab-freeze-hides-helper");
+    }
 
     phase("agent-call-thaws");
     const result = scriptSchema.parse(
@@ -170,6 +174,10 @@ async function main(): Promise<void> {
       `The page did not see a freeze and a resume: ${result.value.lifecycle.join(",")}`,
     );
     recordCases("agent-call-thaws-tab", "page-sees-freeze-and-resume");
+    if (process.platform === "linux") {
+      assert.equal(helpers[0]?.isVisible(), true, "The agent call did not restore the helper.");
+      recordCases("agent-call-restores-helper");
+    }
     const image = await runCauseEffect(host.screenshot(tab.id));
     assert(image.startsWith("data:image/") && image.length > 1_000, "The thawed tab gave no screenshot.");
     recordCases("thawed-tab-draws-screenshot");

@@ -1116,6 +1116,7 @@ export class BrowserHost {
         Effect.forkIn(tab.scope, { startImmediately: true }),
       ),
     );
+    this.#syncWaylandViews();
   }
 
   #setIdleFocus(tab: BrowserHostTab, enabled: boolean): void {
@@ -2811,7 +2812,10 @@ export class BrowserHost {
             }),
           ).pipe(Effect.provideService(BrowserToolQueueWait, undefined)),
         );
-        if (tab.previewCapture === capture) tab.previewCapture = undefined;
+        if (tab.previewCapture === capture) {
+          tab.previewCapture = undefined;
+          this.#syncWaylandViews();
+        }
         yield* Deferred.done(frame, result);
       }),
       tab.scope,
@@ -5148,7 +5152,8 @@ export class BrowserHost {
   #needsBackgroundView(): boolean {
     for (const tab of this.#tabs.values()) {
       if (this.#mountedViews.get(tab.view) !== this.#window || tab.closing || tab.contents.isDestroyed()) continue;
-      if (!this.#restoringTabs.has(tab) && (!tab.pendingRestore || tab.previewCapture)) return true;
+      if (tab.previewCapture || (!this.#restoringTabs.has(tab) && !tab.pendingRestore && !tab.engine.frozen))
+        return true;
     }
     return false;
   }
