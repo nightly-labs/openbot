@@ -26,6 +26,8 @@ export const messages = {
     "De host heeft OpenBot niet toegestaan het scherm op te nemen. Geef toestemming voor schermopname op de host en probeer het opnieuw.",
   "error.remote.windowsSessionDisconnected":
     "De Windows-sessie op de host is verbroken, dus er is geen scherm om te delen. Meld je aan bij Windows op het scherm van de host en probeer het opnieuw.",
+  "error.remote.windowsNoActiveDisplay":
+    "Op de host staat geen scherm aan, dus er is geen beeld om te delen. Zet een monitor of tv aan bij de host of sluit er een aan en probeer het opnieuw.",
   "error.remote.windowsCaptureDenied":
     "Windows op de host laat OpenBot het scherm niet opnemen. Ontgrendel Windows op het scherm van de host, sluit elke beheerdersprompt en probeer het opnieuw. Blijft het probleem, start de host dan opnieuw op.",
   "error.remote.macScreenLocked":
