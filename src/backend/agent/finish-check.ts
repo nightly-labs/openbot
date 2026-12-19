@@ -417,6 +417,8 @@ export function finishCheckPrompt(input: FinishCheckInput): string {
           '- "waiting": the parts that are not done need the replies of these teammates first. Do not choose "continue" only to make the agent check again or say again that it waits.',
         ]
       : []),
+    "Read what each number counts in the answer. Compare it with the request and tool results only for the same items and scope.",
+    'For example, "3 tests passed, 4 model calls" reports 3 passed tests. The number of calls is no reason to check the tests again.',
     'When the request names a number of items or asks for all or each of a list, compare that number with the items that the agent finished. Fewer is "continue". When the agent stops after a part, such as a batch, and asks whether to go on with work that the request already asked for, choose "continue", not "user".',
     ...(routineChanged
       ? [
