@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import type { McpServerConfig } from "@openbot/contracts/ipc";
+import type { McpServerConfig, McpTestResult } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 import { createOpenBotLogger } from "@openbot/logging";
 import { Effect } from "effect";
@@ -322,7 +322,12 @@ function atlasFetch(original: typeof fetch, server: FakeServer, publicTools = fa
     if (url.href === ATLAS_URL) {
       const headers = new Headers(init?.headers);
       if (publicTools) headers.set("authorization", `Bearer ${ACCESS_TOKEN}`);
-      return original(server.url, { ...init, headers });
+      const response = await original(server.url, { ...init, headers });
+      if (response.status !== 401) return response;
+      return new Response(response.body, {
+        status: 401,
+        headers: { "www-authenticate": `Bearer resource_metadata="${ATLAS_URL}.well-known/oauth-protected-resource"` },
+      });
     }
     if (url.href === `${ATLAS_URL}.well-known/oauth-protected-resource`)
       return Response.json({ resource: url.origin, authorization_servers: [ATLAS_ISSUER] });
@@ -419,6 +424,22 @@ async function runTestConnection(
       });
       const connected = await runCauseEffect(gateway.test({ config }, { storedCredentials: true }));
       assert.deepEqual(connected, { toolCount: 1, error: null });
+      const restricted = sourceText("error.backend.mcpAtlasSignInUnavailable");
+      const saved = records.get(ATLAS_URL);
+      for (const grant of [{ neededScope: "write" }, { renewalFailedAt: Date.now() }]) {
+        records.set(ATLAS_URL, { ...saved, ...grant });
+        const renewal: McpTestResult = await runCauseEffect(gateway.test({ config }, { storedCredentials: true }));
+        assert.equal(renewal.error, restricted);
+        const blocked = await runCauseEffect(searchSignIns(tools, [config], () => Effect.die("Offered sign-in")));
+        assert.ok(blocked[0] && "error" in blocked[0] && blocked[0].error === restricted);
+      }
+      records.set(ATLAS_URL, {
+        client: { client_id: CLIENT_METADATA_URL, redirect_uris: [REDIRECT_URL], issuer: ATLAS_ISSUER },
+        tokens: { access_token: "revoked", token_type: "Bearer", issuer: ATLAS_ISSUER },
+        discovery: { authorizationServerUrl: ATLAS_ISSUER },
+      });
+      assert.equal((await runCauseEffect(gateway.signIn({ config }))).error, restricted);
+      assert.equal(server.pageClientIds.length, 0);
     }
     return {
       name,
