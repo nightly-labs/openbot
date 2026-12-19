@@ -32,6 +32,7 @@ void app.whenReady().then(async () => {
     statementTimings: new StatementTimings(),
     tabProcessIds: () => [],
     turnRunning: () => false,
+    turnActive: () => false,
     appPath: app.getAppPath(),
   });
   monitor.start(() => undefined);
