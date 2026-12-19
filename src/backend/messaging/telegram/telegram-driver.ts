@@ -183,6 +183,10 @@ class TelegramAdapter implements MessagingAdapter {
     return firstId;
   });
 
+  fileBytesLimit(): number {
+    return TELEGRAM_FILE_BYTES_LIMIT;
+  }
+
   readonly upload = Effect.fnUntraced(function* (
     this: TelegramAdapter,
     target: MessageTarget,
