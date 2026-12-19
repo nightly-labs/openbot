@@ -802,13 +802,34 @@ export async function runCommand(command: ClientBrowserCommand, context: Command
   }
 }
 
+const NO_WINDOW =
+  "Chrome has no open window and could not open one. Ask the person to open a Chrome window, then try again.";
+
+async function openBrowserWindowId(): Promise<number | undefined> {
+  const last = await chrome.windows.getLastFocused({ windowTypes: ["normal"] }).catch(() => null);
+  if (last && !last.incognito) return last.id;
+  const windows = await chrome.windows.getAll({ windowTypes: ["normal"] });
+  return windows.find((window) => !window.incognito)?.id;
+}
+
+async function tabInNewWindow(url: string): Promise<chrome.tabs.Tab> {
+  const window = await chrome.windows.create({ url, type: "normal", focused: true }).catch(() => undefined);
+  const tab = window?.tabs?.[0];
+  if (tab?.id === undefined) throw new BrowserCommandError("failed", NO_WINDOW);
+  return tab;
+}
+
+async function createTab(url: string, groupId: number | null): Promise<chrome.tabs.Tab> {
+  const group = groupId === null ? null : await chrome.tabGroups.get(groupId).catch(() => null);
+  const windowId = group?.windowId ?? (await openBrowserWindowId());
+  if (windowId === undefined) return await tabInNewWindow(url);
+  return await chrome.tabs.create({ url, windowId, active: true });
+}
+
 async function openTab(url: string, context: CommandContext): Promise<ClientBrowserResult> {
   await context.allow("site", url, url);
   if (looksLikeGrant(url)) await context.allow("sign-in", url, url);
-  const group = context.groupId === null ? null : await chrome.tabGroups.get(context.groupId).catch(() => null);
-  const created = await chrome.tabs.create(
-    group ? { url, windowId: group.windowId, active: true } : { url, active: true },
-  );
+  const created = await createTab(url, context.groupId);
   if (created.id === undefined) throw new BrowserCommandError("failed", "Chrome did not open the tab.");
   tabLabels.set(created.id, context.labels);
   await context.addToGroup(created.id);

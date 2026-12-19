@@ -100,7 +100,7 @@ async function findGroup(saved: number | null): Promise<number | null> {
     const group = await chrome.tabGroups.get(saved).catch(() => null);
     if (group) return group.id;
   }
-  return (await chrome.tabGroups.query({ title: OPENBOT_GROUP_TITLE }))[0]?.id ?? null;
+  return (await chrome.tabGroups.query({ title: OPENBOT_GROUP_TITLE }).catch(() => []))[0]?.id ?? null;
 }
 
 async function sharedGroupId(): Promise<number | null> {
