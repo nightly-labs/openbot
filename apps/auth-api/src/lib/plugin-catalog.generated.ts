@@ -17,7 +17,7 @@ export interface PluginCatalogIndex {
 export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
   schemaVersion: 1,
   catalogVersion: "v1",
-  catalogSha256: "723cfb8f3f05014b612a2f4f2f132277c17c9b4043a115a06ebadc9daf93e95a",
+  catalogSha256: "1b2598558519411efab0aa8286e24a1304bd6781405f3889cd23398bcbc129d1",
   updatedAt: "2026-11-10T00:00:00.000Z",
   plugins: [
     {
@@ -349,6 +349,12 @@ export const PLUGIN_CATALOG_INDEX: PluginCatalogIndex = {
       version: "1.0.0",
       featured: false,
       detailSha256: "e805bf80072abe0a87728991ac49dd29b379f7aaaa62a58e6c70e4bdf2de96f1",
+    },
+    {
+      slug: "warden",
+      version: "1.0.0",
+      featured: false,
+      detailSha256: "4daec03050d030e5247018fb370aa3c6d1a5d3f8c9679a560ca5d00afd3c73a8",
     },
     {
       slug: "robinhood",
@@ -3821,6 +3827,60 @@ export const PLUGIN_CATALOG_DETAILS: Record<string, PluginCatalogDetail> = {
     websiteUrl: "https://www.coinbase.com",
     privacyPolicyUrl: "https://www.coinbase.com/legal/privacy",
     termsUrl: "https://www.coinbase.com/legal/user_agreement",
+    skills: [],
+  },
+  warden: {
+    slug: "warden",
+    name: "Warden",
+    tagline: "Token search, prices and swaps",
+    description:
+      "Warden lets agents find tokens, read trending lists and price charts, and quote swaps on Base, BNB Chain, Robinhood Chain, Arc and Solana, with no sign-in. When the wallet owner signs in to Warden through the browser, or pastes an agent key, agents can also read that wallet, prepare swaps for the owner to sign, and execute swaps once the owner turns on a hands-free session in Warden. Every wallet action needs the owner's approval in Warden first.",
+    category: "data-analytics",
+    creatorName: "Warden",
+    iconUrl: "https://tokens.wardenprotocol.org/warden-icon-512.png",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-trending", text: "What's trending on Base right now?" },
+      { id: "prompt-quote", text: "What would 100 USDC buy in ETH on Base right now?" },
+      { id: "prompt-permissions", text: "What can my agent do with my Warden wallet today?" },
+    ],
+    apps: [
+      {
+        id: "app-warden-mcp",
+        name: "Warden",
+        description:
+          "Token search, trending lists, price charts and swap quotes with no sign-in, plus wallet reads and swaps after the owner connects, over one MCP server.",
+        iconUrl: "https://tokens.wardenprotocol.org/warden-icon-512.png",
+        server: {
+          name: "warden",
+          transport: "http",
+          url: "https://tokens.wardenprotocol.org/mcp",
+          auth: [
+            { id: "warden-oauth", kind: "link", label: "Sign in" },
+            {
+              id: "warden-key",
+              kind: "key",
+              label: "Agent key",
+              fields: [
+                {
+                  id: "token",
+                  label: "Agent key",
+                  header: "Authorization",
+                  prefix: "Bearer ",
+                  placeholder: "wk_…",
+                  hint: "Warden app → Portfolio → Agent access → Connect your agent",
+                },
+              ],
+              docsUrl: "https://tokens.wardenprotocol.org/mcp",
+              docsLabel: "Set up Warden MCP",
+            },
+          ],
+        },
+      },
+    ],
+    websiteUrl: "https://tokens.wardenprotocol.org/mcp",
+    privacyPolicyUrl: "https://wardenprotocol.org/privacy-policy",
+    termsUrl: "https://tokens.wardenprotocol.org/terms",
     skills: [],
   },
   robinhood: {
