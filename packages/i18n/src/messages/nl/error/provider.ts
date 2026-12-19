@@ -491,6 +491,8 @@ export const messages = {
     "Claude Code gebruikt een Anthropic API-sleutel die niet geldig is in plaats van je Claude-abonnement. Verwijder de sleutel uit de Claude Code-instellingen of de omgevingsvariabelen en start OpenBot daarna opnieuw.",
   "error.provider.claudeCustomEndpointBilling":
     "Claude Code stuurt verzoeken naar {host}, niet naar Anthropic: de Claude Code-instellingen of de omgevingsvariabelen geven dit API-adres op. {host} weigerde het verzoek vanwege het tegoed van het account, niet vanwege je Claude-abonnement. Voeg tegoed toe aan je {host}-account, of kies een ander model in het modelmenu van de agent.\n{detail}",
+  "error.provider.claudeCustomEndpointLowCredit":
+    "Het saldo van je account bij {host} is te laag voor dit Claude-verzoek. Waardeer dat account op of kies een andere aanbieder.",
   "error.provider.claudeServiceBlocked":
     "De Claude-dienst heeft dit verzoek geblokkeerd. Meestal is dit een kort probleem bij Claude, geen probleem met je account. Stuur het bericht over een paar minuten opnieuw.",
   "error.provider.foreignReasoning":

@@ -432,6 +432,8 @@ export const messages = {
     "Claude Code 正在使用一個無效的 Anthropic API 金鑰，而不是你的 Claude 方案。請從 Claude Code 設定或環境變數中移除該金鑰，然後重新啟動 OpenBot。",
   "error.provider.claudeCustomEndpointBilling":
     "Claude Code 將請求傳送到 {host}，而不是 Anthropic：Claude Code 設定或環境變數中指定了這個 API 地址。{host} 因帳戶餘額拒絕了請求，不是你的 Claude 方案的問題。請為你的 {host} 帳戶儲值，或在智慧體的模型選單中選擇其他模型。\n{detail}",
+  "error.provider.claudeCustomEndpointLowCredit":
+    "你的 {host} 帳戶餘額不足，無法完成此次 Claude 請求。請為該帳戶儲值或選擇其他供應商。",
   "error.provider.claudeServiceBlocked":
     "Claude 服務攔截了這個請求。這通常是 Claude 方面的短暫問題，不是你的帳號問題。請過幾分鐘再發送一次訊息。",
   "error.provider.foreignReasoning":

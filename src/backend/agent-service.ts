@@ -353,6 +353,7 @@ import { pickPoolAccount, pickSpreadPoolAccount } from "./agent/provider-account
 import type { ProviderAccountStore } from "./agent/provider-account-store";
 import { ProviderAccounts } from "./agent/provider-accounts";
 import {
+  claudeFailureMessage,
   isBalanceDiagnostic,
   isGeminiLicenseRefusal,
   isPlanLimitDiagnostic,
@@ -10070,7 +10071,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       causeCode,
       message: shortenDiagnostic(message),
     });
-    return message;
+    return context?.provider === "claude" ? claudeFailureMessage(message) : message;
   }
 
   #emitRuntimeSnapshot(): void {
