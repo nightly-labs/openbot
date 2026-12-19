@@ -141,7 +141,12 @@ import {
 } from "../gmail-drafts";
 import type { MailboxStore, TeammateRequestSender } from "../mailbox-store";
 import type { McpOperationError } from "../mcp-effects";
-import { agentMcpServers, codexDeferredMcpServers, openCodeMcpServers } from "../mcp-provider-shapes";
+import {
+  agentMcpServers,
+  codexDeferredMcpServers,
+  grokDeferredMcpServerNames,
+  openCodeMcpServers,
+} from "../mcp-provider-shapes";
 import { type MessagingThreads, PLATFORM_NAMES } from "../messaging/messaging-threads";
 import { isMessagingOutboundCall } from "../messaging/messaging-tools";
 import {
@@ -373,6 +378,7 @@ import {
   deferredCallArgumentsError,
   deferredNullValueError,
   discoverTools,
+  GROK_DEFERRED_MCP_NOTE,
   givesBrowserSchemas,
   mayNameMcpTool,
   namesInSearch,
@@ -1463,6 +1469,11 @@ export class OpenBotToolRouter {
     if (client.deferredMcpTools?.(threadId)) return DEFERRED_MCP_NOTE;
     if (client.provider === "opencode")
       return openCodeMcpServers(this.#mcpServers?.list() ?? []).length > 0 ? OPENCODE_DEFERRED_MCP_NOTE : null;
+    if (client.provider === "grok") {
+      const agentId = this.#conversation.agentForThread(threadId);
+      const servers = agentId ? this.#hooks.enabledMcpServers(agentId) : (this.#mcpServers?.list() ?? []);
+      return grokDeferredMcpServerNames(servers).length > 0 ? GROK_DEFERRED_MCP_NOTE : null;
+    }
     if (this.#runsHiddenMcpTools(client, threadId)) {
       const agentId = this.#conversation.agentForThread(threadId);
       return agentId && (this.#mcpServers?.forAgent(agentId).length ?? 0) > 0 ? ANTIGRAVITY_DEFERRED_MCP_NOTE : null;
