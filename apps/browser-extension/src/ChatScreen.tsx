@@ -78,13 +78,17 @@ function ChatView(props: ChatScreenProps & { chat: OpenChat; agent: ClientAgentS
     if (safe) window.open(safe, "_blank", "noopener");
   }
 
+  let follow: () => void = () => undefined;
   createEffect(
-    () => [messages().length, messages().at(-1)?.text.length, answering()] as const,
-    () => {
-      if (list) list.scrollTop = list.scrollHeight;
-    },
+    () => `${props.chat.agentId}:${props.chat.taskId ?? ""}:${props.chat.draftThread}`,
+    () => follow(),
   );
-  onSettled(() => (list ? stickToBottom(list) : undefined));
+  onSettled(() => {
+    if (!list) return;
+    const stick = stickToBottom(list);
+    follow = stick.follow;
+    return stick.stop;
+  });
   onSettled(() => {
     const timer = setTimeout(() => setSlid(true), SLIDE_MS);
     return () => clearTimeout(timer);
@@ -281,7 +285,10 @@ function ChatView(props: ChatScreenProps & { chat: OpenChat; agent: ClientAgentS
           upload: props.workspace.uploadImage,
           discard: props.workspace.discardImage,
         }}
-        onSend={(text, attachments) => props.workspace.send(text, attachments)}
+        onSend={(text, attachments) => {
+          follow();
+          return props.workspace.send(text, attachments);
+        }}
         onFocusReady={(focus) => {
           focusField = focus;
         }}

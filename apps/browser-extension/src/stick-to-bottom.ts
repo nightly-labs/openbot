@@ -1,9 +1,18 @@
 const END_SLACK = 24;
 
-export function stickToBottom(list: HTMLElement): () => void {
+export interface StickToBottom {
+  follow: () => void;
+  stop: () => void;
+}
+
+export function stickToBottom(list: HTMLElement): StickToBottom {
   let atEnd = true;
+  let lastTop = list.scrollTop;
   const onScroll = () => {
-    atEnd = list.scrollHeight - list.scrollTop - list.clientHeight <= END_SLACK;
+    const top = list.scrollTop;
+    if (list.scrollHeight - top - list.clientHeight <= END_SLACK) atEnd = true;
+    else if (top < lastTop) atEnd = false;
+    lastTop = top;
   };
   const resize = new ResizeObserver(() => {
     if (atEnd) list.scrollTop = list.scrollHeight;
@@ -15,9 +24,15 @@ export function stickToBottom(list: HTMLElement): () => void {
   watchRows();
   rows.observe(list, { childList: true });
   list.addEventListener("scroll", onScroll, { passive: true });
-  return () => {
-    list.removeEventListener("scroll", onScroll);
-    rows.disconnect();
-    resize.disconnect();
+  return {
+    follow: () => {
+      atEnd = true;
+      list.scrollTop = list.scrollHeight;
+    },
+    stop: () => {
+      list.removeEventListener("scroll", onScroll);
+      rows.disconnect();
+      resize.disconnect();
+    },
   };
 }
