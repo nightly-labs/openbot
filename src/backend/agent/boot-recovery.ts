@@ -1,3 +1,4 @@
+import { sortConversationMessages } from "@openbot/contracts/conversation-order";
 import {
   type AgentSummary,
   agentProviderDescriptor,
@@ -37,6 +38,7 @@ import { answeredRequestId } from "./routine-quiet-runs";
 import { stopRunningSubagents } from "./subagent-updates";
 import { isCodexMissingRollout, isCodexRolloutPending, providerForAgent } from "./thread-items";
 import type { ThreadLifecycle } from "./thread-lifecycle";
+import { turnFailureNotice } from "./turn-lifecycle";
 
 type UnresolvedDelivery = DeliveryContext["delivery"];
 
@@ -504,7 +506,6 @@ export class BootRecovery {
               text: sourceText("status.agent.providerExitContinues"),
             }
           : null;
-        if (continuationLine) changedMessages.push(continuationLine);
         const restartLine =
           !continuation && terminal === "interrupted" && !stoppedByProviderExit
             ? this.#restartLine(
@@ -515,7 +516,16 @@ export class BootRecovery {
                 requeued.has(delivery.id),
               )
             : null;
-        if (restartLine) changedMessages.push(restartLine);
+        const failureLine: ConversationMessage | null =
+          stoppedBeforeAnswer !== null && target.turnId
+            ? {
+                ...turnFailureNotice(target.turnId, stoppedBeforeAnswer, providerForAgent(agent)),
+                turnId: target.turnId,
+                itemType: NO_ANSWER_NOTICE_ITEM_TYPE,
+              }
+            : null;
+        const notice = continuationLine ?? restartLine ?? failureLine;
+        if (notice) changedMessages.push(notice);
         const revision = this.#store.database.persistConversationChanges({
           agentId: agent.id,
           threadId,
@@ -528,8 +538,8 @@ export class BootRecovery {
         const snapshot = structuredClone(this.#conversation.ensureSnapshot(agent.id, threadId));
         const changedById = new Map(changedMessages.map((message) => [message.id, message]));
         snapshot.messages = snapshot.messages.map((message) => changedById.get(message.id) ?? message);
-        if (continuationLine) snapshot.messages.push(continuationLine);
-        if (restartLine) snapshot.messages.push(restartLine);
+        if (notice && !snapshot.messages.some((message) => message.id === notice.id)) snapshot.messages.push(notice);
+        if (failureLine) sortConversationMessages(snapshot.messages);
         snapshot.activeTurnId = null;
         snapshot.revision = revision;
         this.#conversation.setSnapshot(agent.id, snapshot);
