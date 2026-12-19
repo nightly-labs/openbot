@@ -394,6 +394,8 @@ export const messages = {
     "Gemini bu isteği reddetti ve nedenini belirtmedi. Buna sohbet geçmişindeki bir öğe, örneğin ajanın açtığı bir görsel neden olabilir. OpenBot, sohbet geçmişiyle yeni bir Gemini oturumu başlattı. Yeniden deneyin. Hata sürerse başka bir model seçin.",
   "error.provider.antigravityHistoryUnreadable":
     "Gemini bu sohbetin kayıtlı geçmişini okuyamadı. OpenBot, sohbet geçmişiyle yeni bir Gemini oturumu başlattı. Mesajınızı yeniden gönderin.",
+  "error.provider.antigravityStoppedInNewSession":
+    "Gemini, yeni bir Gemini oturumunda da yanıt vermeden önce durdu. Bunun nedeni, Gemini'nin bu ajanı çalıştıran bilgisayarda başlattığı bir program olabilir. Başka bir model veya sağlayıcı seçin, sonra mesajınızı yeniden gönderin.",
   "error.provider.acpTurnStuck":
     "{provider} önceki turunu bitirmediği için bu mesajı kabul etmedi. OpenBot sohbet geçmişiyle yeni bir {provider} oturumu başlattı. Mesajınızı yeniden gönderin.",
   "error.provider.antigravityLicenseRefused":

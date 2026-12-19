@@ -346,6 +346,8 @@ export const messages = {
     "Gemini 拒绝了此请求，但没有给出原因。聊天记录中的某一项可能导致这种情况，例如智能体打开的图片。OpenBot 已带着聊天记录开启新的 Gemini 会话，请重试。如果仍然报错，请换一个模型。",
   "error.provider.antigravityHistoryUnreadable":
     "Gemini 无法读取此聊天的已保存记录。OpenBot 已带着聊天记录开启新的 Gemini 会话。请重新发送你的消息。",
+  "error.provider.antigravityStoppedInNewSession":
+    "Gemini 在回答前停止了，新的 Gemini 会话中也是如此。原因可能是 Gemini 在运行此助手的电脑上启动的某个程序。请选择其他模型或提供商，然后重新发送你的消息。",
   "error.provider.acpTurnStuck":
     "{provider} 没有结束上一轮，因此没有接受这条消息。OpenBot 已带着聊天记录开启新的 {provider} 会话。请重新发送你的消息。",
   "error.provider.antigravityLicenseRefused":

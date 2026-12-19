@@ -391,6 +391,8 @@ export const messages = {
     "Gemini가 원인을 알리지 않고 이 요청을 거부했어요. 에이전트가 연 이미지처럼 채팅 기록의 항목 때문일 수 있어요. OpenBot이 채팅 기록으로 새 Gemini 세션을 시작했어요. 다시 시도해 주세요. 오류가 계속되면 다른 모델을 선택하세요.",
   "error.provider.antigravityHistoryUnreadable":
     "Gemini가 이 채팅의 저장된 기록을 읽지 못했습니다. OpenBot이 채팅 기록으로 새 Gemini 세션을 시작했습니다. 메시지를 다시 보내세요.",
+  "error.provider.antigravityStoppedInNewSession":
+    "Gemini가 답하기 전에 중지됐어요. 새 Gemini 세션에서도 같았어요. 이 에이전트를 실행하는 컴퓨터에서 Gemini가 시작하는 프로그램이 원인일 수 있어요. 다른 모델이나 제공자를 선택한 다음 메시지를 다시 보내 주세요.",
   "error.provider.acpTurnStuck":
     "{provider}이(가) 이전 턴을 끝내지 않아 이 메시지를 받지 않았습니다. OpenBot이 채팅 기록으로 새 {provider} 세션을 시작했습니다. 메시지를 다시 보내세요.",
   "error.provider.antigravityLicenseRefused":

@@ -160,6 +160,7 @@ import {
   isCodexLiveSearchFallback,
   isNonActionableCodexWarning,
   isToolItem,
+  isUnencodableAntigravityText,
   openBotTool,
   refusedSessionFailure,
   type ToolUsageSignal,
@@ -3508,6 +3509,12 @@ export class TurnLifecycle {
         deliveries.length > 0 &&
         (taskTurn || !this.#conversation.isExecutionThread(snapshot.threadId)) &&
         deliveries.every(({ delivery }) => !this.#refusedRetries.has(delivery.id));
+      const unencodableInNewSession =
+        refused &&
+        !running.produced &&
+        deliveries.length > 0 &&
+        deliveries.every(({ delivery }) => this.#refusedRetries.has(delivery.id)) &&
+        isUnencodableAntigravityText(running.client.provider, reportedError ?? "");
       if (runsAgainAfterRefusal && !running.produced) {
         if (contextFull && !taskTurn)
           this.#hooks.emitError(
@@ -3785,8 +3792,10 @@ export class TurnLifecycle {
       const ownLane = !taskTurn && this.#conversation.channelForThread(snapshot.threadId) === null;
       if (ownLane && outcome === "failed") this.#failedTurns.set(agentId, turnId);
       else if (ownLane) this.#failedTurns.delete(agentId);
-      const failure = refusedFailure ?? safetyBlock ?? reportedError;
-      if (refused) yield* this.#hooks.dropRefusedSession(agentId, threadId);
+      const failure = unencodableInNewSession
+        ? sourceText("error.provider.antigravityStoppedInNewSession")
+        : (refusedFailure ?? safetyBlock ?? reportedError);
+      if (refused && !unencodableInNewSession) yield* this.#hooks.dropRefusedSession(agentId, threadId);
       if (refused || safetyBlock !== null) {
         const context =
           safetyBlock === null || blockedProvider === undefined

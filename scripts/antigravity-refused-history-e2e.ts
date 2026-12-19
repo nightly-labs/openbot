@@ -54,6 +54,7 @@ const COUNTED = "At most 3 images may be provided in one request.";
 const answer = (failure) => (failure.startsWith("Agent execution error: ") ? failure : NL + "\\u26A0 " + failure);
 let sessions = 0;
 let tools = 0;
+let hooksBroken = false;
 function handle(message) {
   const params = message.params ?? {};
   if (message.id === undefined) return;
@@ -72,7 +73,10 @@ function handle(message) {
     if (prompt.includes("UNLINKED") && !prompt.includes("PELICAN")) poisoned.set(params.sessionId, UNLINKED);
     if (prompt.includes("IMAGES") && !prompt.includes("PELICAN")) poisoned.set(params.sessionId, COUNTED);
     if (prompt.includes("STUBBORN")) poisoned.set(params.sessionId, COUNTED);
-    const refused = poisoned.has(params.sessionId);
+    if (prompt.includes("HOOKS BROKEN")) hooksBroken = true;
+    if (prompt.includes("HOOKS FIXED")) hooksBroken = false;
+    const failure = hooksBroken ? UNENCODABLE : poisoned.get(params.sessionId);
+    const refused = failure !== undefined;
     const tool = refused && prompt.includes("TOOL") && !prompt.includes("PELICAN");
     log({ sessionId: params.sessionId, refused, tool, text: prompt });
     if (tool) {
@@ -80,7 +84,7 @@ function handle(message) {
       update(params.sessionId, { sessionUpdate: "tool_call", toolCallId, title: "Read broken.png", kind: "read", status: "in_progress" });
       update(params.sessionId, { sessionUpdate: "tool_call_update", toolCallId, status: "completed" });
     }
-    text(params.sessionId, refused ? answer(poisoned.get(params.sessionId)) : "Done.");
+    text(params.sessionId, refused ? answer(failure) : "Done.");
     return write({ id: message.id, result: { stopReason: "end_turn" } });
   }
   write({ id: message.id, result: {} });
@@ -363,6 +367,27 @@ try {
     afterUnencodable.prompts[0]?.sessionId,
     unencodableTool.prompts[0]?.sessionId,
     "The next message runs on a new session.",
+  );
+
+  const hooked = await send(agent.id, "HOOKS BROKEN on this computer.");
+  assert.equal(hooked.status, "failed", "An encoding failure that a new session also gets fails the message.");
+  assert.equal(
+    hooked.error,
+    sourceText("error.provider.antigravityStoppedInNewSession"),
+    "The message says that Gemini stopped also in a new session.",
+  );
+  assert.deepEqual(
+    hooked.prompts.map(({ refused }) => refused),
+    [true, true],
+    "The message ran two times: refused on the old session, then refused on a new session.",
+  );
+  assert.notEqual(hooked.prompts[0]?.sessionId, hooked.prompts[1]?.sessionId, "The second try ran on a new session.");
+  const afterHooks = await send(agent.id, "HOOKS FIXED. Are you back?");
+  assert.equal(afterHooks.status, "completed", `The next message answers: ${afterHooks.error ?? ""}`);
+  assert.deepEqual(
+    afterHooks.prompts.map(({ sessionId }) => sessionId),
+    [hooked.prompts[1]?.sessionId],
+    "The next message runs one time, on the new session that OpenBot kept.",
   );
 
   const unlinked = await send(agent.id, "UNLINKED schema result in this session.");
