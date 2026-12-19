@@ -151,6 +151,7 @@ interface HostServiceOptions {
   defaultServerDeleted?: boolean;
   onMemberUse?: ForwardedApiOptions["onMemberUse"];
   onClientMessage?: ForwardedApiOptions["onClientMessage"];
+  onAuthenticatedRequest?: ForwardedApiOptions["onAuthenticatedRequest"];
   channels?: ChannelService;
   mcpServers?: ForwardedApiOptions["mcpServers"];
   mcpServerOwners?: ForwardedApiOptions["mcpServerOwners"];
@@ -535,6 +536,9 @@ export class HostService extends EventEmitter<HostEvents> {
     this.#api = new TeamApiServer({
       ...(options.onMemberUse === undefined ? {} : { onMemberUse: options.onMemberUse }),
       ...(options.onClientMessage === undefined ? {} : { onClientMessage: options.onClientMessage }),
+      ...(options.onAuthenticatedRequest === undefined
+        ? {}
+        : { onAuthenticatedRequest: options.onAuthenticatedRequest }),
       appVersion: options.appVersion,
       store: options.store,
       agents: options.agents,
