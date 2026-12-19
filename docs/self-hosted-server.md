@@ -379,6 +379,15 @@ display has a window manager (Openbox) and a dark background with the OpenBot lo
 title bars, and a right-click on the empty screen opens a menu with a terminal and a file manager. See
 [Computer Use and remote desktop](architecture/computer-use.md#agent-display-on-a-server).
 
+Xvfb draws in software, so its EGL library is Mesa. When `__EGL_VENDOR_LIBRARY_FILENAMES` is not set
+and the computer has the Mesa EGL vendor file (`50_mesa.json` in `/usr/share/glvnd/egl_vendor.d` or
+`/etc/glvnd/egl_vendor.d`), the script gives that file to the `xvfb-run` commands. Without it, a
+computer with the NVIDIA EGL library can load that library into Xvfb, and Xvfb can crash at start
+([NVIDIA/egl-gbm#10](https://github.com/NVIDIA/egl-gbm/issues/10)). OpenBot then stops with
+"Missing X server or $DISPLAY", and systemd starts it again and again (#30964). OpenBot and the
+Openbox desktop remove the variable again, so they and the agents get the environment of the
+service. A value that the administrator sets for the unit stays as it is, for Xvfb and for OpenBot.
+
 Updates work as on a hosted server (see [Updates](hosted-servers.md#updates)): the timer stages a
 new release, and it starts at the next boot, or when an owner, an admin or a permitted member
 installs it in Server Settings > Updates. When an owner turns on the automatic update switch (it is

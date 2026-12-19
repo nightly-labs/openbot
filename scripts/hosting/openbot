@@ -61,6 +61,9 @@ not_running() {
     fail "OpenBot stopped because its start failed again and again. Read the log with: openbot logs
 Install a new release with: sudo openbot update. Or try again with: sudo openbot restart"
   fi
+  if [ "$(systemctl show --property=SubState --value "$UNIT" 2>/dev/null)" = auto-restart ]; then
+    fail "OpenBot stopped. The service starts it again in a few seconds. If you see this message again, read the log with: openbot logs"
+  fi
   fail "OpenBot is not running. Start it with: sudo openbot start"
 }
 
