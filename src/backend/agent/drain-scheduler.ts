@@ -23,6 +23,7 @@ import {
   ProviderSettingsConflictError,
   ProviderStoppedError,
   ProviderTurnActiveError,
+  RetryableSessionSetupError,
 } from "../agent-client";
 import type { AgentStore } from "../agent-store";
 import type { ChannelService } from "../channel-service";
@@ -940,6 +941,7 @@ export class DrainScheduler {
     const releaseReservation = this.#memory.reserveTurn();
     let turnMayRun = false;
     let providerStartFailed = false;
+    let retryScheduled = false;
     let requestedModel: string | null = null;
     let requestedRun: RunAccount | undefined;
     const pickedAt = Date.now();
@@ -1028,7 +1030,6 @@ export class DrainScheduler {
               )
               .pipe(toDeliveryStartFailed);
         }
-        this.#startRetry.forget(delivery.id);
         this.#mailboxSync.emitQueue(agent.id);
         return;
       }
@@ -1062,7 +1063,6 @@ export class DrainScheduler {
         }
       }
       deliveryStart.session = this.#threads.takeSessionStart(threadId);
-      this.#startRetry.forget(delivery.id);
       const pastedTexts = yield* readPastedTexts(batch);
       const snapshot = this.#conversation.ensureSnapshot(agent.id, threadId);
       if (snapshot.activeTurnId) {
@@ -1539,19 +1539,24 @@ export class DrainScheduler {
           }
           const sessionStartTimedOut = isRequestTimeout(error, "thread/start");
           const sessionOpenTimedOut = sessionStartTimedOut || error instanceof ProviderSessionOpenTimedOutError;
+          const sessionSetupFailed =
+            delivery.sender.kind === "routine" &&
+            error instanceof RetryableSessionSetupError &&
+            !isPlanLimitDiagnostic(error.message);
           if (
-            (providerStartFailed || sessionOpenTimedOut) &&
+            (providerStartFailed || sessionOpenTimedOut || sessionSetupFailed) &&
             recipient &&
             batch.length === 1 &&
             this.#mayRetryStart(context, error, laneId)
           ) {
             const provider = providerForAgent(recipient);
             if (this.#startRetry.schedule(delivery.id, delivery.recipientAgentId, provider)) {
+              retryScheduled = true;
               for (const item of batch)
                 yield* this.#mailbox.restoreQueued(item.delivery.id).pipe(toDeliveryStartFailed);
               this.#mailboxSync.emitQueue(delivery.recipientAgentId);
               logger.warn(
-                sessionOpenTimedOut
+                sessionOpenTimedOut || sessionSetupFailed
                   ? "A routine run waits for its provider to open a session."
                   : "A routine run waits for its provider to start.",
                 {
@@ -1563,7 +1568,6 @@ export class DrainScheduler {
               return;
             }
           }
-          this.#startRetry.forget(delivery.id);
           if (isRequestTimeout(error, "turn/start")) {
             turnMayRun = true;
             this.#channels?.deliveryUncertain(delivery.id);
@@ -1637,8 +1641,9 @@ export class DrainScheduler {
               : isRequestTimeout(error, "thread/resume")
                 ? "error.provider.sessionResumeTimedOut"
                 : null;
-          const stoppedReason =
-            stoppedKey && recipient
+          const stoppedReason = sessionSetupFailed
+            ? sourceText("error.provider.opencodeServiceFailure")
+            : stoppedKey && recipient
               ? sourceText(stoppedKey, { provider: providerLabel(providerForAgent(recipient)) })
               : null;
           const reason = threadInUse ? sourceText("error.provider.codexThreadInUse") : (stoppedReason ?? detail);
@@ -1695,6 +1700,7 @@ export class DrainScheduler {
       ),
       Effect.ensuring(
         Effect.gen({ self: this }, function* () {
+          if (!retryScheduled) this.#startRetry.forget(delivery.id);
           if (transientRoutineId && !confirmedTurnId && !turnMayRun)
             yield* this.#threads.closeRoutineThread(transientRoutineId);
           releaseRuntimeRefresh();

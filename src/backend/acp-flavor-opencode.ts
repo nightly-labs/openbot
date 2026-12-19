@@ -115,12 +115,12 @@ export function isOpenCodeInternalFailure(error: unknown): boolean {
 
 const OPENCODE_STORAGE_FAILURE = /\bFailed to execute statement\b|\bdatabase is locked\b/u;
 
-function isOpenCodeStorageFailure(error: unknown): boolean {
+function isOpenCodeStorageFailure(error: unknown, pattern = OPENCODE_STORAGE_FAILURE): boolean {
   if (!(error instanceof RequestError) || error.code !== -32603) return false;
   const data = isRecord(error.data) ? error.data : {};
   if (data.errorName !== undefined && data.errorName !== "unknown") return false;
-  if (OPENCODE_STORAGE_FAILURE.test(error.message)) return true;
-  return typeof data.details === "string" && OPENCODE_STORAGE_FAILURE.test(data.details);
+  if (pattern.test(error.message)) return true;
+  return typeof data.details === "string" && pattern.test(data.details);
 }
 
 function isOpenCodeEventTooLarge(error: unknown): boolean {
@@ -390,6 +390,12 @@ export const OPENCODE_ACP_FLAVOR: AcpFlavor = {
   textToolCallFailure: (answer) =>
     TEXT_TOOL_CALL_ENDING.test(answer) ? sourceText("error.provider.opencodeToolCallsAsText") : null,
   stillStarting: isOpenCodeStarting,
+  retryableSessionSetupFailure: (error) => {
+    if (isOpenCodeStorageFailure(error, /\bdatabase is locked\b/u)) return true;
+    if (!isOpenCodeInternalFailure(error)) return false;
+    const cause = openCodeFailureCause(error, null);
+    return cause === null || cause === "provider_unavailable";
+  },
   restoreFailure: (error, method) => {
     if (method === "resume" && isOpenCodeStarting(error)) return "wait-for-start";
     return isOpenCodeServiceFailure(error) ? "list-sessions" : null;

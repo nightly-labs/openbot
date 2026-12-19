@@ -1,3 +1,4 @@
+import { RequestError } from "@agentclientprotocol/sdk";
 import type {
   AgentProviderId,
   AgentSessionSettingsSnapshot,
@@ -169,6 +170,8 @@ export class ProviderSessionBusyError extends ProviderTurnActiveError {
 }
 
 export class ProviderSessionOpenTimedOutError extends Error {}
+
+export class RetryableSessionSetupError extends RequestError {}
 
 export class ProviderSettingsConflictError extends Error {
   constructor(readonly providerName: string) {

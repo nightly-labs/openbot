@@ -109,6 +109,7 @@ import {
   ProviderStoppedError,
   ProviderTurnActiveError,
   processStoppedTurnText,
+  RetryableSessionSetupError,
 } from "./agent-client";
 import { type AgentCliInfo, cliPathEnvironment, compareReleases, isVersion, olderVersion } from "./cli";
 import { runCauseEffect } from "./effect-boundary";
@@ -1009,6 +1010,17 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
     return new RequestError(error.code, this.#redact(failureText(error).replace(/^RequestError:\s*/u, "")), error.data);
   }
 
+  readonly #sessionSetupFailure = (failure: ProviderClientOperationError) => {
+    const error = failure.cause;
+    if (
+      !(error instanceof RequestError) ||
+      !this.#flavor.retryableSessionSetupFailure?.(error) ||
+      isAuthenticationError(error)
+    )
+      return failure;
+    return providerFailure(new RetryableSessionSetupError(error.code, error.message, error.data));
+  };
+
   get running(): boolean {
     return this.#transport.running;
   }
@@ -1441,8 +1453,9 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
           method === "turn/steer" ||
           ((method === "thread/start" || method === "thread/resume") && failureDetail(error) !== null))
       ) {
+        const Failure = error instanceof RetryableSessionSetupError ? RetryableSessionSetupError : RequestError;
         return yield* providerFailure(
-          new RequestError(error.code, this.#redact(failureText(error).replace(/^RequestError:\s*/u, ""))),
+          new Failure(error.code, this.#redact(failureText(error).replace(/^RequestError:\s*/u, ""))),
         );
       }
       return yield* providerFailure(yield* transport.explainEnd(error, ended));
@@ -1533,7 +1546,9 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
         return yield* providerSync(() => decoder({ marketplaces: [] }));
       case "thread/start":
       case "thread/resume": {
-        const response = yield* this.#startThread(params, method === "thread/resume");
+        const response = yield* this.#startThread(params, method === "thread/resume").pipe(
+          Effect.mapError(this.#sessionSetupFailure),
+        );
         const resumed = method === "thread/resume" && getString(params, "threadId") === response.thread.id;
         this.#turnContext.set(response.thread.id, params, resumed);
         return yield* providerSync(() => decoder(response));
@@ -2938,7 +2953,7 @@ export class AcpAgentClient extends EventEmitter<ClientEvents> {
       thread = yield* providerSync(() => this.#requireThread(threadId));
     }
     if (thread.activeTurn) return yield* providerFailure(this.#turnActiveError(thread.activeTurn));
-    yield* this.#applyTurnSettings(thread, params, true);
+    yield* this.#applyTurnSettings(thread, params, true).pipe(Effect.mapError(this.#sessionSetupFailure));
     this.#publishSessionSettings(thread);
     const turnId = getString(params, "clientTurnId") ?? getString(params, "clientUserMessageId") ?? randomUUID();
     const blocks = yield* promptBlocksEffect(params, this.#promptMedia(thread.currentModelId));
