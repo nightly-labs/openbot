@@ -102,6 +102,18 @@ try {
   refuse = false;
   await signIn(first).click();
   await message.waitFor();
+  await button(t("common.edit")).click();
+  await button(t("common.cancel")).waitFor();
+  refuse = true;
+  await test.click();
+  await market.getByRole("status").and(market.locator('[data-tone="danger"]')).waitFor();
+  await button(t("common.cancel")).click();
+  await signIn(first).waitFor();
+  assert.equal(await message.count(), 0);
+  steps.push("A failed test in Edit clears the confirmation for the saved settings.");
+  refuse = false;
+  await signIn(first).click();
+  await message.waitFor();
   await rail.getByRole("button", { name: "Agents", exact: true }).click();
   await market.waitFor({ state: "detached" });
   await rail.getByRole("button", { name: "Marketplace", exact: true }).click();
@@ -111,7 +123,7 @@ try {
   await market.waitFor({ state: "detached" });
   steps.push("Closing Marketplace clears the confirmation.");
 } finally {
-  writeReport(name, { steps, passed: steps.length === 4 });
+  writeReport(name, { steps, passed: steps.length === 5 });
   try {
     for (const id of created)
       await page.evaluate(({ id, host }) => window.openbot.agent.removeMcpServer({ mcpServerId: id }, host), {

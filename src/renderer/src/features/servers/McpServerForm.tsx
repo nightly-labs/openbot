@@ -128,11 +128,13 @@ export function McpServerForm(props: McpServerFormProps) {
     if (!mcpConfigIsValid(state.draft) || !(await signInAppReady())) return null;
     const run = ++testRun;
     const tested = submitted();
+    const finishCheck = props.id !== null && !changed() ? props.tools.signInChecks.begin(tested, pending) : undefined;
     setState((current) => {
       current.test = { status: pending };
       current.testConfig = tested;
     });
     const result = await answer(tested);
+    finishCheck?.(result);
     if (run !== testRun) return null;
     setState((current) => {
       current.test = result;

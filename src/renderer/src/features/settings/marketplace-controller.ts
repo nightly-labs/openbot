@@ -1298,21 +1298,20 @@ export function createMarketplaceController(
     return next;
   }
 
-  async function changeSignInApp(change: (serverId: string) => Promise<McpSignInAppState>) {
+  async function changeSignInApp(id: string, change: (serverId: string) => Promise<McpSignInAppState>) {
     const serverId = mcpServerId();
     const state = await change(serverId);
-    await readSignIns(serverId);
+    if (props.pluginServerId === serverId) {
+      mcpTools.signInChecks.clear(id);
+      await readSignIns(serverId);
+    }
     return state;
   }
 
   const mcpTools: McpServerTools = {
     servers,
     signIns,
-    signInChecks: createMcpSignInChecks(
-      () => (serversReadFor() === props.pluginServerId ? props.pluginServerId : undefined),
-      servers,
-      signIns,
-    ),
+    signInChecks: createMcpSignInChecks(() => props.pluginServerId, servers, signIns),
     save: async (config) => {
       const next = await changeMcpServers("mcp_server_saved", "mcp_server_save_failed", (serverId) =>
         calls().mcp.saveMcpServer({ config }, serverId),
@@ -1403,9 +1402,9 @@ export function createMarketplaceController(
       return {
         load: (id: string) => mcp.mcpSignInApp({ mcpServerId: id }, serverId),
         save: (input: SaveMcpSignInAppInput) =>
-          changeSignInApp((serverId) => calls().mcp.saveMcpSignInApp(input, serverId)),
+          changeSignInApp(input.mcpServerId, (serverId) => calls().mcp.saveMcpSignInApp(input, serverId)),
         remove: (id: string) =>
-          changeSignInApp((serverId) => calls().mcp.removeMcpSignInApp({ mcpServerId: id }, serverId)),
+          changeSignInApp(id, (serverId) => calls().mcp.removeMcpSignInApp({ mcpServerId: id }, serverId)),
       };
     },
   };
