@@ -1,0 +1,36 @@
+{
+  "slug": "shoplist",
+  "name": "Shoplist",
+  "tagline": "Shopify app and store intelligence",
+  "description": "Shoplist lets agents find the Shopify stores that run any app, count them exactly, see which stores just installed or dropped an app, and research any Shopify app's rank, reviews, pricing and momentum. Answers come from Shoplist's own dataset of more than 1.48 million Shopify stores and the public Shopify App Store. Each user signs in to their own Shoplist account; contact reveals and other changes wait for that user's approval in Shoplist.",
+  "category": "research",
+  "creatorName": "Shoplist",
+  "iconUrl": "https://shoplist.co/web-app-manifest-512x512.png",
+  "version": "1.0.0",
+  "prompts": [
+    { "id": "prompt-stores-by-app", "text": "Find Shopify stores in the United States that use Klaviyo." },
+    {
+      "id": "prompt-app-momentum",
+      "text": "How is the Privy app doing? Show its installs, uninstalls and category rank."
+    },
+    { "id": "prompt-store-stack", "text": "Which Shopify apps does allbirds.com run?" }
+  ],
+  "apps": [
+    {
+      "id": "app-shoplist-mcp",
+      "name": "Shoplist",
+      "description": "Shopify store search and counts, domain enrichment, app installs and uninstalls, and Shopify App Store research, over Shoplist's MCP server with browser sign-in.",
+      "iconUrl": "https://shoplist.co/web-app-manifest-512x512.png",
+      "server": {
+        "name": "shoplist",
+        "transport": "http",
+        "url": "https://app.shoplist.co/api/mcp",
+        "auth": [{ "id": "shoplist-oauth", "kind": "link", "label": "Sign in" }]
+      }
+    }
+  ],
+  "websiteUrl": "https://shoplist.co",
+  "privacyPolicyUrl": "https://shoplist.co/privacy",
+  "termsUrl": "https://shoplist.co/terms",
+  "skills": []
+}
