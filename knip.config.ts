@@ -16,6 +16,7 @@ const config: KnipConfig = {
     "apps/auth-api/src/lib/plugin-catalog.generated.ts": ["exports", "types"],
   },
   ignoreBinaries: [
+    "age",
     "agy",
     "java",
     "xterm",
