@@ -80,6 +80,8 @@ export const messages = defineMessages("error.agent", {
     'The selected agent model "{model}" is unavailable: {provider} does not list it. Use one of these values that {provider} lists for this model: {models}.',
   "error.agent.modelProviderMismatch": "The selected model does not belong to that provider.",
   "error.agent.modelNotListed": 'Model "{model}" is not available. Available models: {models}.',
+  "error.agent.backupIsAgentModel":
+    'Model "{model}" is already the model of this agent. Choose a different backup model.',
   "error.agent.providerNotListed":
     "No {provider} model is available now. Call list_models to see the available models.",
   "error.agent.providerNotReady": "{provider} cannot run now: {reason} The user fixes it in {settings}.",
