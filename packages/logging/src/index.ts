@@ -393,7 +393,10 @@ function redactEmbeddedJson(value: string, emails: boolean, unscanned: Unscanned
     scans += 1;
     const end = findBalancedEnd(value, start);
     if (end < 0 && startsLikeJson(value, start)) {
-      if (unscanned !== "keep" || hidesSecret(value.slice(start), emails))
+      // Only logs fail closed on every unscannable fragment. Agent-visible text keeps ordinary
+      // bracketed content (#32641) and drops the fragment only when it hides a secret shape; the
+      // key-format rules still mask secrets inside the kept fragment.
+      if (unscanned === "drop" || hidesSecret(value.slice(start), emails))
         return `${result + value.slice(index, start)}${UNSCANNED}`;
     }
     const parsed = end < 0 ? null : parseRedacted(value.slice(start, end), emails);
@@ -401,7 +404,9 @@ function redactEmbeddedJson(value: string, emails: boolean, unscanned: Unscanned
       if (end >= 0 && startsLikeJson(value, start)) {
         result +=
           value.slice(index, start) +
-          (unscanned === "keep" ? keptOrUnscanned(value.slice(start, end), emails) : UNSCANNED);
+          (unscanned === "drop" || hidesSecret(value.slice(start, end), emails)
+            ? UNSCANNED
+            : value.slice(start, end));
         index = end;
         continue;
       }
