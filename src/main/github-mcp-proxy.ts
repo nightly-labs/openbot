@@ -20,6 +20,7 @@ import {
 import { isDynamicRecord, isString } from "@openbot/contracts/runtime-values";
 import { createOpenBotLogger, toLogValue } from "@openbot/logging";
 import { Effect } from "effect";
+import { z } from "zod";
 import { runCauseEffect } from "../backend/effect-boundary";
 import { readJsonBody } from "../backend/local-mcp-bridge";
 import {
@@ -53,6 +54,12 @@ const REPOSITORY_CREATION_HINT =
   "not try another credential. The user can also create the repository on github.com.";
 const NOT_FOUND_OR_REFUSED = /\b40[34]\b|Not Found/u;
 const RATE_LIMIT = /rate limit/iu;
+const REPOSITORY_CHANGING_TOOLS = new Set(["create_repository", "fork_repository"]);
+const REPOSITORY_URL = /^https:\/\/github\.com\/([\w-]+)\/([\w.-]+)$/u;
+const repositoryReplySchema = z.union([
+  z.object({ repository: z.object({ url: z.string() }) }).transform((reply) => reply.repository.url),
+  z.object({ url: z.string() }).transform((reply) => reply.url),
+]);
 const notVisibleHint = (repository: string) =>
   `OpenBot cannot see ${repository} on GitHub. It does not exist, or it is a private repository where the OpenBot ` +
   'GitHub App is not installed: GitHub then answers "Not Found", and git answers "Write access to repository not ' +
@@ -76,6 +83,7 @@ export interface GitHubMcpProxyOptions {
   userToken: () => Effect.Effect<string | null, GitHubOperationError>;
   repositoryToken: (owner: string, name: string) => string | null;
   canRead: (owner: string, name: string, signal: AbortSignal) => Effect.Effect<boolean | null>;
+  repositoryChanged: (repository: { owner: string; name: string } | null) => Effect.Effect<void>;
   refused: (token: string) => Effect.Effect<void>;
 }
 
@@ -325,7 +333,10 @@ export class GitHubMcpProxy {
           }
           if (access.revoked || !this.#pageAllowed(userToken, access)) return accessChangedResult();
           const format = textPages ? "text" : user.textTools.has(params.name) ? "optional" : "structured";
-          return this.#results.first(result, format, access);
+          const reply = this.#results.first(result, format, access);
+          if (result.isError !== true && REPOSITORY_CHANGING_TOOLS.has(params.name))
+            yield* this.#options.repositoryChanged(changedRepository(result));
+          return reply;
         }).pipe(Effect.ensuring(Effect.sync(() => this.#activeTools.delete(access)))),
       );
     });
@@ -531,6 +542,31 @@ function addRepositoryCreationHint(result: Awaited<ReturnType<Client["callTool"]
     (item) => isDynamicRecord(item) && isString(item.text) && item.text.includes(MISSING_PERMISSION),
   );
   if (refused) addHint(result, REPOSITORY_CREATION_HINT);
+}
+
+function changedRepository(result: CallToolResult): { owner: string; name: string } | null {
+  const urls = [
+    replyUrl(result.structuredContent),
+    ...result.content.map((item) => (item.type === "text" ? textReplyUrl(item.text) : null)),
+  ];
+  for (const url of urls) {
+    const match = url ? REPOSITORY_URL.exec(url) : null;
+    if (match?.[1] && match[2]) return { owner: match[1], name: match[2] };
+  }
+  return null;
+}
+
+function replyUrl(reply: unknown): string | null {
+  const parsed = repositoryReplySchema.safeParse(reply);
+  return parsed.success ? parsed.data : null;
+}
+
+function textReplyUrl(text: string): string | null {
+  try {
+    return replyUrl(JSON.parse(text));
+  } catch {
+    return null;
+  }
 }
 
 function errorTexts(result: Awaited<ReturnType<Client["callTool"]>>): string[] {

@@ -73,6 +73,7 @@ async function main(): Promise<void> {
     repositoryToken: () => null,
     canRead: () => Effect.succeed(null),
     refused: () => Effect.void,
+    repositoryChanged: () => Effect.void,
   });
   const port = await Effect.runPromise(tools.start(null));
   const answer = await initializeTools(port);

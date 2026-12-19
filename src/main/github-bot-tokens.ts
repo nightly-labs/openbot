@@ -43,6 +43,7 @@ export class GitHubBotTokens {
   #nextAt = 0;
   #epoch = 0;
   #invalidations = 0;
+  #renewedFor = 0;
   #failureLogged = false;
 
   constructor(options: GitHubBotTokensOptions) {
@@ -75,9 +76,18 @@ export class GitHubBotTokens {
     return this.#now() >= this.#nextAt;
   }
 
-  invalidate(): void {
+  invalidate(): number {
     this.#nextAt = 0;
     this.#invalidations += 1;
+    return this.#invalidations;
+  }
+
+  renewedSince(invalidation: number): boolean {
+    return this.#renewedFor >= invalidation;
+  }
+
+  forget(owner: string, name: string): void {
+    this.#byRepository.delete(`${owner}/${name}`.toLowerCase());
   }
 
   clear(): void {
@@ -129,6 +139,7 @@ export class GitHubBotTokens {
         }
       }
       this.#byRepository = next;
+      this.#renewedFor = invalidations;
       this.#owners = new Set(answer.installations.map((installation) => installation.account.toLowerCase()));
       const firstExpiry = Math.min(...[...next.values()].map((entry) => entry.expiresAt));
       this.#nextAt = next.size > 0 ? firstExpiry - RENEW_MARGIN_MS : this.#now() + EMPTY_RETRY_MS;

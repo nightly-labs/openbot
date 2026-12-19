@@ -234,6 +234,7 @@ async function measureGitHubProxy(): Promise<Record<string, number>> {
       Effect.sync(() => {
         refusals += 1;
       }),
+    repositoryChanged: () => Effect.void,
   });
   const client = new Client({ name: "tool-result-size-bench", version: "1.0.0" });
   const textClient = new Client({ name: "text-page-reader", version: "1.0.0" });
