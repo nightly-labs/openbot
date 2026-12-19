@@ -2558,6 +2558,58 @@ try {
   await reviewPlans([schedules.zh.joined.replace("但我", "但我昨天")], "zh", schedules.zh, null, false);
   pass("Do not use a relative's meeting or a past appointment as today's conflict");
 
+  for (const [locale, relative] of [
+    ["es", "mi hermana"],
+    ["fr", "ma sœur"],
+  ] as const) {
+    const example = schedules[locale];
+    await reviewPlans(
+      [example.arrival, example.meeting.replace("Kai", relative)],
+      locale,
+      schedules.en,
+      corrected(locale),
+    );
+  }
+  pass("A meeting with a relative belongs to the user");
+
+  for (const [locale, confirmation, denial] of [
+    ["de", "keine Verspätung", schedules.de.arrival.replace("in Berlin", "nicht in Berlin")],
+    ["fr", "pas de retard", schedules.fr.arrival.replace("arrive", "n’arrive pas")],
+  ] as const) {
+    const example = schedules[locale];
+    await reviewPlans([example.arrival, example.meeting], locale, example, example);
+    const { offers } = await act("later");
+    const calls: number = starts.length;
+    say(example.arrival.replace(".", `, ${confirmation}.`));
+    assert.deepEqual((await snapshot()).offers, offers, confirmation);
+    await fire();
+    assert.deepEqual((await snapshot()).offers, offers, confirmation);
+    say(denial);
+    assert.deepEqual((await snapshot()).offers, [], denial);
+    await fire();
+    assert.deepEqual((await snapshot()).offers, [], denial);
+    assert.equal(starts.length, calls);
+  }
+  pass("An on-time confirmation keeps a snoozed draft without another review");
+
+  const german = schedules.de;
+  const miaMeeting = german.meeting.replace("Kai", "Mia").replace("13:35", "16:35");
+  await reviewPlans([german.meeting, german.arrival], "de", german, german);
+  const beforeMia = (await snapshot()).offers;
+  const beforeMiaReviews = starts.length;
+  say(miaMeeting);
+  assert.deepEqual((await snapshot()).offers, beforeMia);
+  await fire();
+  assert.deepEqual((await snapshot()).offers, beforeMia);
+  assert.equal(starts.length, beforeMiaReviews);
+  await moveAfterArrival(german.meeting);
+  pass("A separate appointment in the same city keeps the earlier meeting until its own time changes");
+
+  const swedish = otherSchedules.sv;
+  await reviewPlans([swedish.arrival, swedish.meeting], "sv", swedish, swedish);
+  await moveAfterArrival(`${swedish.arrival} ${swedish.meeting}`);
+  pass("A message with both revised plans hides a stale draft before review");
+
   writeFileSync(
     join(output, "report.json"),
     JSON.stringify(

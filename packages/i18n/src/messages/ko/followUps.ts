@@ -112,12 +112,12 @@ export const messages = {
   "followUps.agent": "에이전트",
   "followUps.alertFrequency": "알림 빈도",
   "followUps.reachOut": "연락 빈도",
-  "followUps.paceHint": "답장하지 않으면 에이전트가 더 오래 기다립니다.",
-  "followUps.listOnlyHint": "제안은 후속 작업에만 저장되며 메시지는 오지 않습니다.",
+  "followUps.paceHint": "답장하지 않으면 에이전트가 더 오래 기다려요.",
+  "followUps.listOnlyHint": "제안은 후속 작업에만 저장되고 메시지는 오지 않아요.",
   "followUps.budgetButton": "예산",
   "followUps.usageLimits": "사용량 및 한도",
   "followUps.primaryInfo":
-    "이 에이전트는 자신의 채팅과 할당된 메일을 확인합니다. 초안은 비공개로 유지됩니다. 기본적으로 지출 한도는 없습니다.",
+    "이 에이전트는 자신의 채팅과 할당된 메일을 확인해요. 초안은 비공개로 유지돼요. 기본적으로 지출 한도는 없어요.",
   "followUps.smart":
     "이 에이전트는 자신의 채팅과 할당된 메일에서 일정 충돌과 다음 단계를 찾습니다. 초안은 비공개로 유지됩니다. 일일 확인 횟수에는 제한이 없습니다. 세부 정보에서 지출 한도를 설정할 수 있습니다.",
   "followUps.selectModel": "에이전트를 선택하고 저장하기 전에 모델을 확인하세요.",

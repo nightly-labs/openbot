@@ -75,8 +75,8 @@ export function FollowUpSources(
     if (!server.online) return t("settings.notificationMatrix.offline");
     if (server.failed) return t("error.agent.followUpsRead");
     if (!server.snapshot) return t("common.loading");
-    if (!server.snapshot.included || !props.preferences.enabled) return t("followUps.paused");
     const { settings } = server.snapshot;
+    if (!server.snapshot.included || !settings.enabled || !props.preferences.enabled) return t("followUps.paused");
     const sources = [t("followUps.agentChats")];
     if (settings.topics.includes("waiting")) {
       if (settings.mailboxId) sources.push(t("email.page.title"));

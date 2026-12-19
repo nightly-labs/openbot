@@ -29,7 +29,7 @@ export const messages = {
   "followUps.waitingDetail": "「瑪雅批准預算了嗎？」",
   "followUps.goalDetail": "「需要我列一份發布清單嗎？」",
   "followUps.ideaDetail": "儲存建議供日後檢視，不傳送提醒。",
-  "followUps.agentChats": "助手聊天",
+  "followUps.agentChats": "助手對話",
   "followUps.checkNow": "立即檢查",
   "followUps.sourceNotice":
     "模型供應商會看到部分訊息和你的優先事項。檢查可能會消耗方案額度或點數。OpenBot 絕不會發送草稿。",
@@ -117,7 +117,7 @@ export const messages = {
   "followUps.listOnlyHint": "建議僅儲存在跟進事項中，不傳送訊息。",
   "followUps.budgetButton": "預算",
   "followUps.usageLimits": "用量與限額",
-  "followUps.primaryInfo": "此助手會檢查自己的聊天和分配給它的郵件。草稿僅自己可見。預設不設支出上限。",
+  "followUps.primaryInfo": "此助手會檢查自己的對話和分配給它的郵件。草稿僅自己可見。預設不設支出上限。",
   "followUps.smart":
     "此助手會檢查自己的聊天和分配給它的郵件，查詢衝突並建議下一步操作。草稿僅自己可見。每天的檢查次數不限。你可以在「詳情」中設定支出上限。",
   "followUps.selectModel": "請選擇助手並在儲存前核對模型。",

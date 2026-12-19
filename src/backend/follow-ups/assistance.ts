@@ -6,8 +6,8 @@ import {
 } from "@openbot/contracts/team-protocol/proactive-assistance-v1";
 import { AGENT_CHECK_IN_INSTRUCTION, AGENT_CHECK_IN_SCHEDULE } from "@openbot/team-client/follow-ups";
 import { Deferred, Effect, Result } from "effect";
-import { eventMention, eventStatement, timedLanguage } from "./assistance-events";
-import { chatEvidence, mailVersion, pendingChange, supersedes } from "./assistance-evidence";
+import { eventStatement } from "./assistance-events";
+import { chatEvidence, mailVersion, pendingChange } from "./assistance-evidence";
 import { assistanceSchedule, latestRatings, pruneAssistance, quietKinds } from "./assistance-policy";
 import {
   type AssistanceModel,
@@ -197,10 +197,9 @@ export class Assistance {
       const text = texts.get(signal.messageId);
       return text ? [{ signal, text: text.slice(0, 1800) }] : [];
     });
-    const updates = inputs.filter(({ text }) => eventMention(text) || supersedes(text) || timedLanguage(text));
     const invalidates =
-      updates.length && saved.offers.some((offer) => offer.kind === "conflict")
-        ? chatEvidence(updates, this.events(memberId, id, saved), state.settings.timezone, this.host.now(), new Set())
+      inputs.length && saved.offers.some((offer) => offer.kind === "conflict")
+        ? chatEvidence(inputs, this.events(memberId, id, saved), state.settings.timezone, this.host.now(), new Set())
             .invalidates
         : null;
     for (const offer of saved.offers) {

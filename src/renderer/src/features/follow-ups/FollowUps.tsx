@@ -40,6 +40,11 @@ interface Entry {
   applied: number;
 }
 
+export interface FollowUpSearch {
+  open: (anchor?: AppTextKey) => void;
+  hasAssistance: boolean;
+}
+
 export function createFollowUps(source: FollowUpsSource) {
   const { t, errorMessage } = useText();
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -374,5 +379,8 @@ export function createFollowUps(source: FollowUpsSource) {
     openMessage,
   };
   const settings = createMemo(() => (available() ? controls : undefined));
-  return { settings, openAlert, notice, action: () => (available() ? open : undefined) };
+  const search = createMemo<FollowUpSearch | undefined>(() =>
+    available() ? { open, hasAssistance: groups().some((group) => group.hasAssistance) } : undefined,
+  );
+  return { settings, openAlert, notice, search };
 }

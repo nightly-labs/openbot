@@ -11,15 +11,21 @@ function digits(quote: string) {
   });
 }
 
+const clockPattern =
+  /(?<!\d)(?:(上午|早上|午前|오전|下午|晚上|午後|오후)\s*)?([01]?\d|2[0-3])(?:[:h]([0-5]\d)|([時时点點시])(?!間|间|간)(?:\s*([0-5]?\d)[分분]?|半| 반)?)?(?:\s*([ap]\.?m\.?|[صم](?!\p{L})))?(?!\d)/gu;
+
+export function withoutClockTime(quote: string) {
+  return digits(quote)
+    .toLowerCase()
+    .replace(clockPattern, (value) => (/^\d+$/u.test(value) ? value : ""))
+    .trim();
+}
+
 export function clockTime(quote: string): string | null {
   const time = digits(quote);
   if (/\b(?:UTC|GMT|[PMCE][DS]T|CEST|CET|BST|IST|JST|PT|ET)\b|\dZ\b|[A-Za-z]+\/[A-Za-z_]+/.test(time)) return null;
   let found: string | null = null;
-  for (const match of time
-    .toLowerCase()
-    .matchAll(
-      /(?<!\d)(?:(上午|早上|午前|오전|下午|晚上|午後|오후)\s*)?([01]?\d|2[0-3])(?:[:h]([0-5]\d)|([時时点點시])(?!間|间|간)(?:\s*([0-5]?\d)[分분]?|半| 반)?)?(?:\s*([ap]\.?m\.?|[صم](?!\p{L})))?(?!\d)/gu,
-    )) {
+  for (const match of time.toLowerCase().matchAll(clockPattern)) {
     const [, before, hours, minutes, marker, localMinutes, after] = match;
     if (before && after) return null;
     const hour = Number(hours);

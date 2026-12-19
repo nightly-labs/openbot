@@ -160,7 +160,7 @@ export const messages = {
   "followUps.modelPause": "Sélectionnez à nouveau l’agent et le modèle pour reprendre les vérifications.",
   "followUps.reviewFailed": "Le modèle n’a pas pu terminer cette vérification.",
   "followUps.conflict": "Conflit d’horaires",
-  "followUps.conflictTiming": "Ton rendez-vous commence à {meeting}. Tu arrives à {arrival}.",
+  "followUps.conflictTiming": "Votre rendez-vous commence à {meeting}. Vous arrivez à {arrival}.",
   "followUps.conflictRequest": "J’arrive à {arrival}. On peut se voir après ?",
   "followUps.unblocked": "Vous pouvez continuer",
   "followUps.later": "Plus tard",

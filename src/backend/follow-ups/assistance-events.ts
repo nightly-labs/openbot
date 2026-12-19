@@ -1,7 +1,14 @@
 import { followUpInstant, followUpLocalDate } from "@openbot/team-client/follow-ups";
 import { otherLanguage, scheduleLanguage } from "./assistance-language";
 import type { Fact } from "./assistance-store";
-import { calendarDayWord, clockMatches, clockTime, outerDay, statedDayWithinSevenDays } from "./date-evidence";
+import {
+  calendarDayWord,
+  clockMatches,
+  clockTime,
+  outerDay,
+  statedDayWithinSevenDays,
+  withoutClockTime,
+} from "./date-evidence";
 import { HOUR, MINUTE } from "./policy";
 
 export type EventEvidence = { fact: Fact; text: string };
@@ -48,7 +55,7 @@ const unchanged =
 export function uncertainSchedule(text: string) {
   return (
     tentative.test(text) ||
-    /(?<!\p{L})(?:mi (?:herman[ao]|amig[ao]|compañer[ao]|jef[ae])|m(?:on|a) (?:sœur|soeur|frère|amie?|collègue|chef)|mein[e]? (?:bruder|schwester|freund(?:in)?|kolleg\p{L}+)|m(?:io|ia) (?:fratello|sorella|amico|amica)|mijn (?:zus|broer|vriend|collega)|m(?:eu|inha) (?:irmão|irmã|amigo|amiga|colega))(?!\p{L})/iu.test(
+    /(?<!\p{L})(?<!\b(?:con|avec|mit|met|com)\s)(?:mi (?:herman[ao]|amig[ao]|compañer[ao]|jef[ae])|m(?:on|a) (?:sœur|soeur|frère|amie?|collègue|chef)|mein[e]? (?:bruder|schwester|freund(?:in)?|kolleg\p{L}+)|m(?:io|ia) (?:fratello|sorella|amico|amica)|mijn (?:zus|broer|vriend|collega)|m(?:eu|inha) (?:irmão|irmã|amigo|amiga|colega))(?!\p{L})/iu.test(
       text,
     ) ||
     /^(?:my|our) (?:friend|colleague|coworker|brother|sister|partner|client|manager|guest)\b/iu.test(text) ||
@@ -88,7 +95,9 @@ export function timedLanguage(text: string) {
 }
 
 export function eventDenial(text: string) {
-  return deniedEvent.test(text) || negativePlan.test(text);
+  if (deniedEvent.test(text)) return true;
+  if (!negativePlan.test(text)) return false;
+  return !eventMention(text) || text.split(/[,，،;；؛]/u).some((part) => eventMention(part) && negativePlan.test(part));
 }
 
 const joinedPlans =
@@ -203,18 +212,17 @@ function meetingWith(text: string) {
   return name;
 }
 
-function sameEvent(left: string, right: string, person: string | null) {
-  if (!eventMention(left) && !eventMention(right)) {
-    const withoutTime = (text: string) => text.replace(/\p{Nd}{1,2}:\p{Nd}{2}/gu, "").trim();
-    return withoutTime(left) === withoutTime(right);
-  }
+function sameEvent(left: string, right: string, person: string | null, explicit: boolean) {
+  if (!eventMention(left) && !eventMention(right)) return withoutClockTime(left) === withoutClockTime(right);
   if ((arrival.test(left) || travelChange(left)) && arrival.test(right)) {
     const mode = (text: string) => text.match(/\b(?:train|flight|bus|ferry)\b/iu)?.[0].toLowerCase();
     const a = mode(left);
     const b = mode(right);
     return !a || !b || a === b;
   }
-  return meeting.test(left) && meeting.test(right) && (!person || person === meetingWith(right));
+  if (!meeting.test(left) || !meeting.test(right)) return false;
+  if (person) return person === meetingWith(right);
+  return explicit || withoutClockTime(left) === withoutClockTime(right);
 }
 
 export function matchEvent(
@@ -233,7 +241,7 @@ export function matchEvent(
     return previous && { previous, duplicate: previous.fact.localTime.endsWith(move.time) };
   }
   const person = meetingWith(text);
-  const related = facts.filter((item) => sameEvent(text, item.text, person));
+  const related = facts.filter((item) => sameEvent(text, item.text, person, change || withdrawn));
   if (!related.length) return;
   const day =
     event?.fact.localTime.slice(0, 10) ?? statedDayWithinSevenDays(text, followUpLocalDate(at, zone).slice(0, 10));

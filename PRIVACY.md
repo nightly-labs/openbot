@@ -1365,9 +1365,10 @@ There is no default daily token limit. You can set a spending limit. The server 
 before each request. The final charge can be higher. A server owner can also set a shared limit
 and see total costs for that provider account on that server.
 
-The server checks changes to your selected sources. It can compare times in two of your messages.
+The server checks changes to your selected sources. It can compare two plans in one or two messages.
 For a possible conflict, the model provider can receive both redacted statements, the local times
-and the time difference.
+and the time difference. The server identifies the language on the host. It can ask the model
+to use that language in the same request.
 If you assign a mailbox to the same agent, it can compare an incoming reply with a plan from chat.
 It can check the sender address against an earlier recipient in Sent. The model provider can receive
 redacted excerpts of both the message and the plan. A second request can include a longer excerpt
@@ -1393,7 +1394,8 @@ Choose topics in Settings > Proactivity. When you turn a topic off, its saved it
 the server until they expire or you delete them.
 They stay out of the list, alerts and review prompts. The model still checks new messages for
 the topics that remain on. Turning off Replies also pauses email and GitHub checks and discards
-pending email reviews. It keeps your source choices. You can remove a source in Proactivity data.
+pending email reviews. It keeps your source choices. On desktop and web, open Sources and select
+Edit next to the server to remove a source. On a phone, open Proactivity data.
 
 OpenBot can use a later message to change or close a reminder from the same chat.
 When you return to a plan, the server can match your message to a reminder from that chat.
@@ -1446,8 +1448,10 @@ before it shows the result. A change to the mail invalidates the result.
 To let you undo an automatic change or reopen a task, the server can keep one previous version,
 including its draft. The next change replaces or removes that version. It expires with the item.
 Your device can receive the earlier message ID, time and quote. It does not get the earlier draft
-unless you restore that version. Your device combines lists when you open Proactivity data or a private
-alert. To review sources and delete saved follow-ups, go to Settings > Proactivity > Proactivity data.
+unless you restore that version. On desktop and web, your device reads the lists from your servers
+when you open Follow-ups, Primary agent, Sources or a private alert. To delete saved follow-ups,
+go to Settings > Proactivity > Sources and select Edit next to the server. On a phone, go to
+Settings > Proactivity > Proactivity data.
 A Proactivity alert has no source text or draft.
 Other members do not get your list. A person with access to the server's database can read its data.
 OpenBot removes completed and dismissed items after 30 days. It can remove them earlier when the list

@@ -281,7 +281,7 @@ function PrimaryForm(props: ServerControls & Pick<PanelProps, "selectMount"> & {
   const selected = () => options().find((entry) => entry.selection === selection()) ?? off();
   const showModel = () => details() || settings().selection !== props.snapshot.settings.selection;
   const agentTitle = () => (props.multipleServers ? props.group.name : t("followUps.agent"));
-  const paused = () => !props.preferences.enabled || props.group.snapshot?.included === false;
+  const paused = () => !props.preferences.enabled || props.group.snapshot?.settings.enabled === false;
   const contactHint = () => {
     if (paused()) return t("followUps.paused");
     if (!props.preferences.alerts) return t("followUps.silent");
@@ -300,6 +300,7 @@ function PrimaryForm(props: ServerControls & Pick<PanelProps, "selectMount"> & {
   );
   const locked = () => props.pending || stale() || accountEditing();
   const busy = () => props.pending || !!draft();
+  const resetDisabled = () => busy() || accountEditing();
   const contactDisabled = () => locked() || paused() || !props.preferences.alerts || (!draft() && !command());
   const saveDisabled = () => locked() || !command();
   const status = createMemo(() =>
@@ -518,7 +519,7 @@ function PrimaryForm(props: ServerControls & Pick<PanelProps, "selectMount"> & {
           <Button
             size="sm"
             variant="outline"
-            disabled={busy() || accountEditing()}
+            disabled={resetDisabled()}
             onClick={() => void change({ kind: "reset", revision: props.snapshot.revision })}
           >
             {t("followUps.restore")}

@@ -9,6 +9,7 @@ import { usePlatform } from "../../platform";
 import { useAuth } from "../account/account-context";
 import { useConnectors } from "../connectors/connectors-context";
 import { canManageStorage, serverHasBackgroundProcesses } from "../files/storage-usage";
+import type { FollowUpSearch } from "../follow-ups/FollowUps";
 import type { ServerSettingsSection } from "../servers/ServerSettingsModal";
 import {
   activeServerHasProviderSettings,
@@ -119,7 +120,7 @@ function rankRows(query: string, rows: ReadonlyArray<SearchRow>, text: (key: App
     .map((entry) => entry.row);
 }
 
-export function SettingsPage(props: { kind: SettingsKind; onFollowUps: ((anchor?: AppTextKey) => void) | undefined }) {
+export function SettingsPage(props: { kind: SettingsKind; followUps: FollowUpSearch | undefined }) {
   const i18n = useI18n();
   const windowPage = useWindowPage();
   const settings = useSettings();
@@ -137,13 +138,15 @@ export function SettingsPage(props: { kind: SettingsKind; onFollowUps: ((anchor?
     settingsTabShown(tab, {
       platform: platform.appInfo()?.platform,
       chatWindow: platform.secondaryWindow,
-      proactivity: props.onFollowUps !== undefined,
+      proactivity: props.followUps !== undefined,
     });
   const searchRows = (): SearchRow[] => {
     const server = activeServer();
     const personal = SEARCH_ROWS.filter(
       (row) =>
-        tabShown(row.tab) && settingsRowShown(row, platform.appInfo()?.platform, platform.appInfo()?.meetEnabled),
+        tabShown(row.tab) &&
+        (row.anchor !== "followUps.primary" || props.followUps?.hasAssistance) &&
+        settingsRowShown(row, platform.appInfo()?.platform, platform.appInfo()?.meetEnabled),
     );
     if (!server) return personal;
     return [
@@ -194,7 +197,7 @@ export function SettingsPage(props: { kind: SettingsKind; onFollowUps: ((anchor?
     }
     settings.openAppSettings(null, undefined);
     flush();
-    if (row.tab === "proactivity") props.onFollowUps?.(row.anchor);
+    if (row.tab === "proactivity") props.followUps?.open(row.anchor);
     else settings.openAppSettings(null, row.tab);
     flush();
     if (!content) return;

@@ -23,7 +23,7 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<typeof meta>;
-type Example = "empty" | "busy" | "offline" | "many";
+type Example = "empty" | "busy" | "offline" | "many" | "limited";
 
 function example(scenario: Example): MockOpenBotOptions {
   const now = new Date();
@@ -34,20 +34,22 @@ function example(scenario: Example): MockOpenBotOptions {
     date.setHours(hour, 0, 0, 0);
     return date.toISOString();
   };
-  const servers: ServerSummary[] = STORY_SERVERS.filter(
-    (server) => scenario === "offline" || server.state === "online",
+  const limited = scenario === "limited";
+  const servers: ServerSummary[] = STORY_SERVERS.filter((server) =>
+    limited ? server.id === "team" : scenario === "offline" || server.state === "online",
   ).map((server) =>
     server.kind === "local"
       ? server
       : {
           ...server,
+          active: limited || server.active,
           compatibility: {
             localAppVersion: "0.2.1",
             hostAppVersion: "0.2.1",
             localProtocol: { minimum: 10, maximum: 10 },
             hostProtocol: { minimum: 10, maximum: 10 },
             negotiatedProtocol: 10,
-            capabilities: [FOLLOW_UPS_CAPABILITY, ASSISTANCE_CAPABILITY],
+            capabilities: limited ? [FOLLOW_UPS_CAPABILITY] : [FOLLOW_UPS_CAPABILITY, ASSISTANCE_CAPABILITY],
           },
         },
   );
@@ -165,6 +167,8 @@ function example(scenario: Example): MockOpenBotOptions {
         status: "completed",
       }));
   }
+  const teamSnapshot = snapshot(team);
+  if (limited) teamSnapshot.settings = { ...teamSnapshot.settings, enabled: false, agentIds: [] };
   return {
     servers,
     snapshots,
@@ -217,7 +221,7 @@ function example(scenario: Example): MockOpenBotOptions {
         : {},
     followUps: {
       local: { snapshot: snapshot(local) },
-      team: { snapshot: snapshot(team), previous: [earlier] },
+      team: { snapshot: teamSnapshot, previous: [earlier] },
     },
   };
 }
@@ -277,3 +281,4 @@ export const MultipleServers: Story = { render: () => <ProactivityPage scenario=
 export const PrivateNotice: Story = { render: () => <ProactivityPage scenario="busy" notice /> };
 export const ManyServers: Story = { render: () => <ProactivityPage scenario="many" /> };
 export const OfflineServer: Story = { render: () => <ProactivityPage scenario="offline" /> };
+export const PausedServer: Story = { render: () => <ProactivityPage scenario="limited" /> };

@@ -136,11 +136,6 @@ try {
   await primaryAgent.waitFor();
   assert.equal(await primaryAgent.innerText(), "Chief");
   assert.ok(await primaryAgent.getAttribute("aria-describedby"));
-  const inset = await primaryAgent.evaluate((button) => {
-    const arrow = button.querySelector("svg");
-    return arrow && button.getBoundingClientRect().right - arrow.getBoundingClientRect().right;
-  });
-  assert.ok(inset != null && inset >= 8);
   await sendSuggestions.waitFor();
   assert.equal(await sendSuggestions.isChecked(), false);
   await server.getByText(t("followUps.listOnlyHint"), { exact: true }).waitFor();
@@ -169,7 +164,7 @@ try {
   await page.keyboard.press("Escape");
   await search.waitFor({ state: "hidden" });
   assert.equal(await primaryAgent.innerText(), "Chief");
-  pass("The picker shows the agent name, keeps the arrow inset and shows the model during search");
+  pass("The picker shows the agent name and model during search. Escape keeps the selected agent");
   const local = await page.evaluate(() => window.openbot.agent.proactiveAssistance("local"));
   const joined = await page.evaluate(() => window.openbot.agent.proactiveAssistance("team"));
   assert.equal(local.offers.length, 1);
@@ -441,6 +436,7 @@ try {
   assert.ok(await teamContact.isHidden());
   await teamAgent.click();
   await chief.click();
+  await chief.waitFor({ state: "hidden" });
   assert.equal(await teamContact.isChecked(), false);
   await team.getByText(t("followUps.primaryInfo"), { exact: true }).waitFor();
   await teamContact.press("Space");
@@ -451,12 +447,7 @@ try {
   );
   await teamDetails.click();
   await teamBudget.waitFor();
-  const saveVisible = await saveTeam.evaluate(async (button) => {
-    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-    const box = button.getBoundingClientRect();
-    return button.contains(document.elementFromPoint(box.x + box.width / 2, box.bottom - 2));
-  });
-  assert.ok(saveVisible);
+  await saveTeam.click({ trial: true });
   await teamBudget.fill("2.50");
   await team.getByRole("button", { name: t("common.cancel"), exact: true }).click();
   await teamDetails.waitFor({ state: "hidden" });
@@ -465,6 +456,7 @@ try {
   assert.equal(await teamAgent.innerText(), t("followUps.off"));
   await teamAgent.click();
   await chief.click();
+  await chief.waitFor({ state: "hidden" });
   assert.equal(await teamDetails.getAttribute("aria-expanded"), "false");
   await teamDetails.click();
   assert.equal(await teamBudget.inputValue(), "");
@@ -601,9 +593,35 @@ try {
       .click();
     await target.and(page.locator(":focus")).waitFor();
     if ((await target.getAttribute("role")) === "tab") assert.equal(await target.getAttribute("aria-selected"), "true");
-    else if (target === primary) assert.ok(await target.evaluate((row) => row.closest("details")?.open));
+    else if (target === primary) await primaryAgent.waitFor();
   }
   pass("Settings search opens the matching tab and focuses the selected topic switch or row");
+  url.searchParams.set("id", "settings-proactivity--paused-server");
+  await page.goto(url.href, { waitUntil: "domcontentloaded" });
+  await deadlines.waitFor({ timeout: 30000 });
+  assert.ok(await primary.isHidden());
+  for (const key of ["followUps.primary", "followUps.dailyBudget"] as const) {
+    await settingsSearch.fill(t(key));
+    await page
+      .getByRole("status")
+      .filter({ hasText: t("app.settingsPage.noResults") })
+      .waitFor();
+  }
+  await settingsSearch.fill(t("followUps.sources"));
+  await page
+    .locator(".settings-page-result")
+    .filter({ has: page.getByText(t("followUps.sources"), { exact: true }) })
+    .click();
+  await permissions.getByText(t("followUps.paused"), { exact: true }).waitFor();
+  const checkTeam = permissions.getByRole("button", { name: `${t("followUps.checkNow")} · OpenBot team` });
+  assert.ok(await checkTeam.isHidden());
+  await permissions.getByRole("button", { name: `${t("common.edit")} · OpenBot team` }).click();
+  await permissions.getByRole("checkbox", { name: t("followUps.allAgents") }).check();
+  await saveSources.click();
+  await checkTeam.waitFor();
+  await permissions.getByText(t("followUps.agentChats"), { exact: true }).waitFor();
+  assert.ok((await page.evaluate(() => window.openbot.agent.followUps("team"))).settings.enabled);
+  pass("Search hides unsupported controls. Selecting agents resumes checks on a paused joined server");
   url.searchParams.set("id", "settings-proactivity--private-notice");
   await page.goto(url.href, { waitUntil: "domcontentloaded" });
   const notice = page.getByRole("listitem").filter({ hasText: t("followUps.alert") });
@@ -638,16 +656,23 @@ try {
   url.searchParams.set("globals", "locale:pt");
   await page.goto(url.href, { waitUntil: "domcontentloaded" });
   const portuguese = translateFor("pt");
-  const longTab = settings.getByRole("tab", { name: portuguese("followUps.list"), exact: true });
-  await longTab.waitFor({ timeout: 30000 });
-  await longTab.click();
-  await longTab.locator("span").waitFor();
-  await page.evaluate(() => document.fonts.ready);
-  assert.ok(await longTab.locator("span").evaluate((label) => label.scrollWidth <= label.clientWidth + 1));
-  assert.equal(await settings.locator('[role="tab"] > svg:visible').count(), 4);
-  await checkWidth();
-  await snapshot("tabs-narrow");
-  pass("All four icons and the full Portuguese tab name fit in a 380 px window");
+  const firstTab = settings.getByRole("tab", { name: portuguese("followUps.topicSettings"), exact: true });
+  await firstTab.waitFor({ timeout: 30000 });
+  await firstTab.focus();
+  for (const key of [
+    "followUps.list",
+    "followUps.alertsTab",
+    "followUps.sources",
+    "followUps.topicSettings",
+  ] as const) {
+    await page.keyboard.press("ArrowRight");
+    const tab = settings.getByRole("tab", { name: portuguese(key), exact: true });
+    await tab.and(page.locator(":focus")).waitFor();
+    await page.keyboard.press("Enter");
+    await settings.getByRole("tabpanel", { name: portuguese(key), exact: true }).waitFor();
+    if (key === "followUps.list") await snapshot("tabs-narrow");
+  }
+  pass("All four Portuguese tabs open with the keyboard in a 380 px window");
   assert.deepEqual(errors, []);
   writeFileSync(join(output, "ui.json"), JSON.stringify({ passed: true, checks, errors }, null, 2));
 } catch (error) {

@@ -500,7 +500,7 @@ export function WorkspaceShell(props: {
               </Show>
             </Show>
           }
-          page={<WindowPageView onFollowUps={followUps.action()} />}
+          page={<WindowPageView followUps={followUps.search()} />}
           after={
             <>
               <WorkspaceOverlays account={props.account} followUpSettings={followUps.settings()} />
