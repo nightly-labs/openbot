@@ -101,7 +101,7 @@ export function messagingPromptText(input: MessagingPromptInput): string {
     );
   if (input.everyMessage && !input.mentioned)
     lines.push(
-      `Every message of this group reaches you, also when it does not mention you or reply to you. Answer only when the message asks you or the group for something that you can help with. When it is not for you, or needs no answer, such as people talking to each other, a greeting or thanks, answer only ${QUIET_ANSWER}: nothing is posted.`,
+      `Every message of this group reaches you, also when it does not mention you or reply to you. Answer when the message asks you or the group for something that you can help with, including a greeting or a simple question. When it is clearly not for you, such as people talking to each other or thanking someone else, answer only ${QUIET_ANSWER}: nothing is posted.`,
     );
   if (input.mentioned) lines.push(`This message mentions you: answer it. Do not answer ${QUIET_ANSWER}.`);
   lines.push("--- message ---", input.text || "(The message has no text.)");
