@@ -17,7 +17,6 @@ import { scheduleOnRN } from "react-native-worklets";
 import { perfMarks } from "@/features/screen-metrics/perf-marks";
 import { clearChartTooltips } from "@/shared/components/chart-view";
 import { useReducedMotion } from "@/shared/lib/motion";
-import { isAndroid } from "@/shared/lib/platform";
 import { chatContentIsVisible } from "../model/chat-layout";
 
 export const CHAT_ROW_GAP = 10;
@@ -33,8 +32,8 @@ function keyboardObstruction(dismissed: boolean, height: number, keyboardOffset:
 function afterLayout(): Promise<void> {
   return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 }
-const ANDROID_PLACE_FRAMES = 2;
-const ANDROID_PLACE_TIMEOUT_MS = 250;
+const OPEN_PLACE_FRAMES = 2;
+const OPEN_PLACE_TIMEOUT_MS = 350;
 const OPENING_FOLLOW_MS = 600;
 const LANDED_DISTANCE = 2;
 const LEAVE_END_DELAY_MS = 250;
@@ -225,6 +224,13 @@ export function useChatMotion(
     },
     [],
   );
+  useEffect(() => {
+    if (!hasRows) {
+      if (placedWithRows !== null) setPlacedWithRows(null);
+      return;
+    }
+    if (placedWithRows === false) setPlacedWithRows(null);
+  }, [hasRows, placedWithRows]);
 
   useLayoutEffect(() => {
     if (holdOpening) heldOpening.current = true;
@@ -268,7 +274,7 @@ export function useChatMotion(
     return () => clearTimeout(timer);
   }, [sendSettling, releaseSendFreeze]);
   useEffect(() => {
-    if (!isAndroid || shown.current || !hasRows || placedWithRows === true || !ready || holdOpening) return;
+    if (shown.current || !hasRows || placedWithRows === true || !ready || holdOpening) return;
     const started = Date.now();
     let measuredFrames = 0;
     let frame = requestAnimationFrame(function place() {
@@ -276,7 +282,7 @@ export function useChatMotion(
       const state = list?.getState();
       const last = state ? state.data.length - 1 : -1;
       if (state && last >= 0 && state.sizeAtIndex(last) > 0) measuredFrames += 1;
-      if (list && (measuredFrames > ANDROID_PLACE_FRAMES || Date.now() - started >= ANDROID_PLACE_TIMEOUT_MS)) {
+      if (list && (measuredFrames > OPEN_PLACE_FRAMES || Date.now() - started >= OPEN_PLACE_TIMEOUT_MS)) {
         void list.scrollToEnd({ animated: false }).then(() => setPlacedWithRows(true));
         return;
       }
