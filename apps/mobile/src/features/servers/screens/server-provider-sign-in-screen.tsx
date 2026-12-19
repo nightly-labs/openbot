@@ -419,13 +419,21 @@ export function ServerProviderSignInScreen() {
                   await applyStatus(await admin.submitCode(provider, code.trim()));
                 } catch (cause) {
                   const next = await admin.readStatus().catch(() => null);
-                  if (next) await applyStatus(next);
-                  if (next && !providerSignInWaits(next, provider) && mounted.current) {
+                  if (!next) throw cause;
+                  const ended = !providerSignInWaits(next, provider);
+                  const connected =
+                    next.providers?.find((candidate) => candidate.id === provider)?.state === "available";
+                  if (ended && connected && !reconnecting) {
+                    await applyStatus(next);
+                    return;
+                  }
+                  if (ended && mounted.current) {
                     active.current = null;
                     setSawCodeWait(false);
                     setSignIn(null);
                     setCode("");
                   }
+                  await applyStatus(next);
                   throw cause;
                 }
               }
