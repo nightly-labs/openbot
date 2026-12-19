@@ -841,6 +841,7 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
   const dragScreen = useMemo<ChatDragScreen>(
     () => ({
       items,
+      folderPins: chatOrder === "manual" ? folderPins : undefined,
       pins: [
         ...pinnedAgents.map((agent) => ({ kind: "agent" as const, id: agent.id })),
         ...pinnedChannels.map((channel) => ({ kind: "channel" as const, id: channel.id })),
@@ -873,6 +874,7 @@ export function ConnectedScreen({ variant = "screen" }: { variant?: "screen" | "
       collapsedSectionIds,
       editableLayout,
       chatOrder,
+      folderPins,
       pinCount,
       headerHeight,
       insets.bottom,

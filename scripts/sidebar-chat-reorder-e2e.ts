@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import type { SidebarLayoutAction } from "@openbot/contracts/ipc";
+import { type SidebarLayoutAction, type SidebarPin, sidebarFolderPinMove } from "@openbot/contracts/ipc";
 import { Effect } from "effect";
 import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { AgentService } from "../src/backend/agent-service";
@@ -185,6 +185,39 @@ try {
     const agent = order.find((name) => name === "Cosmo" || name === "Vanda");
     assert.ok(channel && agent);
     return drop(sectionId, channel, agent);
+  });
+
+  await step("move an agent and a channel below the last folder pin and reload the folder", async () => {
+    const agentIds = new Set(agents.listAgents().map((agent) => agent.id));
+    const chats: SidebarPin[] = [];
+    for (const id of names.keys()) {
+      await mutateLayout({ type: "move-agent", agentId: id, sectionId, beforeAgentId: null });
+      chats.push({ id, kind: agentIds.has(id) ? "agent" : "channel" });
+    }
+    const [cosmo, vanda, general, design, launch] = chats;
+    assert.ok(cosmo && vanda && general && design && launch);
+    async function dropAfterPins(pins: SidebarPin[], rest: SidebarPin[]) {
+      const first = pins[0];
+      const next = rest[0];
+      assert.ok(first && next);
+      const move = sidebarFolderPinMove(
+        sidebar.getSnapshot(),
+        { type: "move-agent", agentId: first.id, sectionId, beforeAgentId: next.id },
+        [...pins, ...rest],
+        pins,
+      );
+      assert.ok(move);
+      await mutateLayout(move);
+      const reopened = new SidebarLayoutStore(join(userData, "sidebar-layout.json"));
+      await runCauseEffect(reopened.initialize());
+      return reopened.getSnapshot().agentOrder.map((id) => names.get(id));
+    }
+
+    const twoPins = await dropAfterPins([vanda, design], [cosmo, general, launch]);
+    assert.deepEqual(twoPins, ["Cosmo", "general", "design", "Vanda", "launch"]);
+    const threePins = await dropAfterPins([general, design, launch], [cosmo, vanda]);
+    assert.deepEqual(threePins, ["Cosmo", "design", "Vanda", "launch", "general"]);
+    return { twoPins, threePins };
   });
 
   report.passed = true;
