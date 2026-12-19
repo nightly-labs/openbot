@@ -238,6 +238,7 @@ export function chatDropChange(
   layout: SidebarLayoutSnapshot | null,
   rows: readonly MobileSidebarItem[],
   folderPins: readonly SidebarPin[] | undefined,
+  naturalOrder: () => readonly string[],
 ): DropChange {
   if (target.area === "pins") {
     const next = placePin(pins, dragged.chat, target.beforeKey);
@@ -258,7 +259,8 @@ export function chatDropChange(
     sectionId: target.sectionId === SIDEBAR_UNASSIGNED_SECTION_ID ? null : target.sectionId,
     beforeAgentId: target.beforeChatId,
   };
-  const action = dragged.pinned ? move : sidebarFolderPinMove(layout, move, rows, folderPins);
-  if (action && !sameLayoutPlace(layout, moveSidebarChat(layout, action), dragged.chat.id)) change.move = action;
+  const action = dragged.pinned ? move : sidebarFolderPinMove(layout, move, rows, folderPins, naturalOrder);
+  if (action && (action !== move || !sameLayoutPlace(layout, moveSidebarChat(layout, action), dragged.chat.id)))
+    change.move = action;
   return change;
 }

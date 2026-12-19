@@ -219,7 +219,9 @@ export function createSidebarLayoutActions(deps: {
       beforeAgentId: target.placement === "before" ? target.chatId : (rest[targetIndex + 1]?.id ?? null),
     };
     return (props.chatOrder ?? "manual") === "manual"
-      ? sidebarFolderPinMove(props.layout, move, rows, props.folderPinnedItems)
+      ? sidebarFolderPinMove(props.layout, move, rows, props.folderPinnedItems, () =>
+          [...(props.channels ?? []), ...props.agents].map((chat) => chat.id),
+        )
       : move;
   }
 

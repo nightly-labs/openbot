@@ -69,6 +69,7 @@ export function sidebarFolderPinMove(
   move: Extract<SidebarLayoutAction, { type: "move-agent" }>,
   rows: readonly { id: string; kind: string }[],
   folderPins: readonly { id: string; kind: string }[] | undefined,
+  naturalOrder: () => readonly string[],
 ): typeof move | null {
   const { agentId, sectionId, beforeAgentId } = move;
   if (!folderPins?.length || !sectionId || !beforeAgentId || layout.agentAssignments[agentId] !== sectionId)
@@ -81,7 +82,8 @@ export function sidebarFolderPinMove(
   if (!previous || pinned(rows[index]) || !pinned(previous) || layout.agentAssignments[previous.id] !== sectionId)
     return move;
   if (previous.id === agentId) return null;
-  const order = layout.agentOrder.filter((id) => id !== agentId && layout.agentAssignments[id] === sectionId);
+  const allChats = new Set([...layout.agentOrder, ...naturalOrder()]);
+  const order = [...allChats].filter((id) => id !== agentId && layout.agentAssignments[id] === sectionId);
   const lastPinIndex = order.indexOf(previous.id);
   return { ...move, beforeAgentId: lastPinIndex < 0 ? null : (order[lastPinIndex + 1] ?? null) };
 }

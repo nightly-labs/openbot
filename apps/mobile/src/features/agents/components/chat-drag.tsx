@@ -63,6 +63,7 @@ export interface ChatDragScreen {
   items: readonly MobileSidebarItem[];
   pins: readonly SidebarPin[];
   folderPins: readonly SidebarPin[] | undefined;
+  naturalOrder: () => readonly string[];
   collapsedSectionIds: ReadonlySet<string> | undefined;
   drops: ListDrops;
   canPin: boolean;
@@ -187,6 +188,7 @@ export function ChatDragProvider({ screen, children }: PropsWithChildren<{ scree
           screenRef.current.layout(),
           items,
           folderPins,
+          screenRef.current.naturalOrder,
         )
       : {};
     const useful = found !== null && (change.pins !== undefined || change.move !== undefined);

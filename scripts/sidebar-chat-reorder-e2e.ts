@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
+import { copyFile, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { type SidebarLayoutAction, type SidebarPin, sidebarFolderPinMove } from "@openbot/contracts/ipc";
@@ -163,6 +163,28 @@ try {
     return section.id;
   });
 
+  await step("keep the next unpinned chat in place before the first manual reorder", async () => {
+    const file = join(userData, "first-reorder.json");
+    await copyFile(join(userData, "sidebar-layout.json"), file);
+    const fresh = new SidebarLayoutStore(file);
+    await runCauseEffect(fresh.initialize());
+    const natural = [...agents.sidebarChatIds()];
+    const [first, second, third] = natural;
+    assert.ok(first && second && third);
+    const pins = [first, second].map((id) => ({ kind: "channel" as const, id }));
+    const move = sidebarFolderPinMove(
+      fresh.getSnapshot(),
+      { type: "move-agent", agentId: first, sectionId, beforeAgentId: third },
+      [...pins, { kind: "channel", id: third }],
+      pins,
+      () => natural,
+    );
+    assert.ok(move);
+    const { agentOrder: saved } = await runCauseEffect(fresh.mutate(move, agents.sidebarChatIds()));
+    assert.deepEqual(saved, [second, first, ...natural.slice(2)]);
+    return saved.map((id) => names.get(id));
+  });
+
   await step("drop a channel above another channel", async () => {
     const order = shown(sectionId);
     const last = order.findLast((name) => ["general", "design", "launch"].includes(name));
@@ -205,6 +227,7 @@ try {
         { type: "move-agent", agentId: first.id, sectionId, beforeAgentId: next.id },
         [...pins, ...rest],
         pins,
+        () => [...agents.sidebarChatIds()],
       );
       assert.ok(move);
       await mutateLayout(move);
