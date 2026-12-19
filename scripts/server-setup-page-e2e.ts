@@ -30,11 +30,13 @@ const CHALLENGE = "challenge-e2e";
 const SERVER_NAME = "OpenBot";
 
 let account: CentralAuthState = { status: "signed_out" };
+let unreadableSession = false;
 let session = false;
 const sentCodes: string[] = [];
 const verifiedCodes: string[] = [];
 const centralAuth: ServerModeOptions["centralAuth"] = {
   getState: () => structuredClone(account),
+  hasUnreadableKeyringSession: () => unreadableSession,
   requestEmailCode: (email: string) =>
     Effect.sync(() => {
       sentCodes.push(email);
@@ -56,6 +58,7 @@ const centralAuth: ServerModeOptions["centralAuth"] = {
         return structuredClone(account);
       }
       account = { status: "signed_in", user: { id: "user-e2e", email: account.email, name: null, avatarUrl: null } };
+      unreadableSession = false;
       session = true;
       setTimeout(() => void runCauseEffect(serverMode.publish()), 0);
       return structuredClone(account);
@@ -145,6 +148,7 @@ await runCauseEffect(page.listen());
 const origin = `http://127.0.0.1:${port}`;
 
 interface Checks {
+  sessionRecovery?: string;
   page?: { status: number; policy: string };
   refusals?: Record<
     "noHeader" | "crossSite" | "textPlainPost" | "logout" | "claim" | "mobileConnect" | "pathEscape" | "sourceFile",
@@ -223,10 +227,17 @@ try {
     });
     await tab.goto(`${origin}/`);
     await tab.getByRole("heading", { name: "Sign in to OpenBot" }).waitFor();
+    const recovery = tab.getByText("The original keyring may be locked or missing.", { exact: false });
+    assert.equal(await recovery.count(), 0);
+    unreadableSession = true;
+    await tab.reload();
+    await recovery.waitFor();
+    assert.equal(sentCodes.length, 0);
     await tab.getByLabel("Email").fill(EMAIL);
     await settledScreenshot(tab, join(OUT, "1-email.png"));
     await tab.getByRole("button", { name: "Send sign-in code" }).click();
     await tab.getByRole("heading", { name: "Check your inbox" }).waitFor();
+    await recovery.waitFor();
     assert.deepEqual(sentCodes, [EMAIL]);
 
     const oldChallenge = await postForm("/api/login/verify", { challenge: "old-challenge", code: CODE });
@@ -246,6 +257,8 @@ try {
     await codeInput.fill(CODE.replace("-", ""));
     await tab.getByRole("heading", { name: `${SERVER_NAME} is online` }).waitFor({ timeout: 30_000 });
     await tab.getByText(`Signed in as ${EMAIL}`).waitFor();
+    assert.equal(await recovery.count(), 0);
+    checks.sessionRecovery = "shown before sign-in and during code entry, cleared after sign-in";
     const appLink = await tab.getByRole("link", { name: "Open OpenBot" }).getAttribute("href");
     assert.equal(appLink, "https://openbot.run/app");
     await settledScreenshot(tab, join(OUT, "3-online.png"));

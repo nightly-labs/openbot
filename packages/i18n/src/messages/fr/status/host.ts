@@ -2,6 +2,8 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/host";
 
 export const messages = {
+  "status.host.sessionRecovery":
+    "OpenBot ne peut pas lire la session enregistrée. Le trousseau de clés d’origine est peut-être verrouillé ou manquant. Rétablissez son accès et redémarrez le serveur avant de vous reconnecter ou de réinitialiser le coffre-fort.",
   "status.host.registered": "Cet OpenBot est enregistré pour l’accès WebRTC.",
   "status.host.keyRotated": "Clé du serveur changée. Les appareils associés restent associés.",
   "status.host.identityUpdated": "Identité du serveur mise à jour.",

@@ -2,6 +2,8 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/host";
 
 export const messages = {
+  "status.host.sessionRecovery":
+    "OpenBot이 저장된 세션을 읽을 수 없습니다. 기존 키링이 잠겨 있거나 없을 수 있습니다. 다시 로그인하거나 보관함을 초기화하기 전에 기존 키링에 다시 액세스할 수 있도록 설정하고 서버를 재시작하세요.",
   "status.host.registered": "이 OpenBot을 WebRTC 접속용으로 등록했어요.",
   "status.host.keyRotated": "서버 키가 바뀌었어요. 페어링된 기기는 그대로 유지돼요.",
   "status.host.identityUpdated": "서버 ID를 업데이트했어요.",

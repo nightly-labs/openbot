@@ -31,12 +31,18 @@ interface ServerView {
 interface SetupState {
   login: CentralAuthState;
   server: ServerView | null;
+  keyringRecovery: boolean;
 }
 
 export function ServerSetupScreen() {
   const { t, sourceText } = useText();
   const variant: AppVariant = import.meta.env.DEV ? "dev" : "production";
-  const [state, setState] = createStore<SetupState>({ login: { status: "loading" }, server: null });
+  const [state, setState] = createStore<SetupState>({
+    login: { status: "loading" },
+    server: null,
+    keyringRecovery: false,
+  });
+  const recoveryMessage = () => (state.keyringRecovery ? t("status.host.sessionRecovery") : undefined);
   let pollTimer: number | undefined;
 
   onCleanup(() => window.clearTimeout(pollTimer));
@@ -99,6 +105,7 @@ export function ServerSetupScreen() {
       };
       setState((draft) => {
         draft.server = server;
+        draft.keyringRecovery = false;
       });
       if (!server.online) poll();
       return;
@@ -114,6 +121,7 @@ export function ServerSetupScreen() {
     const keepChallenge = !issue && !loading && state.login.status === "code_sent";
     setState((draft) => {
       draft.server = null;
+      draft.keyringRecovery = text(answer, "account_reason") === "keyring_changed";
       if (issue) draft.login = { status: "error", issue };
       else if (loading) draft.login = { status: "loading" };
       else if (!keepChallenge) draft.login = { status: "signed_out" };
@@ -179,6 +187,7 @@ export function ServerSetupScreen() {
         <AccountLogin
           variant={variant}
           state={state.login}
+          recoveryMessage={recoveryMessage()}
           onRetry={async () => showStatus(await setupRetry())}
           onRequestEmailCode={requestEmailCode}
           onVerifyEmailCode={verifyEmailCode}

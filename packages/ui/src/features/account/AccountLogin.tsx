@@ -26,6 +26,7 @@ interface AccountLoginProps {
   embedHumanCheck?: boolean;
   consent?: JSX.Element;
   notice?: JSX.Element;
+  recoveryMessage?: string | undefined;
   language?: TranslatedLocale;
   onChangeLanguage?: () => void;
   inviteField?: boolean;
@@ -546,7 +547,7 @@ export function AccountLogin(props: AccountLoginProps) {
                       ? sourceText(currentIssue()?.message ?? t("account.login.unavailableDescription"))
                       : keyringChanged()
                         ? t("account.login.keyringChangedDescription")
-                        : t("account.login.signInDescription")
+                        : (props.recoveryMessage ?? t("account.login.signInDescription"))
                 }
               >
                 {verified() ? (
@@ -561,6 +562,14 @@ export function AccountLogin(props: AccountLoginProps) {
               </Show>
             </Show>
           </p>
+
+          <Show when={(challenge() || unavailable()) && props.recoveryMessage}>
+            {(message) => (
+              <p class="account-login-description" role="status">
+                {message()}
+              </p>
+            )}
+          </Show>
 
           <Show when={connecting()}>
             <div class="account-login-loader" role="status" aria-live="polite">

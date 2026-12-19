@@ -2,6 +2,8 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/host";
 
 export const messages = {
+  "status.host.sessionRecovery":
+    "OpenBot kan de opgeslagen sessie niet lezen. De oorspronkelijke sleutelbos is mogelijk vergrendeld of ontbreekt. Herstel de toegang en start de server opnieuw voordat je je opnieuw aanmeldt of de Kluis opnieuw instelt.",
   "status.host.registered": "Deze OpenBot is geregistreerd voor WebRTC-toegang.",
   "status.host.keyRotated": "Serversleutel gewijzigd. Gekoppelde apparaten blijven gekoppeld.",
   "status.host.identityUpdated": "Serveridentiteit bijgewerkt.",

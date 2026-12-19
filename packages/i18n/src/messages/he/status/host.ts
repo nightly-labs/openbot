@@ -2,6 +2,8 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/host";
 
 export const messages = {
+  "status.host.sessionRecovery":
+    "אין אפשרות לקרוא את ההפעלה השמורה ב־OpenBot. ייתכן שצרור המפתחות המקורי נעול או חסר. יש לשחזר את הגישה אליו ולהפעיל מחדש את השרת לפני כניסה חוזרת או איפוס הכספת.",
   "status.host.registered": "ה-OpenBot הזה נרשם לגישת WebRTC.",
   "status.host.keyRotated": "מפתח השרת השתנה. המכשירים המותאמים נשארים מותאמים.",
   "status.host.identityUpdated": "זהות השרת עודכנה.",

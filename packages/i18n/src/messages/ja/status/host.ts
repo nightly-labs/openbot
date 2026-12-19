@@ -2,6 +2,8 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/host";
 
 export const messages = {
+  "status.host.sessionRecovery":
+    "OpenBot は保存されたセッションを読み取れません。元のキーリングがロックされているか、見つからない可能性があります。再ログインや保管庫のリセットの前に、元のキーリングにアクセスできるようにして、サーバーを再起動してください。",
   "status.host.registered": "この OpenBot を WebRTC アクセス用に登録しました。",
   "status.host.keyRotated": "サーバーキーを変更しました。ペアリング済みのデバイスはそのままです。",
   "status.host.identityUpdated": "サーバーの ID を更新しました。",

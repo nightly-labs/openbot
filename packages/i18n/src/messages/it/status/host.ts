@@ -2,6 +2,8 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/host";
 
 export const messages = {
+  "status.host.sessionRecovery":
+    "OpenBot non riesce a leggere la sessione salvata. Il portachiavi originale potrebbe essere bloccato o mancante. Ripristina l’accesso e riavvia il server prima di accedere di nuovo o reimpostare la cassaforte.",
   "status.host.registered": "Questo OpenBot è stato registrato per l’accesso WebRTC.",
   "status.host.keyRotated": "Chiave del server cambiata. I dispositivi associati restano associati.",
   "status.host.identityUpdated": "L’identità del server è stata aggiornata.",

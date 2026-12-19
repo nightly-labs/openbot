@@ -2,6 +2,8 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/host";
 
 export const messages = {
+  "status.host.sessionRecovery":
+    "OpenBot 无法读取已保存的会话。原来的密钥环可能已锁定或丢失。请先恢复对原密钥环的访问并重启服务器，再重新登录或重置保险库。",
   "status.host.registered": "已为此 OpenBot 注册 WebRTC 访问。",
   "status.host.keyRotated": "服务器密钥已更换。已配对的设备仍保持配对。",
   "status.host.identityUpdated": "服务器标识已更新。",

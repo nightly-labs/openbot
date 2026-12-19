@@ -343,6 +343,42 @@ interface Case {
 
 const cases: Case[] = [
   {
+    name: "status from an older server without a recovery reason",
+    args: ["status"],
+    replies: [{ status: 200, lines: statusLines({}) }],
+    exitCode: 0,
+    stdout: ["Account: signed out. Sign in with: openbot login"],
+  },
+  {
+    name: "status with an unreadable saved session",
+    args: ["status"],
+    replies: [
+      {
+        status: 200,
+        lines: statusLines({ account_reason: "keyring_changed", account_recovery: `Check the keyring.${ESC}[2J` }),
+      },
+    ],
+    exitCode: 0,
+    stdout: ["Account: signed out. Check the keyring.?[2J"],
+    absent: ["Sign in with: openbot login"],
+  },
+  {
+    name: "a claim still works without a prompt after a session decrypt failure",
+    args: ["login", "--claim"],
+    stdin: "claim-e2e\n",
+    replies: [
+      {
+        status: 200,
+        lines: statusLines({ account_reason: "keyring_changed", account_recovery: "Check the keyring." }),
+      },
+      { status: 200, lines: { email: "owner@example.com" } },
+      { status: 200, lines: statusLines({ account: "signed_in", email: "owner@example.com" }) },
+    ],
+    exitCode: 0,
+    stderr: ["Check the keyring."],
+    stdout: ["Account: owner@example.com"],
+  },
+  {
     name: "status with valid memory values",
     args: ["status"],
     replies: [{ status: 200, lines: statusLines({}) }],

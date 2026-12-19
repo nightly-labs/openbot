@@ -2,6 +2,8 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/host";
 
 export const messages = {
+  "status.host.sessionRecovery":
+    "O OpenBot não consegue ler a sessão salva. O chaveiro original pode estar bloqueado ou ausente. Restaure o acesso a ele e reinicie o servidor antes de entrar novamente ou redefinir o Cofre.",
   "status.host.registered": "Este OpenBot foi cadastrado para acesso via WebRTC.",
   "status.host.keyRotated": "Chave do servidor alterada. Os dispositivos pareados continuam pareados.",
   "status.host.identityUpdated": "A identidade do servidor foi atualizada.",

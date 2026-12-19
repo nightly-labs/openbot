@@ -2,6 +2,8 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/host";
 
 export const messages = {
+  "status.host.sessionRecovery":
+    "OpenBot kann die gespeicherte Sitzung nicht lesen. Der ursprüngliche Schlüsselbund ist möglicherweise gesperrt oder fehlt. Stelle den Zugriff wieder her und starte den Server neu, bevor du dich erneut anmeldest oder den Tresor zurücksetzt.",
   "status.host.registered": "Dieser OpenBot wurde für den WebRTC-Zugriff registriert.",
   "status.host.keyRotated": "Serverschlüssel geändert. Gekoppelte Geräte bleiben gekoppelt.",
   "status.host.identityUpdated": "Serveridentität aktualisiert.",

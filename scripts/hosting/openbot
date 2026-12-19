@@ -250,6 +250,17 @@ check_answer() {
   return 1
 }
 
+show_session_recovery() {
+  local recovery
+  [ "$(value account_reason)" = keyring_changed ] || return 1
+  recovery=$(text_value account_recovery)
+  [ -n "$recovery" ] || return 1
+  printf '%s\n' "$recovery"
+  if [ -r "$INSTALL/hosted/mode" ] && [ "$(<"$INSTALL/hosted/mode")" = self ]; then
+    printf '  %s\n' /srv/openbot-hosted/keyrings /srv/openbot-keyring
+  fi
+}
+
 show_status() {
   local account server name message staged limit available turns
   account=$(text_value account)
@@ -259,11 +270,17 @@ show_status() {
   echo "OpenBot $(text_value version)"
   case $account in
     signed_in) echo "Account: $(text_value email)" ;;
-    signed_out) echo "Account: signed out. Sign in with: openbot login" ;;
+    signed_out)
+      printf 'Account: signed out. '
+      show_session_recovery || echo "Sign in with: openbot login"
+      ;;
     code_sent) echo "Account: waiting for a sign-in code. Run: openbot login" ;;
     error) echo "Account: the account server does not answer. $(text_value account_message)" ;;
     *) echo "Account: $account" ;;
   esac
+  if [ "$account" != signed_out ] && [ "$account" != signed_in ]; then
+    show_session_recovery || true
+  fi
   if [ -n "$name" ]; then echo "Server: $name ($server)"; else echo "Server: $server"; fi
   case $server in error | unconfigured) if [ -n "$message" ]; then echo "  $message"; fi ;; esac
   if [ -n "$(value memory_limit)" ]; then
@@ -309,6 +326,7 @@ login_command() {
     show_status
     return 0
   fi
+  show_session_recovery >&2 || true
   if [ -n "$with_claim" ]; then
     [ -z "$email" ] || fail "The claim names the account. Give no email with --claim."
     if [ -t 0 ]; then read -rsp "Claim: " claim && echo; else read -r claim || true; fi
