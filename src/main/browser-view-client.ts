@@ -21,6 +21,7 @@ import {
   TEAM_BROWSER_VIEW_PAGE_COPY_CAPABILITY,
 } from "@openbot/contracts/team-protocol/browser-view-v1";
 import { sourceText } from "@openbot/i18n/source";
+import { browserViewFailureText } from "@openbot/team-client/browser-view";
 import { Deferred, Effect, Fiber } from "effect";
 import type { RemoteServerManager } from "./remote-server-manager";
 import { RemoteWorkflowError, remoteDecode } from "./remote-service-effects";
@@ -116,10 +117,9 @@ export class BrowserViewClient {
       };
       socket.addEventListener("close", (event) =>
         ended(
-          event.reason ||
-            (event.code === 1000
-              ? sourceText("error.backend.browserViewEnded")
-              : sourceText("error.backend.browserViewFailed")),
+          event.code === 1000
+            ? event.reason || sourceText("error.backend.browserViewEnded")
+            : browserViewFailureText(event.reason),
         ),
       );
       socket.addEventListener("error", () => ended(sourceText("error.backend.browserViewFailed")));
