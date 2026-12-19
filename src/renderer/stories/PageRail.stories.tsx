@@ -184,6 +184,7 @@ function RailPreview(props: {
   creditBalance?: number | undefined;
   creditWallet?: PageRailProps["creditWallet"];
   creditAgents?: boolean;
+  creditLimit?: number;
   creditAsk?: boolean;
   creditMove?: boolean;
   creditWalletName?: string | undefined;
@@ -196,6 +197,7 @@ function RailPreview(props: {
   const [current, setCurrent] = createSignal<PageRailPage | null>("agents");
   const [pinned, setPinned] = createSignal<readonly PageRailPinnablePage[]>(props.crm ? ["usage", "crm"] : ["usage"]);
   const [creditAgents, setCreditAgents] = createSignal(props.creditAgents);
+  const [creditLimit, setCreditLimit] = createSignal(props.creditLimit);
   const [creditAsk, setCreditAsk] = createSignal(props.creditAsk);
   const [hidden, setHidden] = createSignal<readonly PageRailHideableItem[]>(props.hiddenItems ?? []);
   const [paceShown, setPaceShown] = createSignal<readonly string[]>([]);
@@ -249,6 +251,8 @@ function RailPreview(props: {
           creditWallet={wallet()}
           creditAgents={creditAgents()}
           onCreditAgentsChange={creditAgents() === undefined ? undefined : setCreditAgents}
+          creditLimit={creditLimit()}
+          onCreditLimitChange={creditLimit() === undefined ? undefined : setCreditLimit}
           creditAsk={creditAsk()}
           onCreditAskChange={creditAsk() === undefined ? undefined : setCreditAsk}
           onCreditMove={props.onCreditMove ?? (props.creditMove ? fn() : undefined)}
@@ -367,6 +371,7 @@ export const CreditsAdmin: Story = {
   args: {
     creditBalance: 1250,
     creditAgents: true,
+    creditLimit: 50,
     creditAsk: true,
     creditMove: true,
     creditWalletName: "Studio server",

@@ -129,6 +129,28 @@
   text-align: start;
 }
 
+.credits-rail-limit-row {
+  cursor: default;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .credits-rail-limit-row:hover {
+    background: var(--openbot-transparent);
+  }
+}
+
+.credits-rail-limit {
+  flex: none;
+  width: calc(var(--openbot-space-8) * 2 + var(--openbot-space-6));
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.credits-rail-limit-unit {
+  color: var(--openbot-text-secondary);
+  font-size: var(--openbot-text-sm);
+}
+
 .credits-rail-move.ui-button {
   height: auto;
   justify-content: flex-start;

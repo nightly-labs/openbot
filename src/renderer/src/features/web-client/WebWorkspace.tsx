@@ -3800,6 +3800,8 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
               onCreditPrices={() => openCreditPrices(openWebLink)}
               creditAgents={creditAgents.agents()}
               onCreditAgentsChange={creditAgents.change()}
+              creditLimit={creditAgents.limit()}
+              onCreditLimitChange={creditAgents.changeLimit()}
               creditAsk={creditAgents.ask()}
               onCreditAskChange={creditAgents.changeAsk()}
               hiddenItems={layout.railHidden()}

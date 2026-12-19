@@ -38,6 +38,13 @@ export function isMediaApprovalCredits(value: unknown): value is number {
   );
 }
 
+export function mediaApprovalCreditsOfText(text: string): number | null {
+  const trimmed = text.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const credits = Number(trimmed);
+  return isMediaApprovalCredits(credits) ? credits : null;
+}
+
 export function isMediaApprovalDefaultModel(value: unknown): value is string | null {
   return value === null || isCreditMediaModelId(value);
 }

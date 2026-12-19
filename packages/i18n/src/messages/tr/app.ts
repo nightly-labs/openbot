@@ -63,6 +63,7 @@ export const messages = {
   "app.rail.creditsAgents": "Ajanlar kredi kullanabilir",
   "app.rail.creditsAsk": "Kredi gerektiğinde sor",
   "app.rail.creditsAskSaveFailed": "Kredi soruları değiştirilemedi.",
+  "app.rail.creditsLimitSaveFailed": "Kredi sınırı değiştirilemedi.",
   "app.rail.creditsHere": "Burada {amount}",
   "app.rail.creditsBalances": "Kredi bakiyeleri",
   "app.rail.creditsSearch": "Bakiye ara",

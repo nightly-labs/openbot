@@ -62,6 +62,7 @@ export const messages = {
   "app.rail.creditsAgents": "エージェントにクレジットの使用を許可",
   "app.rail.creditsAsk": "クレジットが必要なときに確認する",
   "app.rail.creditsAskSaveFailed": "クレジットの確認設定を変更できませんでした。",
+  "app.rail.creditsLimitSaveFailed": "クレジットの上限を変更できませんでした。",
   "app.rail.creditsHere": "ここ {amount}",
   "app.rail.creditsBalances": "クレジット残高",
   "app.rail.creditsSearch": "残高を検索",

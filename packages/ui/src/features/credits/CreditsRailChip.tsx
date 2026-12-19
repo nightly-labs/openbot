@@ -1,6 +1,16 @@
 import type { CreditMediaModel } from "@openbot/contracts/credit-media";
 import type { CreditTransferDirection } from "@openbot/contracts/credits";
-import { ArrowLeftRight, Button, ChevronDown, ChevronRight, CircleQuestionMark, Gift, Switch } from "@openbot/ui";
+import { mediaApprovalCreditsOfText } from "@openbot/contracts/ipc";
+import {
+  ArrowLeftRight,
+  Button,
+  ChevronDown,
+  ChevronRight,
+  CircleQuestionMark,
+  Gift,
+  Input,
+  Switch,
+} from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createSignal, createUniqueId, onSettled, Show, untrack } from "solid-js";
 import { createRailHoverCard, RailHoverCardPopover } from "../window/rail-hover-card";
@@ -18,6 +28,8 @@ export interface CreditsRailChipProps {
   current: boolean;
   agents?: boolean | undefined;
   onAgentsChange?: ((agents: boolean) => void) | undefined;
+  limit?: number | undefined;
+  onLimitChange?: ((credits: number) => void) | undefined;
   ask?: boolean | undefined;
   onAskChange?: ((ask: boolean) => void) | undefined;
   onMove?: ((direction: CreditTransferDirection) => void) | undefined;
@@ -72,6 +84,42 @@ function RailSwitch(props: { label: string; checked: boolean; onChange: (checked
   );
 }
 
+function RailLimit(props: { credits: number; onChange: (credits: number) => void }) {
+  const { t } = useText();
+  const labelId = `credits-rail-limit-${createUniqueId()}`;
+  const [draft, setDraft] = createSignal<string | null>(null);
+  const shown = () => draft() ?? String(props.credits);
+  const invalid = () => mediaApprovalCreditsOfText(shown()) === null;
+  const commit = () => {
+    const credits = mediaApprovalCreditsOfText(shown());
+    setDraft(null);
+    if (credits !== null && credits !== props.credits) props.onChange(credits);
+  };
+  return (
+    <div class="credits-rail-row credits-rail-limit-row">
+      <span id={labelId} class="credits-rail-row-label">
+        {t("server.settings.mediaApprovalCredits")}
+      </span>
+      <Input
+        size="sm"
+        type="text"
+        inputmode="numeric"
+        class="credits-rail-limit"
+        aria-labelledby={labelId}
+        invalid={invalid()}
+        value={shown()}
+        onValueChange={setDraft}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") setDraft(null);
+          if (event.key === "Enter") event.currentTarget.blur();
+        }}
+      />
+      <span class="credits-rail-limit-unit">{t("server.settings.mediaApprovalCreditsUnit")}</span>
+    </div>
+  );
+}
+
 export function CreditsRailChip(props: CreditsRailChipProps) {
   const { t, format } = useText();
   const card = createRailHoverCard();
@@ -91,6 +139,7 @@ export function CreditsRailChip(props: CreditsRailChipProps) {
   const singleBalance = () => primary().serverId === null && !hasOthers();
   const hasSettings = () =>
     (props.agents !== undefined && props.onAgentsChange) ||
+    (props.limit !== undefined && props.onLimitChange) ||
     (props.ask !== undefined && props.onAskChange) ||
     (singleBalance() && balances().move);
   const zeroHere = () => primary().balance === 0 && hasOthers();
@@ -108,6 +157,7 @@ export function CreditsRailChip(props: CreditsRailChipProps) {
     return format.number(credits, { notation: "compact", maximumFractionDigits: 1, roundingMode: "trunc" });
   };
   const agentsOff = () => props.agents === false;
+  const limit = () => props.limit ?? 0;
   const label = () => {
     if (zeroHere() && !agentsOff()) return [t("app.rail.credits"), short()].join(" · ");
     const values = { count: primary().balance, amount: exact(primary().balance) };
@@ -232,6 +282,9 @@ export function CreditsRailChip(props: CreditsRailChipProps) {
                       onChange={(agents) => onAgentsChange()(agents)}
                     />
                   )}
+                </Show>
+                <Show when={!agentsOff() && props.limit !== undefined && props.onLimitChange}>
+                  {(onLimitChange) => <RailLimit credits={limit()} onChange={(credits) => onLimitChange()(credits)} />}
                 </Show>
                 <Show when={props.ask !== undefined && props.onAskChange}>
                   {(onAskChange) => (

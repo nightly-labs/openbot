@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import { Typography } from "heroui-native";
 import { useState } from "react";
 import { useCSSVariable, useUniwind } from "uniwind";
@@ -13,7 +14,7 @@ import {
 } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { useText } from "@/shared/lib/text";
-import { BellRing, Bot, ChevronUp, SlidersHorizontal } from "@/shared/ui/icons";
+import { BellRing, Bot, ChevronUp, Coins, SlidersHorizontal } from "@/shared/ui/icons";
 
 export function CreditUseSwitches() {
   const { t } = useText();
@@ -53,7 +54,7 @@ interface CreditUseSwitchesProps {
 }
 
 function AdminCreditUseSwitches({ serverId, serverName }: CreditUseSwitchesProps) {
-  const { t } = useText();
+  const { t, format } = useText();
   const { theme } = useUniwind();
   const { loadMediaApprovalCredits, setMediaApprovalCredits } = useMobileWorkspaceActions();
   const setting = useHostSetting(
@@ -82,6 +83,18 @@ function AdminCreditUseSwitches({ serverId, serverName }: CreditUseSwitchesProps
           }}
         />
       </SettingsRow>
+      {current?.agents ? (
+        <SettingsRow
+          leading={<CreditRowIcon icon={Coins} />}
+          value={t("mobile.settings.credits.amount", {
+            count: current.credits,
+            amount: format.number(current.credits),
+          })}
+          onPress={() => router.push({ pathname: "/settings/credits-limit", params: { serverId } })}
+        >
+          <Typography.Paragraph>{t("mobile.server.settings.mediaApprovalCredits")}</Typography.Paragraph>
+        </SettingsRow>
+      ) : null}
       <SettingsRow leading={<CreditRowIcon icon={BellRing} />}>
         <CreditSwitch
           key={current ? "loaded" : "loading"}

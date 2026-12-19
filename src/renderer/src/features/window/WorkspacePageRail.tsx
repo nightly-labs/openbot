@@ -258,6 +258,8 @@ export function WorkspacePageRail(props: { hidden: boolean }) {
       onCreditPrices={() => openCreditPrices(appPort().openUrl)}
       creditAgents={creditAgents.agents()}
       onCreditAgentsChange={creditAgents.change()}
+      creditLimit={creditAgents.limit()}
+      onCreditLimitChange={creditAgents.changeLimit()}
       creditAsk={creditAgents.ask()}
       onCreditAskChange={creditAgents.changeAsk()}
       hiddenItems={layout.railHidden()}

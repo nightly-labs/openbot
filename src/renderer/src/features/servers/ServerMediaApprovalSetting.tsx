@@ -1,4 +1,4 @@
-import { isMediaApprovalCredits, type MediaApprovalCreditsUpdate } from "@openbot/contracts/ipc";
+import { type MediaApprovalCreditsUpdate, mediaApprovalCreditsOfText } from "@openbot/contracts/ipc";
 import { Input, Item, ItemActions, ItemContent, ItemDescription, ItemTitle, Switch } from "@openbot/ui";
 import { useText } from "@openbot/ui/text";
 import { createEffect, createSignal, Show, untrack } from "solid-js";
@@ -14,13 +14,6 @@ export type { HostMediaApprovalCreditsCalls } from "./media-approval-credits-sto
 
 export interface ServerMediaApprovalOptions {
   calls?: HostMediaApprovalCreditsCalls;
-}
-
-function creditsOf(text: string): number | null {
-  const trimmed = text.trim();
-  if (!/^\d+$/.test(trimmed)) return null;
-  const credits = Number(trimmed);
-  return isMediaApprovalCredits(credits) ? credits : null;
 }
 
 export function ServerMediaApprovalSetting(
@@ -59,7 +52,7 @@ export function ServerMediaApprovalSetting(
 
   function commit(): void {
     const current = settings();
-    const credits = creditsOf(shownCredits());
+    const credits = mediaApprovalCreditsOfText(shownCredits());
     setDraft(null);
     if (!current || credits === null || credits === current.credits) return;
     save("mediaApprovalCredits", { credits });
@@ -102,7 +95,7 @@ export function ServerMediaApprovalSetting(
                 inputmode="numeric"
                 class="server-settings-credits-input"
                 aria-labelledby="server-settings-media-approval-credits-label"
-                invalid={creditsOf(shownCredits()) === null}
+                invalid={mediaApprovalCreditsOfText(shownCredits()) === null}
                 disabled={props.disabled}
                 value={shownCredits()}
                 onValueChange={setDraft}

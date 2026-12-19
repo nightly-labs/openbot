@@ -68,6 +68,7 @@ export const messages = {
   "app.rail.creditsAgents": "סוכנים יכולים להשתמש בקרדיטים",
   "app.rail.creditsAsk": "לשאול כשצריך קרדיטים",
   "app.rail.creditsAskSaveFailed": "לא ניתן לשנות את השאלות על קרדיטים.",
+  "app.rail.creditsLimitSaveFailed": "לא ניתן לשנות את מגבלת הקרדיטים.",
   "app.rail.creditsHere": "{amount} כאן",
   "app.rail.creditsBalances": "יתרות קרדיטים",
   "app.rail.creditsSearch": "חיפוש ביתרות",

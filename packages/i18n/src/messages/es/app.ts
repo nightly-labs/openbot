@@ -63,6 +63,7 @@ export const messages = {
   "app.rail.creditsAgents": "Los agentes pueden usar créditos",
   "app.rail.creditsAsk": "Preguntar cuando se necesiten créditos",
   "app.rail.creditsAskSaveFailed": "No se pudieron cambiar las preguntas sobre créditos.",
+  "app.rail.creditsLimitSaveFailed": "No se pudo cambiar el límite de créditos.",
   "app.rail.creditsHere": "{amount} aquí",
   "app.rail.creditsBalances": "Saldos de créditos",
   "app.rail.creditsSearch": "Buscar saldos",
