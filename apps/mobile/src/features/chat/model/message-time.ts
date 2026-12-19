@@ -6,7 +6,7 @@ interface KeptTime {
 }
 
 const keptTimes = new Map<string, KeptTime>();
-let keptTimeZoneOffset: number | null = null;
+let keptTimeZoneKey: string | null = null;
 
 function keptTime(createdAt: string): KeptTime {
   let kept = keptTimes.get(createdAt);
@@ -26,10 +26,20 @@ export function messageTime(createdAt: string): number {
   return keptTime(createdAt).at;
 }
 
-export function messageDay(createdAt: string, timeZoneOffset: number): number {
-  if (keptTimeZoneOffset !== timeZoneOffset) {
+export interface MessageDayTimeZone {
+  id: string;
+  key: string;
+}
+
+export function messageDayTimeZone(now: Date): MessageDayTimeZone {
+  const id = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return { id, key: `${id}:${now.getTimezoneOffset()}` };
+}
+
+export function messageDay(createdAt: string, timeZoneKey: string): number {
+  if (keptTimeZoneKey !== timeZoneKey) {
     for (const kept of keptTimes.values()) kept.day = undefined;
-    keptTimeZoneOffset = timeZoneOffset;
+    keptTimeZoneKey = timeZoneKey;
   }
   const kept = keptTime(createdAt);
   if (kept.day === undefined) kept.day = Number.isNaN(kept.at) ? Number.NaN : startOfDay(new Date(kept.at));

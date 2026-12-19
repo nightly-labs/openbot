@@ -10,7 +10,7 @@ import {
   NO_CHANGED_INDEX,
   oneChangedIndex,
 } from "./chat-messages";
-import { startOfDay } from "./message-time";
+import { type MessageDayTimeZone, messageDayTimeZone, startOfDay } from "./message-time";
 
 export type ChatListRow = ChatMessage | ChatMarkerGroup;
 
@@ -56,13 +56,18 @@ function listImages(rows: readonly ChatListRow[], viewable: ChatListViewInput["v
   return rows.flatMap((row) => (row.kind === "message" ? (row.attachments ?? []).filter(viewable) : []));
 }
 
-function listDayLabels(rows: readonly ChatListRow[], input: ChatListViewInput, now: Date) {
-  return chatDayLabels(rows, input.text, { hasOlder: input.hasOlder, now });
+function listDayLabels(
+  rows: readonly ChatListRow[],
+  input: ChatListViewInput,
+  now: Date,
+  timeZone: MessageDayTimeZone,
+) {
+  return chatDayLabels(rows, input.text, { hasOlder: input.hasOlder, now, timeZone });
 }
 
-function fullView(input: ChatListViewInput, now: Date): ChatListView {
+function fullView(input: ChatListViewInput, now: Date, timeZone: MessageDayTimeZone): ChatListView {
   const rows = listRows(input);
-  return { rows, dayLabels: listDayLabels(rows, input, now), images: listImages(rows, input.viewableImage) };
+  return { rows, dayLabels: listDayLabels(rows, input, now, timeZone), images: listImages(rows, input.viewableImage) };
 }
 
 interface ViewEntry {
@@ -114,7 +119,12 @@ function rowAttachments(row: ChatMessage): readonly AttachmentSummary[] | undefi
   return row.kind === "message" ? row.attachments : undefined;
 }
 
-function streamedView(entry: ViewEntry, input: ChatListViewInput, now: Date): ChatListView | null {
+function streamedView(
+  entry: ViewEntry,
+  input: ChatListViewInput,
+  now: Date,
+  timeZone: MessageDayTimeZone,
+): ChatListView | null {
   const index = oneChangedIndex(entry.input.messages, input.messages);
   if (index === null) return null;
   if (index === NO_CHANGED_INDEX) return entry.view;
@@ -131,16 +141,18 @@ function streamedView(entry: ViewEntry, input: ChatListViewInput, now: Date): Ch
   rows[position] = after;
   return {
     rows,
-    dayLabels: rowCreatedAt(before) === rowCreatedAt(after) ? entry.view.dayLabels : listDayLabels(rows, input, now),
+    dayLabels:
+      rowCreatedAt(before) === rowCreatedAt(after) ? entry.view.dayLabels : listDayLabels(rows, input, now, timeZone),
     images:
       rowAttachments(before) === rowAttachments(after) ? entry.view.images : listImages(rows, input.viewableImage),
   };
 }
 
 export function chatListView(input: ChatListViewInput, now = new Date()): ChatListView {
-  const day = `${startOfDay(now)}:${now.getTimezoneOffset()}`;
+  const timeZone = messageDayTimeZone(now);
+  const day = `${startOfDay(now)}:${timeZone.key}`;
   const entry = recentViews.find((item) => item.day === day && sameSettings(item.input, input));
-  const view = (entry && streamedView(entry, input, now)) ?? fullView(input, now);
+  const view = (entry && streamedView(entry, input, now, timeZone)) ?? fullView(input, now, timeZone);
   if (entry) recentViews.splice(recentViews.indexOf(entry), 1);
   recentViews.unshift({ input, day, view });
   recentViews.length = Math.min(recentViews.length, RECENT_VIEWS);
