@@ -9,11 +9,11 @@ OpenBot can download optional Codex, Claude, and Grok provider runtimes directly
 These optional runtimes are not included in the OpenBot application package. Their vendor licenses
 are installed with each downloaded runtime.
 
-This product includes Blobatar 0.2.0.
-Copyright (c) 2026 Alain
-
 This product includes @cornerstonejs/codec-libjpeg-turbo-8bit 1.2.8.
 Copyright (c) 2019 Open Health Imaging Foundation
+
+This product includes Blobatar 0.2.0.
+Copyright (c) 2026 Alain
 
 MIT License
 
