@@ -5367,6 +5367,42 @@ export const MOBILE_PLUGINS: readonly MobilePlugin[] = [
     ],
   },
   {
+    slug: "indiecrm",
+    name: "IndieCRM",
+    tagline: "Sales pipeline and contacts",
+    description:
+      "Review your IndieCRM pipeline, find saved contacts and companies, create or move deals, and record notes, calls, emails and meeting activities. Sign in with your IndieCRM account and choose a workspace you can access. Recording an email or meeting activity does not send a message or schedule a meeting. Lead research requires access to the New leads private beta.",
+    category: "productivity",
+    creatorName: "Daniel Sinewe",
+    version: "1.0.0",
+    prompts: [
+      { id: "prompt-workspaces", text: "Which IndieCRM workspaces can I access?" },
+      {
+        id: "prompt-pipeline",
+        text: "Review the open deals in my IndieCRM workspace and suggest a next step for each.",
+      },
+      { id: "prompt-contact", text: "Find a saved contact by name in my IndieCRM workspace." },
+    ],
+    websiteUrl: "https://indiecrm.app/plugin",
+    privacyPolicyUrl: "https://indiecrm.app/privacy",
+    termsUrl: "https://indiecrm.app/terms",
+    featured: false,
+    apps: [
+      {
+        id: "app-indiecrm-mcp",
+        name: "IndieCRM",
+        description:
+          "Your sales pipeline, saved contacts, companies, deals and activities through IndieCRM’s hosted MCP server.",
+        server: {
+          name: "indiecrm",
+          transport: "http",
+          url: "https://indiecrm.app/mcp",
+          auth: [{ id: "indiecrm-oauth", kind: "link", label: "Sign in" }],
+        },
+      },
+    ],
+  },
+  {
     slug: "instantly",
     name: "Instantly",
     tagline: "Cold email campaigns",

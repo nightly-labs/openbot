@@ -921,6 +921,12 @@
       "detailSha256": "cd6e9c7a7588e73baf8f1718654114edc4fa2acd0e7a34e7a927cecc3bdff3ff"
     },
     {
+      "slug": "indiecrm",
+      "version": "1.0.0",
+      "featured": false,
+      "detailSha256": "bbf310b84c3919fa40e992d4271dcabdfe0da0611557b5deab165b56195f6e8e"
+    },
+    {
       "slug": "instantly",
       "version": "1.0.0",
       "featured": false,
