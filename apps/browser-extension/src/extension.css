@@ -1112,6 +1112,11 @@ textarea:focus-visible {
   animation: ch-up-in 240ms var(--openbot-ease-out) backwards;
 }
 
+.ch-bubble.ch-user .message-file-reference {
+  --file-reference-color: currentColor;
+  --file-reference-soft: color-mix(in srgb, currentColor 18%, transparent);
+}
+
 .ch-files {
   max-width: 88%;
   align-self: flex-start;
