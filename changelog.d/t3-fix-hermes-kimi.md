@@ -4,7 +4,7 @@
 
 ### Changed
 
-- New Kimi downloads use Kimi Code 2.x. If you have Kimi CLI 1.x, select Update to switch. OpenBot keeps your chats and asks Kimi Code to import the old sessions.
+- New Kimi downloads use Kimi Code 2.x. When Kimi is on, OpenBot automatically upgrades its copy of Kimi CLI 1.x after active requests finish. It keeps your chats. You may need to sign in again. OpenBot leaves copies you installed yourself unchanged.
 
 ### Fixed
 

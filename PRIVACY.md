@@ -2895,10 +2895,12 @@ for the other providers, when their app supports Cline.
 
 ### Kimi
 
-OpenBot downloads the Kimi Code CLI from `github.com` (GitHub release assets), and its license file
-from `github.com`, when you select Download on the Kimi row. OpenBot starts the CLI as a local
-process. Prompts, attachments, and tool results go to that process, and the CLI sends them to
-Moonshot AI: `api.kimi.ai` for a global account, or `api.kimi.com` for a mainland China account.
+OpenBot downloads the Kimi Code CLI and its license from `github.com` when you select Download
+on the Kimi row. When Kimi is on, OpenBot also downloads updates for its managed copy
+automatically. This includes the upgrade from Kimi CLI 1.x to Kimi Code 2.x.
+OpenBot starts the CLI as a local process. It gives the CLI your prompts, attachments and tool
+results. The CLI sends them to Moonshot AI at `api.kimi.ai` for a global account or `api.kimi.com`
+for a mainland China account.
 Sign in runs `kimi login`, which opens Kimi's sign-in page in your browser: `auth.kimi.ai` for
 Connect, or `auth.kimi.com` when you select the kimi.com (China) item in the row's ⋯ menu.
 Kimi Code 2.x keeps its sign-in, device ID, session files and settings in `~/.kimi-code` or

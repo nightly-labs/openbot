@@ -278,8 +278,10 @@ computer: team members do not see them.
 
 Kimi uses a Kimi Code account. Select Download on the Kimi row in More providers to install Kimi
 Code 2.x. OpenBot runs `kimi acp`. Sign in runs `kimi login` for the region you select.
-OpenBot can also use an existing `kimi` 1.52.0 or newer. Set `OPENBOT_KIMI_PATH` to select an
-executable yourself. To switch from a working OpenBot installation of Kimi CLI 1.x, select Update.
+If Kimi is on, OpenBot automatically upgrades its copy of Kimi CLI 1.x to Kimi Code 2.x.
+It waits for active requests to finish before it switches. OpenBot can also use a copy of
+`kimi` 1.52.0 or newer that you installed. You manage updates to that copy. Set
+`OPENBOT_KIMI_PATH` to select an executable yourself.
 When you next use an old chat, OpenBot asks Kimi Code to import the sessions. The original files
 stay in the Kimi CLI folder. You may need to sign in again. With Kimi CLI 1.x, a Full access
 agent's model change also sets the default for new terminal sessions in `~/.kimi/config.toml`.

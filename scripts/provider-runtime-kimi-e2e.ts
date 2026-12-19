@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
+import { once } from "node:events";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -19,6 +20,7 @@ import { parseAgentRuntimeLock } from "./agent-runtime-lock";
 const out = resolve(import.meta.dirname, "../.openbot-build/provider-runtime-kimi-e2e");
 const root = await mkdtemp(join(tmpdir(), "openbot-kimi-download-"));
 const packages = process.env.OPENBOT_KIMI_PACKAGES;
+const configuredPath = process.env.OPENBOT_KIMI_PATH;
 const host = runtimeTarget(process.platform, process.arch);
 const registry = "https://registry.npmjs.org/@moonshot-ai/kimi-code/latest";
 const repository = "https://github.com/MoonshotAI/kimi-code";
@@ -27,10 +29,31 @@ const report = {
   passed: false,
   officialArchives: Boolean(packages),
   targets,
-  upgraded: false,
+  automaticUpgrade: false,
   corruptCopiesRejected: 0,
 };
 const hash = (data: Uint8Array | string) => createHash("sha256").update(data).digest("hex");
+
+async function checkExternalCli(manager: ProviderRuntimeManager, current: string, next: string) {
+  try {
+    await runCauseEffect(manager.initialize());
+    manager.setSystemVersion("kimi", current);
+    manager.startUpdateChecks();
+    const system = (await runCauseEffect(manager.checkForUpdates())).providers.kimi;
+    assert.equal(system.phase, "ready");
+    assert.equal(system.version, current);
+    assert.equal(system.availableVersion, next);
+    process.env.OPENBOT_KIMI_PATH = join(root, "own", "kimi");
+    manager.setSystemVersion("kimi", null);
+    const configured = (await runCauseEffect(manager.checkForUpdates())).providers.kimi;
+    assert.equal(configured.phase, "ready");
+    assert.equal(configured.version, current);
+    assert.equal(configured.availableVersion, null);
+  } finally {
+    delete process.env.OPENBOT_KIMI_PATH;
+    await runCauseEffect(manager.stop());
+  }
+}
 
 async function checkLogin(executable: string, folder: string) {
   const env = { HOME: folder, KIMI_CODE_HOME: join(folder, "state") };
@@ -98,12 +121,12 @@ read -r input
   const spec = providerRuntimeDescriptor("kimi").spec(target, lock);
   assert.equal(spec.url, `${repository}/releases/download/${tag}/kimi-code-${target}.${windows ? "zip" : "tar.gz"}`);
   let downloads = 0;
-  const manager = () =>
+  const manager = (enabled = local) =>
     new ProviderRuntimeManager({
       root: folder,
       platform: windows ? "win32" : target.startsWith("darwin-") ? "darwin" : "linux",
       architecture: target.endsWith("arm64") ? "arm64" : "x64",
-      isProviderOn: (provider) => provider === "kimi" && local,
+      isProviderOn: (provider) => provider === "kimi" && enabled,
       availableDiskBytes: async () => Number.MAX_SAFE_INTEGER,
       lock,
       fetchImpl: async (input) => {
@@ -117,19 +140,35 @@ read -r input
         throw new TypeError("Unexpected download.");
       },
     });
+  if (hasLegacy) {
+    const disabled = manager(false);
+    try {
+      await runCauseEffect(disabled.initialize());
+      disabled.startUpdateChecks();
+      const status = (await runCauseEffect(disabled.checkForUpdates())).providers.kimi;
+      assert.equal(status.phase, "ready");
+      assert.equal(status.version, legacy.version);
+      assert.equal(status.availableVersion, null);
+      assert.equal(downloads, 0);
+    } finally {
+      await runCauseEffect(disabled.stop());
+    }
+    await checkExternalCli(manager(), legacy.version, version);
+    assert.equal(downloads, 0, "A system CLI or an explicit path prevents the automatic upgrade.");
+  }
   const first = manager();
   try {
     const initial = (await runCauseEffect(first.initialize())).providers.kimi;
     assert.equal(initial.version, hasLegacy ? legacy.version : null);
     if (hasLegacy) {
       assert.equal(initial.phase, "ready");
+      const ready = once(first, "ready", { signal: AbortSignal.timeout(30_000) });
       first.startUpdateChecks();
-      const offered = (await runCauseEffect(first.checkForUpdates())).providers.kimi;
-      assert.equal(offered.version, legacy.version);
-      assert.equal(offered.availableVersion, version);
-      assert.equal(downloads, 0);
-    }
-    await runCauseEffect(first.downloadAndWait("kimi"));
+      assert.equal(first.getStatus().providers.kimi.availableVersion, null, "A managed upgrade needs no user action.");
+      const [runtime] = await ready;
+      assert.equal(runtime, "kimi");
+      report.automaticUpgrade = true;
+    } else await runCauseEffect(first.downloadAndWait("kimi"));
     const status = first.getStatus().providers.kimi;
     assert.equal(status.phase, "ready");
     assert.equal(status.version, version);
@@ -137,7 +176,6 @@ read -r input
     const path = first.executablePath("kimi");
     assert.ok(path);
     if (local) await checkLogin(path, folder);
-    if (hasLegacy) report.upgraded = true;
   } finally {
     await runCauseEffect(first.stop());
   }
@@ -146,6 +184,8 @@ read -r input
     const restored = (await runCauseEffect(restarted.initialize())).providers.kimi;
     assert.equal(restored.version, version);
     assert.equal(restored.phase, "ready");
+    restarted.startUpdateChecks();
+    await runCauseEffect(restarted.checkForUpdates());
     assert.equal(downloads, 1);
   } finally {
     await runCauseEffect(restarted.stop());
@@ -202,12 +242,14 @@ async function releaseChecks() {
 }
 
 try {
+  delete process.env.OPENBOT_KIMI_PATH;
   await releaseChecks();
   for (const target of ["darwin-arm64", "darwin-x64", "linux-x64", "linux-arm64", "win32-x64"] as const)
     await install(target);
   report.passed = true;
   process.stdout.write("Kimi Code download and update checks passed.\n");
 } finally {
+  if (configuredPath !== undefined) process.env.OPENBOT_KIMI_PATH = configuredPath;
   await mkdir(out, { recursive: true });
   await writeFile(join(out, packages ? "packages.json" : "report.json"), `${JSON.stringify(report, null, 2)}\n`);
   await rm(root, { force: true, recursive: true });

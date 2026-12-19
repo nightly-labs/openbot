@@ -522,7 +522,6 @@ export class ProviderRuntimeManager extends EventEmitter<ProviderRuntimeManagerE
   #updatesAutomatically(provider: ManagedProviderId, target: RuntimeTarget): boolean {
     const { phase, version } = this.#statuses[provider];
     const offered = this.#automaticTargetSpec(provider, target).version;
-    if (provider === "kimi" && version?.startsWith("1.") && !this.#isBlocked(provider, version)) return false;
     return (
       this.#checkTimer !== null &&
       this.#declined.get(provider) !== offered &&

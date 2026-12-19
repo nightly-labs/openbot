@@ -1825,8 +1825,10 @@ The update check reads the stable version of `@moonshot-ai/kimi-code` from npm. 
 2.x version it checks the exact CLI tag and archive digest on GitHub. This repository also publishes
 the Kimi desktop app. The latest release of the repository can be a desktop release.
 
-A working Kimi CLI 1.x installation gets an update offer. It stays in use until the user selects
-Update. The blocklist still applies. OpenBot verifies an old pinned copy against the hashes in
+When Kimi is on, the runtime manager automatically upgrades a managed Kimi CLI 1.x installation
+to Kimi Code 2.x. It waits for the provider to become idle before it switches. A system CLI in
+use or an explicit `OPENBOT_KIMI_PATH` prevents the automatic upgrade. The blocklist still
+applies. OpenBot verifies an old pinned copy against the hashes in
 `kimi.legacy`. The 1.52.0 archives include a Python runtime with relative symbolic links. Only
 this older package needs those links. `resolveKimiCli` accepts version 1.52.0 and newer.
 
