@@ -13,6 +13,9 @@ export const messages = {
   "extension.signIn.tipFirewall": "Lass Chrome durch deine Firewall.",
   "extension.signIn.connected": "Mit OpenBot verbunden",
   "extension.home.settings": "Einstellungen",
+  "extension.chat.queued": "In der Warteschlange",
+  "extension.chat.sendNowFailed":
+    "Die Nachricht konnte jetzt nicht gesendet werden. Der Agent erhält sie, wenn er fertig ist.",
   "extension.browser.shareTabs": "Browser-Tabs teilen",
   "extension.browser.shareTabsDescription":
     "Erlaube Agenten, geöffnete Tab-Titel und Seitenadressen ohne Abfrageparameter zu sehen und vor der Nutzung eines Tabs zu fragen.",

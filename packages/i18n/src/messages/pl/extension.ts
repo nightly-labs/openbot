@@ -13,6 +13,8 @@ export const messages = {
   "extension.signIn.tipFirewall": "Przepuść Chrome przez zaporę.",
   "extension.signIn.connected": "Połączono z OpenBot",
   "extension.home.settings": "Ustawienia",
+  "extension.chat.queued": "W kolejce",
+  "extension.chat.sendNowFailed": "Nie udało się teraz wysłać wiadomości. Agent otrzyma ją, gdy skończy.",
   "extension.browser.shareTabs": "Udostępniaj karty przeglądarki",
   "extension.browser.shareTabsDescription":
     "Pozwól agentom widzieć tytuły otwartych kart i adresy stron bez parametrów zapytania oraz pytać przed użyciem karty.",

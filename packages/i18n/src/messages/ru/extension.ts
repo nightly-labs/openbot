@@ -13,6 +13,8 @@ export const messages = {
   "extension.signIn.tipFirewall": "Разрешите Chrome в брандмауэре.",
   "extension.signIn.connected": "Подключено к OpenBot",
   "extension.home.settings": "Настройки",
+  "extension.chat.queued": "В очереди",
+  "extension.chat.sendNowFailed": "Сейчас не удалось отправить сообщение. Агент получит его, когда закончит.",
   "extension.browser.shareTabs": "Делиться вкладками браузера",
   "extension.browser.shareTabsDescription":
     "Разрешает агентам видеть заголовки открытых вкладок и адреса страниц без параметров запроса и спрашивать перед использованием вкладки.",

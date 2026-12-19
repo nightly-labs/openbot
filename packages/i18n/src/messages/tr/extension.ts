@@ -13,6 +13,8 @@ export const messages = {
   "extension.signIn.tipFirewall": "Güvenlik duvarınızda Chrome'a izin verin.",
   "extension.signIn.connected": "OpenBot'a bağlanıldı",
   "extension.home.settings": "Ayarlar",
+  "extension.chat.queued": "Kuyrukta",
+  "extension.chat.sendNowFailed": "Mesaj şu anda gönderilemedi. Ajan işini bitirince alacak.",
   "extension.browser.shareTabs": "Tarayıcı sekmelerini paylaş",
   "extension.browser.shareTabsDescription":
     "Ajanların açık sekme başlıklarını ve sorgu parametreleri olmadan sayfa adreslerini görmesine ve sekme kullanmadan önce sormasına izin verir.",
