@@ -718,6 +718,7 @@ try {
   );
   const channelBefore = prompts().length;
   const ended = new Set<string>();
+  const channelStates: string[] = [];
   for (const text of ["QUOTA-NOW first", "QUOTA-NOW second"]) {
     await runCauseEffect(
       agents.channels.command(
@@ -739,8 +740,10 @@ try {
         .find((item) => !ended.has(item.id) && ["completed", "failed", "paused"].includes(item.state)),
     );
     ended.add(task.id);
+    channelStates.push(task.state);
     channelCase.status = task.state;
   }
+  assert.deepEqual(channelStates, ["completed", "completed"], `${channelCase.name}: both channel tasks complete`);
   channelCase.model = store.list().find((candidate) => candidate.id === member.id)?.model;
   channelCase.prompts = prompts()
     .slice(channelBefore)
@@ -753,8 +756,8 @@ try {
     }));
   assert.deepEqual(
     channelCase.prompts.map((prompt) => prompt.model),
-    ["gemini-quota-e", BACKUP],
-    "The next channel task runs on the backup, not on the spent model.",
+    ["gemini-quota-e", BACKUP, BACKUP],
+    "The stopped channel task runs again on the backup, and the next channel task runs on the backup too.",
   );
   assert.equal(channelCase.status, "completed", `${channelCase.name}: the next channel task completes`);
   assert.equal(channelCase.model, BACKUP, `${channelCase.name}: the agent is on the backup model`);
