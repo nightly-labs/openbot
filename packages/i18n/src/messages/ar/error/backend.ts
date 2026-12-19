@@ -123,6 +123,7 @@ export const messages = {
   "error.backend.channelRoutingUnreadable": "تعذّر على الوكيل الرئيسي توجيه هذه الرسالة. أعد تعيينها لعضو.",
   "error.backend.channelRoutingFailed": "فشل التوجيه. اختر عضوًا أو حاول مرة أخرى.",
   "error.backend.channelLeadTimedOut": "لم يُجب الوكيل الرئيسي للقناة في الوقت المحدد. اختر عضوًا أو حاول مرة أخرى.",
+  "error.backend.channelLeadNotStarted": "لم يبدأ نموذج الوكيل الرئيسي في الوقت المحدد. حاول مرة أخرى، أو اختر عضوًا.",
   "error.backend.channelLeadFailed": "تعذّر على الوكيل الرئيسي للقناة توجيه هذه الرسالة. اختر عضوًا أو حاول مرة أخرى.",
   "error.backend.channelLeadBusy": "نموذج الوكيل الرئيسي مشغول الآن. حاول مرة أخرى بعد بضع دقائق، أو اختر عضوًا.",
   "error.backend.channelLeadOffline": "فقد نموذج الوكيل الرئيسي الاتصال. حاول مرة أخرى، أو اختر عضوًا.",

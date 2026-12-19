@@ -134,6 +134,8 @@ export const messages = {
   "error.backend.channelRoutingUnreadable": "De leider kon dit bericht niet toewijzen. Wijs het toe aan een lid.",
   "error.backend.channelRoutingFailed": "Routering is mislukt. Kies een lid of probeer het opnieuw.",
   "error.backend.channelLeadTimedOut": "De kanaalleider reageerde niet op tijd. Kies een lid of probeer het opnieuw.",
+  "error.backend.channelLeadNotStarted":
+    "Het model van de kanaalleider startte niet op tijd. Probeer het opnieuw, of kies een lid.",
   "error.backend.channelLeadFailed":
     "De kanaalleider kon dit bericht niet doorsturen. Kies een lid of probeer het opnieuw.",
   "error.backend.channelLeadBusy":

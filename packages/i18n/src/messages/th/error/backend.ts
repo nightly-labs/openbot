@@ -113,6 +113,7 @@ export const messages = {
   "error.backend.channelRoutingUnreadable": "หัวหน้าช่องกำหนดเส้นทางข้อความนี้ไม่ได้ มอบหมายให้สมาชิกใหม่",
   "error.backend.channelRoutingFailed": "การกำหนดเส้นทางล้มเหลว เลือกสมาชิกหรือลองอีกครั้ง",
   "error.backend.channelLeadTimedOut": "หัวหน้าช่องไม่ตอบภายในเวลาที่กำหนด เลือกสมาชิกหรือลองอีกครั้ง",
+  "error.backend.channelLeadNotStarted": "โมเดลของหัวหน้าช่องไม่เริ่มทำงานทันเวลา ลองอีกครั้ง หรือเลือกสมาชิก",
   "error.backend.channelLeadFailed": "หัวหน้าช่องกำหนดเส้นทางข้อความนี้ไม่ได้ เลือกสมาชิกหรือลองอีกครั้ง",
   "error.backend.channelLeadBusy": "โมเดลของหัวหน้าช่องไม่ว่างในขณะนี้ ลองอีกครั้งในอีกไม่กี่นาที หรือเลือกสมาชิก",
   "error.backend.channelLeadOffline": "โมเดลของหัวหน้าช่องขาดการเชื่อมต่อ ลองอีกครั้ง หรือเลือกสมาชิก",

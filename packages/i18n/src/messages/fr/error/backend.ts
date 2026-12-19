@@ -137,6 +137,8 @@ export const messages = {
   "error.backend.channelRoutingFailed": "Le routage a échoué. Choisissez un membre ou réessayez.",
   "error.backend.channelLeadTimedOut":
     "Le responsable du canal n'a pas répondu à temps. Choisissez un membre ou réessayez.",
+  "error.backend.channelLeadNotStarted":
+    "Le modèle du responsable n'a pas démarré à temps. Réessayez ou choisissez un membre.",
   "error.backend.channelLeadFailed":
     "Le responsable du canal n'a pas pu router ce message. Choisissez un membre ou réessayez.",
   "error.backend.channelLeadBusy":

@@ -133,6 +133,8 @@ export const messages = {
   "error.backend.channelRoutingUnreadable": "Lider nie mógł przydzielić tej wiadomości. Przydziel ją członkowi.",
   "error.backend.channelRoutingFailed": "Kierowanie nie powiodło się. Wybierz członka lub spróbuj ponownie.",
   "error.backend.channelLeadTimedOut": "Lider kanału nie odpowiedział na czas. Wybierz członka lub spróbuj ponownie.",
+  "error.backend.channelLeadNotStarted":
+    "Model lidera kanału nie uruchomił się na czas. Spróbuj ponownie lub wybierz członka.",
   "error.backend.channelLeadFailed":
     "Lider kanału nie mógł skierować tej wiadomości. Wybierz członka lub spróbuj ponownie.",
   "error.backend.channelLeadBusy":

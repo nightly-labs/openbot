@@ -131,6 +131,8 @@ export const messages = {
   "error.backend.channelRoutingUnreadable": "Ведущий не смог распределить это сообщение. Назначьте его участнику.",
   "error.backend.channelRoutingFailed": "Не удалось выполнить маршрутизацию. Выберите участника или повторите попытку.",
   "error.backend.channelLeadTimedOut": "Ведущий канала не ответил вовремя. Выберите участника или повторите попытку.",
+  "error.backend.channelLeadNotStarted":
+    "Модель ведущего канала не запустилась вовремя. Повторите попытку или выберите участника.",
   "error.backend.channelLeadFailed":
     "Ведущему канала не удалось направить это сообщение. Выберите участника или повторите попытку.",
   "error.backend.channelLeadBusy":

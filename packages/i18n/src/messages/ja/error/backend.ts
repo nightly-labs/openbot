@@ -136,6 +136,8 @@ export const messages = {
   "error.backend.channelRoutingFailed": "ルーティングに失敗しました。メンバーを選択するか、もう一度お試しください。",
   "error.backend.channelLeadTimedOut":
     "チャンネルリードが時間内に応答しませんでした。メンバーを選択するか、もう一度お試しください。",
+  "error.backend.channelLeadNotStarted":
+    "チャンネルリードのモデルが時間内に起動しませんでした。もう一度お試しいただくか、メンバーを選択してください。",
   "error.backend.channelLeadFailed":
     "チャンネルリードがこのメッセージをルーティングできませんでした。メンバーを選択するか、もう一度お試しください。",
   "error.backend.channelLeadBusy":

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -14,6 +14,7 @@ const root = await mkdtemp(join(tmpdir(), "openbot-channel-lead-failure-"));
 const userData = join(root, "user-data");
 const home = join(root, "home");
 const fakeCodex = join(root, "codex");
+const hangProfileStarts = join(root, "hang-profile-starts");
 
 process.env.HOME = home;
 process.env.CODEX_HOME = join(home, ".codex");
@@ -32,6 +33,15 @@ if (process.argv.includes("--version")) {
   process.exit(0);
 }
 const config = { config: { mcp_servers: {} }, layers: [] };
+const fs = require("node:fs");
+const path = require("node:path");
+const hangsProfileStart = () => {
+  const file = path.join(__dirname, "hang-profile-starts");
+  const left = fs.existsSync(file) ? Number(fs.readFileSync(file, "utf8")) : 0;
+  if (left <= 0) return false;
+  fs.writeFileSync(file, String(left - 1));
+  return true;
+};
 let buffer = "";
 let threads = 0;
 let turns = 0;
@@ -67,7 +77,9 @@ const turnStart = (message) => {
 const answer = (message) => {
   const params = message.params || {};
   switch (message.method) {
-    case "initialize": return write({ id: message.id, result: {} });
+    case "initialize":
+      if ((params.clientInfo || {}).name === "openbot-profile" && hangsProfileStart()) return;
+      return write({ id: message.id, result: {} });
     case "account/read": return write({ id: message.id, result: { account: { type: "chatgpt", email: "codex@example.com" } } });
     case "account/rateLimits/read": return write({ id: message.id, result: { rateLimits: { limitId: "codex", primary: null, secondary: null }, rateLimitsByLimitId: null } });
     case "model/list": return write({ id: message.id, result: { data: [{ model: "gpt-5.5", displayName: "Primary" }] } });
@@ -163,6 +175,11 @@ const agents = new AgentService({
   browser,
   preferredProvider: "codex",
   offProviders: AGENT_PROVIDERS.filter((provider) => provider !== "codex"),
+  requestTimeoutMs: 3_000,
+});
+const errorCodes: string[] = [];
+agents.on("event", (event) => {
+  if (event.type === "error") errorCodes.push(event.code);
 });
 
 async function createAgent(name: string) {
@@ -289,6 +306,22 @@ try {
     assert.equal(result.error, item.shown, `${item.name}: the stopped request shows its reason.`);
     assert.deepEqual(result.coordinatorMessages, [item.shown], `${item.name}: the Coordinator posts the reason.`);
   }
+  writeFileSync(hangProfileStarts, "1");
+  errorCodes.length = 0;
+  const notStarted = sourceText("error.backend.channelLeadNotStarted");
+  const startTimeout = await route("routing session start timeout", "Plan the launch.", lead.id, writer.id);
+  assert.equal(readFileSync(hangProfileStarts, "utf8"), "0", "start timeout: the routing session start hung once.");
+  assert.equal(startTimeout.ownerAgentId, null, "start timeout: the request has no owner.");
+  assert.equal(
+    startTimeout.error,
+    notStarted,
+    "start timeout: the stopped request says the lead's model did not start.",
+  );
+  assert.deepEqual(startTimeout.coordinatorMessages, [notStarted], "start timeout: the Coordinator posts the reason.");
+  assert.ok(
+    !errorCodes.includes("channel_coordination_failed"),
+    "start timeout: no separate provider error notice shows.",
+  );
   report.passed = true;
 } catch (error) {
   report.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
