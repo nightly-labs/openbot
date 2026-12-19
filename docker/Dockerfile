@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 ARG BASE=pinned-base
 
-FROM ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b AS pinned-base
+FROM ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391 AS pinned-base
 
 FROM ${BASE} AS release
 COPY OpenBot.AppImage /tmp/OpenBot.AppImage
