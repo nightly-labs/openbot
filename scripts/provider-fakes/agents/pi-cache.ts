@@ -1,4 +1,4 @@
-import { appendFileSync } from "node:fs";
+import { appendFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { isDynamicRecord, type DynamicRecord as RpcRecord } from "@openbot/contracts/runtime-values";
@@ -14,7 +14,8 @@ const CONTEXT_WINDOW = 1_000_000;
 const CACHE_WRITE_TOKENS = 1_000;
 
 let sessionFile = join(process.env.FAKE_DIR ?? process.cwd(), `pi-${process.pid}.jsonl`);
-let contextTokens = LARGE_TOKENS;
+let contextTokens: number | null = LARGE_TOKENS;
+const unknownAfterCompactFlag = join(process.env.FAKE_DIR ?? process.cwd(), "unknown-after-compact");
 const longCache = process.env.PI_CACHE_RETENTION === "long";
 
 function log(entry: RpcRecord): void {
@@ -69,7 +70,7 @@ const handlers: Record<string, (command: RpcRecord) => void> = {
   compact: (command) => {
     log({ event: "compact", tokensBefore: contextTokens });
     const tokensBefore = contextTokens;
-    contextTokens = COMPACTED_TOKENS;
+    contextTokens = existsSync(unknownAfterCompactFlag) ? null : COMPACTED_TOKENS;
     answer(command, { summary: "Summary.", firstKeptEntryId: "entry-1", tokensBefore });
   },
   abort: (command) => answer(command),
