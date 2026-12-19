@@ -2,6 +2,8 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/host";
 
 export const messages = {
+  "status.host.sessionRecovery":
+    "OpenBot не может прочитать сохранённый сеанс. Исходная связка ключей может быть заблокирована или отсутствовать. Восстановите доступ к ней и перезапустите сервер, прежде чем снова войти в аккаунт или сбросить хранилище.",
   "status.host.registered": "Этот OpenBot зарегистрирован, теперь к нему есть доступ через WebRTC.",
   "status.host.keyRotated": "Ключ сервера изменён. Связанные устройства остаются связанными.",
   "status.host.identityUpdated": "Идентификатор сервера изменён.",

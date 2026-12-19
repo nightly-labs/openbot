@@ -2,6 +2,8 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/host";
 
 export const messages = {
+  "status.host.sessionRecovery":
+    "يتعذر على OpenBot قراءة الجلسة المحفوظة. قد تكون حلقة المفاتيح الأصلية مقفلة أو مفقودة. استعد الوصول إليها وأعد تشغيل الخادم قبل تسجيل الدخول مجددًا أو إعادة تعيين الخزنة.",
   "status.host.registered": "تم تسجيل OpenBot هذا للوصول عبر WebRTC.",
   "status.host.keyRotated": "تغيّر مفتاح الخادم. تبقى الأجهزة المقترنة مقترنة.",
   "status.host.identityUpdated": "تم تحديث هوية الخادم.",

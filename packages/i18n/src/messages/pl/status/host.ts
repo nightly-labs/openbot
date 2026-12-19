@@ -2,6 +2,8 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/host";
 
 export const messages = {
+  "status.host.sessionRecovery":
+    "OpenBot nie może odczytać zapisanej sesji. Pierwotny zbiór kluczy może być zablokowany lub niedostępny. Przywróć do niego dostęp i uruchom serwer ponownie przed ponownym logowaniem lub zresetowaniem sejfu.",
   "status.host.registered": "Zarejestrowano ten OpenBot do dostępu przez WebRTC.",
   "status.host.keyRotated": "Zmieniono klucz serwera. Sparowane urządzenia pozostają sparowane.",
   "status.host.identityUpdated": "Zaktualizowano tożsamość serwera.",

@@ -2,6 +2,8 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/host";
 
 export const messages = {
+  "status.host.sessionRecovery":
+    "OpenBot kayıtlı oturumu okuyamıyor. İlk kullandığınız anahtarlık kilitli veya eksik olabilir. Yeniden oturum açmadan veya Kasayı sıfırlamadan önce anahtarlığa erişimi geri yükleyin ve sunucuyu yeniden başlatın.",
   "status.host.registered": "Bu OpenBot, WebRTC üzerinden erişim için kaydedildi.",
   "status.host.keyRotated": "Sunucu anahtarı değiştirildi. Eşlenmiş cihazlar eşli kalır.",
   "status.host.identityUpdated": "Sunucunun kimliği yenilendi.",

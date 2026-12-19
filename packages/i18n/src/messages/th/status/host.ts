@@ -2,6 +2,8 @@ import type { PartialTranslation } from "../../../message";
 import type { messages as source } from "../../en/status/host";
 
 export const messages = {
+  "status.host.sessionRecovery":
+    "OpenBot อ่านเซสชันที่บันทึกไว้ไม่ได้ พวงกุญแจเดิมอาจถูกล็อกหรือหายไป ให้กู้คืนการเข้าถึงพวงกุญแจเดิมและเริ่มเซิร์ฟเวอร์ใหม่ก่อนลงชื่อเข้าใช้อีกครั้งหรือรีเซ็ตห้องนิรภัย",
   "status.host.registered": "ลงทะเบียน OpenBot นี้สำหรับการเข้าถึงผ่าน WebRTC แล้ว",
   "status.host.keyRotated": "คีย์เซิร์ฟเวอร์เปลี่ยนแล้ว อุปกรณ์ที่จับคู่ไว้ยังคงจับคู่อยู่",
   "status.host.identityUpdated": "อัปเดตข้อมูลประจำตัวของเซิร์ฟเวอร์แล้ว",
