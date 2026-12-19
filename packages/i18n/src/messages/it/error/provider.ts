@@ -563,6 +563,8 @@ export const messages = {
     "Gemini non ha potuto aprire la pagina di accesso. Installa un browser e xdg-utils, quindi connettiti da una sessione desktop su questo host. Un server privo di desktop non può portare a termine questo accesso.",
   "error.provider.geminiBrowserOpenFailed":
     "Gemini non è riuscito ad aprire la pagina di accesso nel browser. Controlla il browser predefinito, poi connettiti di nuovo.",
+  "error.provider.geminiSignInTimedOut":
+    "Gemini non ha completato l'accesso in tempo. Se il browser ha indicato che l'accesso è stato ricevuto, Google non ha risposto a Gemini. Controlla la connessione di rete del computer che esegue OpenBot e il proxy in Impostazioni server > Provider > Gemini > Ambiente. Poi riprova e completa tutti i passaggi di Google nel browser.",
   "error.provider.acpSignInFailed": "L’accesso non è stato completato.",
   "error.provider.acpSignInFailedReason": "L'accesso non è stato completato: {reason}",
   "error.provider.acpSignInNetwork":

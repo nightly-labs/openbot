@@ -493,6 +493,8 @@ export const messages = {
   "error.provider.geminiBrowserUnavailable":
     "Gemini 無法開啟登入頁面。請安裝瀏覽器和 xdg-utils，然後在這台主機的桌面會話中連線。沒有桌面的伺服器無法完成此登入。",
   "error.provider.geminiBrowserOpenFailed": "Gemini 無法在瀏覽器中開啟登入頁面。請檢查預設瀏覽器，然後重新連線。",
+  "error.provider.geminiSignInTimedOut":
+    "Gemini 未能及時完成登入。如果瀏覽器顯示已收到登入，說明 Google 沒有回應 Gemini。請檢查執行 OpenBot 的電腦的網路連線，以及「伺服器設定 > 供應商 > Gemini > 環境」中的代理，然後重試，並在瀏覽器中完成所有 Google 步驟。",
   "error.provider.acpSignInFailed": "登入沒有完成。",
   "error.provider.acpSignInFailedReason": "登入沒有完成：{reason}",
   "error.provider.acpSignInNetwork":

@@ -521,6 +521,8 @@ export const messages = {
     "Gemini לא הצליח לפתוח את דף ההתחברות. יש להתקין דפדפן ו-xdg-utils, ואז להתחבר מסשן שולחן עבודה במארח הזה. שרת בלי שולחן עבודה לא יכול להשלים את ההתחברות הזו.",
   "error.provider.geminiBrowserOpenFailed":
     "Gemini לא הצליח לפתוח את דף ההתחברות בדפדפן שלך. יש לבדוק את דפדפן ברירת המחדל ואז להתחבר שוב.",
+  "error.provider.geminiSignInTimedOut":
+    "Gemini לא סיים את ההתחברות בזמן. אם הדפדפן הראה שההתחברות התקבלה, Google לא ענה ל-Gemini. בדקו את חיבור הרשת של המחשב שמריץ את OpenBot ואת ה-proxy בהגדרות השרת ← ספקים ← Gemini ← סביבה. אחר כך נסו שוב והשלימו את כל השלבים של Google בדפדפן.",
   "error.provider.acpSignInFailed": "ההתחברות לא הושלמה.",
   "error.provider.acpSignInFailedReason": "ההתחברות לא הושלמה: {reason}",
   "error.provider.acpSignInNetwork":

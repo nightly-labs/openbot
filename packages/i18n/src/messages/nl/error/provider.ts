@@ -550,6 +550,8 @@ export const messages = {
     "Gemini kon de inlogpagina niet openen. Installeer een browser en xdg-utils en verbind vanuit een desktopsessie op deze host. Een server zonder desktop kan deze inlog niet afronden.",
   "error.provider.geminiBrowserOpenFailed":
     "Gemini kon de inlogpagina niet in je browser openen. Controleer je standaardbrowser en verbind daarna opnieuw.",
+  "error.provider.geminiSignInTimedOut":
+    "Gemini heeft het inloggen niet op tijd afgerond. Als de browser meldde dat het inloggen is ontvangen, heeft Google Gemini niet geantwoord. Controleer de netwerkverbinding van de computer waarop OpenBot draait en de proxy in Serverinstellingen > Aanbieders > Gemini > Omgeving. Probeer het daarna opnieuw en rond alle Google-stappen in de browser af.",
   "error.provider.acpSignInFailed": "Het inloggen is niet voltooid.",
   "error.provider.acpSignInFailedReason": "Het inloggen is niet voltooid: {reason}",
   "error.provider.acpSignInNetwork":

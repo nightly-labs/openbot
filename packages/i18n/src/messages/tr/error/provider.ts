@@ -552,6 +552,8 @@ export const messages = {
     "Gemini oturum açma sayfasını açamadı. Bir tarayıcı ve xdg-utils yükleyin, ardından bu ana makinede bir masaüstü oturumundan bağlanın. Masaüstü olmayan bir sunucu bu oturum açma işlemini tamamlayamaz.",
   "error.provider.geminiBrowserOpenFailed":
     "Gemini oturum açma sayfasını tarayıcınızda açamadı. Varsayılan tarayıcınızı kontrol edin, ardından yeniden bağlanın.",
+  "error.provider.geminiSignInTimedOut":
+    "Gemini oturum açmayı zamanında tamamlamadı. Tarayıcı oturum açmanın alındığını gösterdiyse Google, Gemini'ye yanıt vermedi. OpenBot'u çalıştıran bilgisayarın ağ bağlantısını ve Sunucu ayarları > Sağlayıcılar > Gemini > Ortam bölümündeki proxy'yi kontrol edin. Ardından yeniden deneyin ve tarayıcıdaki tüm Google adımlarını tamamlayın.",
   "error.provider.acpSignInFailed": "Giriş işlemi bitmedi.",
   "error.provider.acpSignInFailedReason": "Oturum açma tamamlanmadı: {reason}",
   "error.provider.acpSignInNetwork":

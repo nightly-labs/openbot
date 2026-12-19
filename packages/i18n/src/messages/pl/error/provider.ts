@@ -543,6 +543,8 @@ export const messages = {
     "Gemini nie otworzył strony logowania. Zainstaluj przeglądarkę i xdg-utils, a potem połącz się z sesji pulpitu na tym hoście. Serwer bez pulpitu nie może ukończyć tego logowania.",
   "error.provider.geminiBrowserOpenFailed":
     "Gemini nie otworzył strony logowania w przeglądarce. Sprawdź domyślną przeglądarkę, a potem połącz się ponownie.",
+  "error.provider.geminiSignInTimedOut":
+    "Gemini nie dokończył logowania na czas. Jeśli przeglądarka pokazała, że logowanie zostało odebrane, Google nie odpowiedział Gemini. Sprawdź połączenie sieciowe komputera, na którym działa OpenBot, i serwer proxy w Ustawienia serwera > Dostawcy > Gemini > Środowisko. Potem spróbuj ponownie i wykonaj wszystkie kroki Google w przeglądarce.",
   "error.provider.acpSignInFailed": "Logowanie nie zostało ukończone.",
   "error.provider.acpSignInFailedReason": "Logowanie nie zostało ukończone: {reason}",
   "error.provider.acpSignInNetwork":

@@ -567,6 +567,8 @@ export const messages = {
     "Gemini konnte die Anmeldeseite nicht öffnen. Installiere einen Browser und xdg-utils und verbinde dich dann aus einer Desktop-Sitzung auf diesem Host. Ein Server ohne Desktop kann diese Anmeldung nicht abschließen.",
   "error.provider.geminiBrowserOpenFailed":
     "Gemini konnte die Anmeldeseite nicht in deinem Browser öffnen. Prüfe deinen Standardbrowser und verbinde dich dann erneut.",
+  "error.provider.geminiSignInTimedOut":
+    "Gemini hat die Anmeldung nicht rechtzeitig abgeschlossen. Wenn der Browser gemeldet hat, dass die Anmeldung empfangen wurde, hat Google Gemini nicht geantwortet. Prüfe die Netzwerkverbindung des Computers, auf dem OpenBot läuft, und den Proxy unter Servereinstellungen > Anbieter > Gemini > Umgebung. Versuche es dann erneut und schließe alle Google-Schritte im Browser ab.",
   "error.provider.acpSignInFailed": "Die Anmeldung wurde nicht abgeschlossen.",
   "error.provider.acpSignInFailedReason": "Die Anmeldung wurde nicht abgeschlossen: {reason}",
   "error.provider.acpSignInNetwork":

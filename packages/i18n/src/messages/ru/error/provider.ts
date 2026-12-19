@@ -543,6 +543,8 @@ export const messages = {
     "Gemini не удалось открыть страницу входа. Установите браузер и xdg-utils, затем подключитесь из сеанса рабочего стола на этом хосте. Сервер без рабочего стола не может завершить этот вход.",
   "error.provider.geminiBrowserOpenFailed":
     "Gemini не удалось открыть страницу входа в браузере. Проверьте браузер по умолчанию и подключитесь снова.",
+  "error.provider.geminiSignInTimedOut":
+    "Gemini не завершил вход вовремя. Если браузер сообщил, что вход получен, Google не ответил Gemini. Проверьте подключение к сети компьютера, на котором работает OpenBot, и прокси в разделе «Настройки сервера» > «Провайдеры» > «Gemini» > «Окружение». Затем повторите попытку и пройдите все шаги Google в браузере.",
   "error.provider.acpSignInFailed": "Вход не завершился.",
   "error.provider.acpSignInFailedReason": "Вход не завершён: {reason}",
   "error.provider.acpSignInNetwork":

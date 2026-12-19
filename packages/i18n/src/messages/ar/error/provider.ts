@@ -519,6 +519,8 @@ export const messages = {
     "تعذّر على Gemini فتح صفحة تسجيل الدخول. ثبّت متصفحًا وxdg-utils، ثم اتصل من جلسة سطح مكتب على هذا المضيف. لا يمكن لخادم بلا سطح مكتب إكمال تسجيل الدخول هذا.",
   "error.provider.geminiBrowserOpenFailed":
     "تعذّر على Gemini فتح صفحة تسجيل الدخول في متصفحك. تحقق من متصفحك الافتراضي، ثم اتصل مرة أخرى.",
+  "error.provider.geminiSignInTimedOut":
+    "لم يُكمل Gemini تسجيل الدخول في الوقت المحدد. إذا أظهر المتصفح أن تسجيل الدخول قد استُلم، فإن Google لم يردّ على Gemini. تحقّق من اتصال الشبكة في الكمبيوتر الذي يشغّل OpenBot ومن الوكيل في إعدادات الخادم > المزوّدون > Gemini > البيئة. ثم حاول مرة أخرى وأكمل كل خطوات Google في المتصفح.",
   "error.provider.acpSignInFailed": "لم يكتمل تسجيل الدخول.",
   "error.provider.acpSignInFailedReason": "لم يكتمل تسجيل الدخول: {reason}",
   "error.provider.acpSignInNetwork":

@@ -40,6 +40,8 @@ const AGY_BROWSER_OPEN_FAILED = /couldn't open a web browser/iu;
 
 const AGY_GOOGLE_SIGN_IN_METHOD = "oauth-personal";
 
+const AGY_SIGN_IN_TIMED_OUT = "Sign-in timed out";
+
 export const NETWORK_FAILURE_TEXT =
   /\blookup [\w-]+(?:\.[\w-]+)+\.? on \S+: |\bdial (?:tcp|udp)[46]?\b|\bconnect: (?:connection refused|connection timed out|network is unreachable|no route to host)\b|\bi\/o timeout\b|\bno such host\b|\bserver misbehaving\b|\berror sending request for url\b|\bdns error\b|\btcp connect error\b|\bgetaddrinfo\b|\bfetch failed\b|\b(?:ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ETIMEDOUT|ENETUNREACH|EHOSTUNREACH)\b/iu;
 
@@ -221,6 +223,15 @@ export const startAcpAuthentication = Effect.fnUntraced(function* (options: {
           if (!options.logoutOnly && text && NETWORK_FAILURE_TEXT.test(text)) {
             logger.warn("An ACP sign-in could not reach the provider's service.", { reason });
             return signInFailed(sourceText("error.provider.acpSignInNetwork"));
+          }
+          if (
+            !options.logoutOnly &&
+            message.id === 2 &&
+            options.methodId === AGY_GOOGLE_SIGN_IN_METHOD &&
+            text?.startsWith(AGY_SIGN_IN_TIMED_OUT)
+          ) {
+            logger.warn("The Gemini sign-in timed out in the Antigravity CLI.", { reason });
+            return signInFailed(sourceText("error.provider.geminiSignInTimedOut"));
           }
           signInFailed(
             reason

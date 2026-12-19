@@ -570,6 +570,8 @@ export const messages = {
     "Gemini n’a pas pu ouvrir la page de connexion. Installez un navigateur et xdg-utils, puis connectez-vous depuis une session de bureau sur cet hôte. Un serveur sans bureau ne peut pas terminer cette connexion.",
   "error.provider.geminiBrowserOpenFailed":
     "Gemini n’a pas pu ouvrir la page de connexion dans votre navigateur. Vérifiez votre navigateur par défaut, puis reconnectez-vous.",
+  "error.provider.geminiSignInTimedOut":
+    "Gemini n’a pas terminé la connexion à temps. Si le navigateur a indiqué que la connexion a été reçue, Google n’a pas répondu à Gemini. Vérifiez la connexion réseau de l’ordinateur qui exécute OpenBot et le proxy dans Réglages du serveur > Fournisseurs > Gemini > Environnement. Puis réessayez et terminez toutes les étapes Google dans le navigateur.",
   "error.provider.acpSignInFailed": "La connexion n’a pas abouti.",
   "error.provider.acpSignInFailedReason": "La connexion n’a pas abouti : {reason}",
   "error.provider.acpSignInNetwork":

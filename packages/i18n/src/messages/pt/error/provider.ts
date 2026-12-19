@@ -553,6 +553,8 @@ export const messages = {
     "O Gemini não conseguiu abrir a página de login. Instale um navegador e o xdg-utils, depois conecte a partir de uma sessão de área de trabalho neste computador anfitrião. Um servidor sem área de trabalho não consegue concluir este login.",
   "error.provider.geminiBrowserOpenFailed":
     "O Gemini não conseguiu abrir a página de login no seu navegador. Verifique o navegador padrão e conecte novamente.",
+  "error.provider.geminiSignInTimedOut":
+    "O Gemini não concluiu o login a tempo. Se o navegador mostrou que o login foi recebido, o Google não respondeu ao Gemini. Verifique a conexão de rede do computador que executa o OpenBot e o proxy em Configurações do servidor > Provedores > Gemini > Ambiente. Depois tente novamente e conclua todas as etapas do Google no navegador.",
   "error.provider.acpSignInFailed": "O login não foi concluído.",
   "error.provider.acpSignInFailedReason": "O login não foi concluído: {reason}",
   "error.provider.acpSignInNetwork":

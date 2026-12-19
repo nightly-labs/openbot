@@ -556,6 +556,8 @@ export const messages = {
     "Gemini no pudo abrir la página de inicio de sesión. Instala un navegador y xdg-utils, y conéctate desde una sesión de escritorio en este host. Un servidor sin escritorio no puede completar este inicio de sesión.",
   "error.provider.geminiBrowserOpenFailed":
     "Gemini no pudo abrir la página de inicio de sesión en tu navegador. Revisa tu navegador predeterminado y vuelve a conectarte.",
+  "error.provider.geminiSignInTimedOut":
+    "Gemini no completó el inicio de sesión a tiempo. Si el navegador indicó que se recibió el inicio de sesión, Google no respondió a Gemini. Revisa la conexión de red del equipo que ejecuta OpenBot y el proxy en Ajustes del servidor > Proveedores > Gemini > Entorno. Luego vuelve a intentarlo y completa todos los pasos de Google en el navegador.",
   "error.provider.acpSignInFailed": "El inicio de sesión no se completó.",
   "error.provider.acpSignInFailedReason": "El inicio de sesión no se completó: {reason}",
   "error.provider.acpSignInNetwork":

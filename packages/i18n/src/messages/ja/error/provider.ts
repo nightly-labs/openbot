@@ -565,6 +565,8 @@ export const messages = {
     "Gemini はサインインページを開けませんでした。ブラウザーと xdg-utils をインストールしてから、このホストのデスクトップセッションで接続してください。デスクトップのないサーバーではこのサインインを完了できません。",
   "error.provider.geminiBrowserOpenFailed":
     "Gemini はブラウザーでサインインページを開けませんでした。既定のブラウザーを確認してから、もう一度接続してください。",
+  "error.provider.geminiSignInTimedOut":
+    "Gemini は時間内にサインインを完了できませんでした。ブラウザーにサインインを受け取ったと表示された場合は、Google が Gemini に応答していません。OpenBot を実行しているコンピューターのネットワーク接続と、「サーバーの設定」>「プロバイダー」>「Gemini」>「環境」のプロキシを確認してください。その後もう一度サインインし、ブラウザーで Google の手順をすべて完了してください。",
   "error.provider.acpSignInFailed": "サインインが完了しませんでした。",
   "error.provider.acpSignInFailedReason": "サインインが完了しませんでした: {reason}",
   "error.provider.acpSignInNetwork":

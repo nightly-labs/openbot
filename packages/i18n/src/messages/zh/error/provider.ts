@@ -492,6 +492,8 @@ export const messages = {
   "error.provider.geminiBrowserUnavailable":
     "Gemini 无法打开登录页面。请安装浏览器和 xdg-utils，然后在这台主机的桌面会话中连接。没有桌面的服务器无法完成此登录。",
   "error.provider.geminiBrowserOpenFailed": "Gemini 无法在浏览器中打开登录页面。请检查默认浏览器，然后重新连接。",
+  "error.provider.geminiSignInTimedOut":
+    "Gemini 未能及时完成登录。如果浏览器显示已收到登录，说明 Google 没有回应 Gemini。请检查运行 OpenBot 的电脑的网络连接，以及“服务器设置 > 服务商 > Gemini > 环境”中的代理，然后重试，并在浏览器中完成所有 Google 步骤。",
   "error.provider.acpSignInFailed": "登录没有完成。",
   "error.provider.acpSignInFailedReason": "登录没有完成：{reason}",
   "error.provider.acpSignInNetwork":

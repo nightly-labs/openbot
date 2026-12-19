@@ -546,6 +546,8 @@ export const messages = {
     "Gemini가 로그인 페이지를 열 수 없었어요. 브라우저와 xdg-utils를 설치한 후 이 호스트의 데스크톱 세션에서 연결하세요. 데스크톱이 없는 서버에서는 이 로그인을 완료할 수 없어요.",
   "error.provider.geminiBrowserOpenFailed":
     "Gemini가 브라우저에서 로그인 페이지를 열 수 없었어요. 기본 브라우저를 확인한 후 다시 연결하세요.",
+  "error.provider.geminiSignInTimedOut":
+    "Gemini가 제시간에 로그인을 마치지 못했어요. 브라우저에 로그인을 받았다고 표시되었다면 Google이 Gemini에 응답하지 않은 거예요. OpenBot을 실행하는 컴퓨터의 네트워크 연결과 서버 설정 > 제공자 > Gemini > 환경의 프록시를 확인하세요. 그런 다음 다시 시도하고 브라우저에서 Google 단계를 모두 마치세요.",
   "error.provider.acpSignInFailed": "로그인이 완료되지 않았어요.",
   "error.provider.acpSignInFailedReason": "로그인이 완료되지 않았어요: {reason}",
   "error.provider.acpSignInNetwork":

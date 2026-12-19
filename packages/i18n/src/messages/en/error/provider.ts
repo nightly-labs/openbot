@@ -536,6 +536,8 @@ export const messages = defineMessages("error.provider", {
     "Gemini could not open the sign-in page. Install a browser and xdg-utils, then connect from a desktop session on this host. A server with no desktop cannot complete this sign-in.",
   "error.provider.geminiBrowserOpenFailed":
     "Gemini could not open the sign-in page in your browser. Check your default browser, then connect again.",
+  "error.provider.geminiSignInTimedOut":
+    "Gemini did not complete the sign-in in time. If the browser said that the sign-in was received, Google did not answer Gemini. Check the network connection of the computer that runs OpenBot and the proxy in Server settings > Providers > Gemini > Environment. Then try again, and complete all the Google steps in the browser.",
   "error.provider.acpSignInFailed": "The sign-in did not complete.",
   "error.provider.acpSignInFailedReason": "The sign-in did not complete: {reason}",
   "error.provider.acpSignInNetwork":
