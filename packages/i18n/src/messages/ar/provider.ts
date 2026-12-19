@@ -274,6 +274,7 @@ export const messages = {
   "provider.account.add": "إضافة حساب",
   "provider.account.addLabel": "إضافة حساب {name} آخر",
   "provider.account.addWithCode": "إضافة حساب برمز",
+  "provider.account.retryWithCode": "لتسجيل الدخول بطريقة أخرى، اختر «{action}».",
   "provider.account.addWithKey": "إضافة حساب بمفتاح API",
   "provider.account.count": {
     zero: "لا حسابات",

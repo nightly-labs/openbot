@@ -344,6 +344,7 @@ import { serverAgentTemplatePublishCalls } from "../agent-templates/agent-templa
 import { createPublishAgent } from "../agent-templates/PublishAgent";
 import { conversationThreads } from "../agent-threads/conversation-threads";
 import { sidebarAgentThreads } from "../agent-threads/sidebar-agent-threads";
+import { showAccountSignInFailureToast } from "../agents/account-sign-in-failure-toast";
 import {
   agentErrorDetails,
   claimErrorToast,
@@ -2736,6 +2737,7 @@ function WebWorkspaceFrame(props: WebWorkspaceProps) {
         });
         return;
       }
+      if (showAccountSignInFailureToast(event.code, event.message, providerSettings()?.accountActions)) return;
       const description = readableAgentError(remoteAgentError(event.message));
       if (!claimErrorToast(description)) return;
       if (event.code === "mcp_server_not_started") {

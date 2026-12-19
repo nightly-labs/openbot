@@ -259,6 +259,7 @@ export const messages = defineMessages("provider", {
   "provider.account.add": "Add account",
   "provider.account.addLabel": "Add another {name} account",
   "provider.account.addWithCode": "Add account with code",
+  "provider.account.retryWithCode": "To sign in another way, select “{action}”.",
   "provider.account.addWithKey": "Add account with API key",
   "provider.account.count": { one: "{count} account", other: "{count} accounts" },
   "provider.account.numbered": "Account {number}",

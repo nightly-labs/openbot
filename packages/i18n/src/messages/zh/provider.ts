@@ -251,6 +251,7 @@ export const messages = {
   "provider.account.addLabel": "添加另一个 {name} 账户",
 
   "provider.account.addWithCode": "用验证码添加账号",
+  "provider.account.retryWithCode": "如需改用其他方式登录，请选择“{action}”。",
   "provider.account.addWithKey": "用 API 密钥添加账号",
   "provider.account.count": {
     other: "{count} 个账户",

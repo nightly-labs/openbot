@@ -268,6 +268,7 @@ export const messages = {
   "provider.account.add": "Добавить аккаунт",
   "provider.account.addLabel": "Добавить ещё один аккаунт {name}",
   "provider.account.addWithCode": "Добавить аккаунт по коду",
+  "provider.account.retryWithCode": "Чтобы войти другим способом, выберите «{action}».",
   "provider.account.addWithKey": "Добавить аккаунт по API-ключу",
   "provider.account.count": {
     one: "{count} аккаунт",

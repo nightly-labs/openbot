@@ -254,6 +254,7 @@ export const messages = {
   "provider.account.add": "계정 추가",
   "provider.account.addLabel": "{name} 계정 추가",
   "provider.account.addWithCode": "코드로 계정 추가",
+  "provider.account.retryWithCode": "다른 방법으로 로그인하려면 ‘{action}’을 선택하세요.",
   "provider.account.addWithKey": "API 키로 계정 추가",
   "provider.account.count": { other: "계정 {count}개" },
   "provider.account.numbered": "계정 {number}",

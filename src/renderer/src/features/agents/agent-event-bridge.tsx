@@ -53,6 +53,7 @@ import { useSidebar } from "../sidebar/sidebar-context";
 import { readDictatedReplies, setAgentSpeechVoices } from "../speech/speech-replies";
 import { isReaderAuthor } from "../team/reader-identity";
 import { usePresence } from "../team/team-context";
+import { showAccountSignInFailureToast } from "./account-sign-in-failure-toast";
 import {
   agentErrorDetails,
   claimErrorToast,
@@ -106,7 +107,7 @@ export function AgentEventBridge() {
     });
   };
   const backdropPage = { ...agentBackdropPage, isReader };
-  const { applyAgentStatus, refreshAgentProviders } = useProviders();
+  const { applyAgentStatus, providerAccounts, refreshAgentProviders } = useProviders();
   const {
     agentList,
     setModelOptions,
@@ -542,6 +543,7 @@ export function AgentEventBridge() {
           });
           return;
         }
+        if (showAccountSignInFailureToast(event.code, shownError, providerAccounts())) return;
         const toastKey = readableAgentError(shownError);
         if (!claimErrorToast(toastKey)) return;
         const report: NotificationMetadata = {
