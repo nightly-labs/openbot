@@ -2515,14 +2515,20 @@ restored or due archive is deleted.
    `cancellation_details.reason` is `payment_failed` (`POOL_UNPAID_ARCHIVE_AFTER_MS`).
 2. `sync` makes a new `age` X25519 key, starts a multipart upload in `openbot-pool-archive-eu` with the
    operator key, and sends the machine only the `age` recipient and a presigned URL for each 100 MiB
-   part. The machine runs `move-from-boat.sh export - | age -r <recipient>`, cuts the result into parts,
-   and uploads each part with `curl`, 4 parts at a time (`PARALLEL_PARTS`). The machine keeps at most 5
-   parts (500 MiB) on its disk. From a US machine to B2 EU Central, about half of the connections go at
-   5–20 MB/s and the other half stay at about 100 KB/s, over IPv4 and IPv6 (measured 2026-12-12). So
-   `curl` stops a part that sends less than 500 KB/s for 30 s (`SLOW_PART_BYTES_PER_SECOND`,
-   `SLOW_PART_SECONDS`) and sends it again on a new connection, up to 12 times (`PART_RETRIES`). Before
-   this, one 3 GB archive needed more than 6 hours. The data does not go through the operator's
-   computer, and the machine gets no B2 key.
+   part. The machine runs `move-from-boat.sh export - | age -r <recipient>`. Then
+   `pool-archive-upload.py` reads the encrypted stream in order and calculates its SHA-256.
+   Four workers (`PARALLEL_PARTS`) upload the parts. Each worker keeps one part in a temporary
+   file, so the machine needs at most 400 MiB for the parts. The data does not go through the
+   operator's computer, and the machine gets no B2 key.
+
+   From Virginia to B2 EU Central, some new connections are much slower than others. The workers
+   reuse open HTTPS connections after a successful upload. If the first attempt uses a new
+   connection and sends less than 500 KB/s for 10 seconds, the worker closes the connection.
+   For a retry or a reused connection, the limit is 30 seconds. A temporary failure causes a
+   retry of only that part, up to 12 retries (`PART_RETRIES`). A permanent refusal or an ETag
+   mismatch stops the upload. The operator gets the part list only if the export, encryption
+   and all uploads succeed.
+
    Before the upload, `sync` aborts each incomplete multipart upload in the bucket that started more than
    6 hours ago (`UPLOAD_URL_SECONDS`). Its part URLs expired, so it cannot complete. A stopped `sync`
    leaves such an upload.
