@@ -1014,9 +1014,13 @@ runs one agent turn with the core tools, a subagent and an OpenBot tool through 
 that global and project rules of the user win, in `.openbot-build/opencode-agent-smoke/report.json`.
 
 Grok `agent stdio` ignores `--tools` and `--disallowed-tools`, so only environment and `config.toml`
-switches remove a Grok feature. At each spawn, `grok-client.ts` turns off four features that an
+switches remove a Grok feature. At each spawn, `grok-client.ts` turns off six features that an
 OpenBot agent does not use: feedback (`GROK_FEEDBACK_ENABLED`), workflows (`GROK_WORKFLOWS`), the
-turn summary (`GROK_TURN_SUMMARY`) and the skills of `~/.claude/skills` (`GROK_CLAUDE_SKILLS_ENABLED`).
+turn summary (`GROK_TURN_SUMMARY`), the skills of `~/.claude/skills` (`GROK_CLAUDE_SKILLS_ENABLED`),
+and the MCP servers of `~/.claude.json` (`GROK_CLAUDE_MCPS_ENABLED`) and `~/.cursor/mcp.json`
+(`GROK_CURSOR_MCPS_ENABLED`). A Grok agent gets its MCP servers from OpenBot, as a Claude agent does
+with `strictMcpConfig`. A copy from those files has no OpenBot sign-in, so it failed with a sign-in
+error that OpenBot showed for the OpenBot server at the same address.
 An environment value wins over every Grok config layer, so OpenBot sets a switch only when the
 user's environment and the layers below it (`$GROK_HOME/managed_config.toml`, `$GROK_HOME/config.toml`,
 `GROK_CONFIG_PATH` and `GROK_CONFIG`) all leave its key unset. When a layer does not read or parse,
