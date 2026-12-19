@@ -25,7 +25,7 @@ import {
   type SubmissionDialog,
 } from "./marketplace-view";
 
-export const COMMUNITY_KIND_LABEL = {
+const COMMUNITY_KIND_LABEL = {
   app: "marketplace.community.app",
   agent: "chat.reference.kind.agent",
   skill: "chat.reference.kind.skill",
