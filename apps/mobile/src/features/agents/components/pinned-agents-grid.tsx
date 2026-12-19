@@ -157,7 +157,6 @@ const PinnedAgentItem = memo(function PinnedAgentItem({ agent: listed }: { agent
       accessibilityLabel={agentListStateLabel(t, openLabel, waitReason, unreadTotal, unreadInThreads)}
       accessibilityRole="button"
       className="w-full items-center gap-2 px-1"
-      onPressIn={openThreadTaskId ? undefined : agentChatPreview.onPressIn}
       onOpen={prefetchChat}
       delayLongPress={longPressDelay}
       onLongPress={holdMenu.onLongPress}
@@ -200,7 +199,6 @@ const PinnedAgentItem = memo(function PinnedAgentItem({ agent: listed }: { agent
       >
         {agent.name}
       </Typography.Paragraph>
-      {agentChatPreview.measurer}
     </ChatLinkPressable>
   );
   return (
@@ -214,11 +212,7 @@ const PinnedAgentItem = memo(function PinnedAgentItem({ agent: listed }: { agent
             {menuKey > 0 ? <AgentAndroidMenu key={menuKey} agent={agent} onClose={() => setMenuKey(0)} /> : null}
           </View>
         ) : (
-          <AgentContextMenuLink
-            agent={agent}
-            href={openHref}
-            preview={openThreadTaskId ? null : agentChatPreview.preview}
-          >
+          <AgentContextMenuLink agent={agent} href={openHref} preview={openThreadTaskId ? null : agentChatPreview}>
             {trigger}
           </AgentContextMenuLink>
         )}
