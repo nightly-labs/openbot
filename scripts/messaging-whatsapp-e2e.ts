@@ -39,7 +39,7 @@ import type { AgentBrowserHost } from "../src/backend/agent/turn-lifecycle";
 import { AgentService } from "../src/backend/agent-service";
 import { AgentStore } from "../src/backend/agent-store";
 import { runCauseEffect } from "../src/backend/effect-boundary";
-import { MailboxStore } from "../src/backend/mailbox-store";
+import { MailboxStore, MESSAGING_LANE } from "../src/backend/mailbox-store";
 import { type MessagingCredentials, MessagingService } from "../src/backend/messaging/messaging-service";
 import { MessagingStatusPosts } from "../src/backend/messaging/messaging-status-posts";
 import type { MessagingLink } from "../src/backend/messaging/messaging-store";
@@ -792,6 +792,102 @@ async function run() {
       assert.equal(agent?.name, "WhatsApp Orchestrator");
       assert.equal(connection(messaging)?.orchestratorAgentId, added.agentId);
       return { agentId: added.agentId };
+    });
+
+    await step("group requests leave room for a direct reply on a linked number (#34261)", async () => {
+      const agentId = connection(messaging)?.orchestratorAgentId;
+      assert.ok(agentId);
+      const contact = "48600100990";
+      const chat = `${contact}@s.whatsapp.net`;
+      const connectionKey = connectionId(agents);
+      await runCauseEffect(messaging.addWhatsAppSender(OWNER, { id: contact, kind: "contact", name: "Jan" }));
+      const groupRequest = (authorId: string, id: string) =>
+        runCauseEffect(
+          agents.messaging.receive({
+            connectionId: connectionKey,
+            agentId,
+            platformChannelId: GROUP,
+            threadKey: id,
+            isDirect: false,
+            title: "Team",
+            text: id,
+            sourcePaths: [],
+            origin: { authorId, authorName: "Member", platformMessageId: id },
+            idempotencyKey: `messaging:${connectionKey}:${GROUP}:${id}`,
+          }),
+        );
+      const direct = async (text: string) => {
+        const entry = message({ chat, text });
+        const id = entry.key.id ?? "";
+        phone.current().receive([entry]);
+        await until(() => received(agents, chat, id), text);
+        return id;
+      };
+      const running = await groupRequest(contact, "group-running");
+      assert.equal(running.status, "queued");
+      await runCauseEffect(mailbox.markStarting(running.deliveryId));
+      await runCauseEffect(mailbox.markRunning(running.deliveryId, "turn-group-running"));
+      const waiting = await groupRequest(contact, "group-waiting");
+      assert.equal(waiting.status, "queued");
+      assert.equal((await groupRequest(contact, "group-third")).status, "busy");
+      const first = await direct("When is the meeting?");
+      const second = await direct("Please check the invite.");
+      const third = await direct("I need the time in Warsaw.");
+      const link = agents.messaging.store.linkByKey(connectionKey, chat, "dm");
+      assert.ok(link);
+      const open = () => mailbox.unresolvedMessagingDeliveries(link.linkId);
+      const requests = open();
+      assert.equal(requests.length, 2);
+      const followUp = requests[1];
+      assert.ok(followUp);
+      assert.deepEqual(mailbox.messagingOrigin(followUp.delivery.id)?.mergedMessageIds, [third]);
+      assert.equal(phone.textsTo(chat).length, 0);
+      const next = () => mailbox.nextQueued(agentId, MESSAGING_LANE)?.delivery.id;
+      await runCauseEffect(mailbox.markTerminal(running.deliveryId, "completed", null));
+      assert.equal(next(), waiting.deliveryId);
+      await runCauseEffect(mailbox.markStarting(waiting.deliveryId));
+      await runCauseEffect(mailbox.markTerminal(waiting.deliveryId, "completed", null));
+      assert.equal(next(), requests[0]?.delivery.id);
+      await finishMessage(chat, first, "turn-direct-time", "At noon.");
+      await until(() => phone.textsTo(chat).includes("At noon."), "the first direct reply");
+      assert.equal(next(), followUp.delivery.id);
+      await finishMessage(chat, second, "turn-direct-zone", "At noon in Warsaw.");
+      await until(
+        () => phone.textsTo(chat).includes("At noon in Warsaw."),
+        "the direct reply after both group requests",
+      );
+      assert.deepEqual(phone.textsTo(chat), ["At noon.", "At noon in Warsaw."]);
+
+      const groups: string[] = [];
+      for (let index = 0; index < 19; index++) {
+        const result = await groupRequest(`member-${index}`, `group-limit-${index}`);
+        assert.equal(result.status, "queued");
+        groups.push(result.deliveryId);
+      }
+      assert.equal((await groupRequest("member-19", "group-limit-19")).status, "busy");
+      const reserved = await direct("Can you still reply?");
+      assert.equal(open().length, 1);
+      const other = "48600100991";
+      await runCauseEffect(messaging.addWhatsAppSender(OWNER, { id: other, kind: "contact", name: "Ada" }));
+      const otherChat = `${other}@s.whatsapp.net`;
+      const refused = message({ chat: otherChat, text: "One more request" });
+      phone.current().receive([refused]);
+      await until(
+        () =>
+          phone.sent.some(
+            ({ content }) =>
+              "react" in content && content.react.key?.id === refused.key.id && content.react.text === "❌",
+          ),
+        "the full queue reaction",
+      );
+      assert.equal(received(agents, otherChat, refused.key.id ?? ""), false);
+      await runCauseEffect(messaging.removeWhatsAppSender(OWNER, other));
+      for (const id of groups) mailbox.cancelNow(agentId, id);
+      assert.equal(next(), open()[0]?.delivery.id);
+      await finishMessage(chat, reserved, "turn-reserved", "Yes, I can.");
+      await until(() => phone.textsTo(chat).includes("Yes, I can."), "the reply after cancellation");
+      await runCauseEffect(messaging.removeWhatsAppSender(OWNER, contact));
+      return { groupRequests: groups.length, directReplies: phone.textsTo(chat) };
     });
 
     await step("orchestrator: a lead's reply to a teammate's post names the teammate (#9978)", async () => {
@@ -1657,7 +1753,7 @@ async function run() {
       }
     });
 
-    const finishMessage = async (chat: string, messageId: string, turnId: string, answer: string) => {
+    async function finishMessage(chat: string, messageId: string, turnId: string, answer: string) {
       await until(() => received(agents, chat, messageId), `the incoming message ${messageId}`);
       const link = agents.messaging.store.linkByKey(connectionId(agents), chat, "dm");
       assert.ok(link, "No conversation for the chat.");
@@ -1681,7 +1777,7 @@ async function run() {
       database.persistStreamingMessage({ snapshot, messageId: `${turnId}:answer`, eventType: "item.completed" });
       await runCauseEffect(mailbox.markTerminal(request.delivery.id, "completed", null));
       agents.messaging.event({ type: "turn-completed", ...turn, status: "completed" }, scope);
-    };
+    }
 
     await reactionStep(
       "direct turns: a quiet answer sends no status, and disabled reactions send no removal (#26493, #29272)",
