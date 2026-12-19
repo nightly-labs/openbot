@@ -1648,6 +1648,13 @@ its work (#8214). Voice on the desktop does not read the answer again when it re
 a progress update.
 `scripts/codex-empty-lead-turn-e2e.ts` checks these paths.
 
+Gemini (Antigravity) can write its reply and then run one more tool step before the turn ends
+(#34041). The ACP client keeps text before a tool step as a step note, and Antigravity gets no
+"no answer" notice, so the chat showed no reply. For a completed main-chat turn that only the user
+asked for and that has no answer, `TurnLifecycle` makes the last note of an Antigravity turn the
+answer, also when tool steps came after it (`noteBeforeLastSteps`). A later reply still wins, and
+the other providers keep the rule above. `scripts/antigravity-reply-before-step-e2e.ts` checks it.
+
 A message to an agent that runs a turn follows the busy-message mode: "steer" takes it into the
 running turn, "queue" starts it after the turn. The default is "steer" (`DEFAULT_BUSY_MESSAGE_MODE`).
 A user message does not steer into a turn that runs a request from another agent: it waits with the
