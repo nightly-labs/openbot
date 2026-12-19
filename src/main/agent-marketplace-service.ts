@@ -135,7 +135,7 @@ export class AgentMarketplaceService {
       const detail = yield* this.auth
         .requestAuthorized(
           `/v1/marketplace/agents/${encodeURIComponent(agentId)}/listing`,
-          { method: "GET" },
+          { method: "GET", cache: "no-store" },
           decodeMarketplaceAgentDetail,
         )
         .pipe(toAgentMarketplaceFailure);
@@ -209,6 +209,15 @@ export class AgentMarketplaceService {
           cause: new Error(sourceText("error.marketplace.timezoneInvalid")),
         });
       const detail = yield* this.getListing(input.listingId);
+      if (
+        (input.expectedVersionId !== undefined || input.expectedVerified !== undefined) &&
+        (detail.id !== input.listingId ||
+          detail.versionId !== input.expectedVersionId ||
+          (detail.verified === true) !== input.expectedVerified)
+      )
+        return yield* new AgentMarketplaceFailure({
+          cause: new Error(sourceText("error.marketplace.changedSinceOpened")),
+        });
       const existing = input.agentId
         ? this.agents.listAgents().find((candidate) => candidate.id === input.agentId)
         : undefined;

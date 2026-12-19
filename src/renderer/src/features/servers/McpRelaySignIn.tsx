@@ -65,6 +65,7 @@ export function McpRelaySignIn(props: {
         {(open) => (
           <McpSignInRelayDialog
             name={open.name}
+            onError={props.tools.onError}
             hostName={open.relay.hostName}
             page={open.page}
             onOpen={() => open.relay.open(open.url)}

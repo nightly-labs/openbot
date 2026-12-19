@@ -1,15 +1,19 @@
+import { createHash } from "node:crypto";
 import {
   type DashboardPage,
   type DashboardPageAction,
   type DashboardPageChange,
+  type DashboardPageImport,
   type DashboardPageList,
   type DashboardPagesSnapshot,
   type DashboardPageView,
+  dashboardImportPrefix,
   dashboardPageSummary,
   dashboardPageView,
   isDashboardPageStoreAction,
 } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
+import { redactSecrets } from "@openbot/logging";
 import { Effect } from "effect";
 import type { AgentDashboardPages, DashboardPageRoutine } from "../backend/agent/dashboard-page-tools";
 import {
@@ -59,6 +63,21 @@ export class DashboardPagesService {
     if (!page || (keep && !keep(page.agentId))) return null;
     return dashboardPageView(dashboardPageForSharing(page), this.#nextRefreshAt(page));
   }
+
+  readonly importPage = Effect.fn("DashboardPages.importPage")(function* (
+    this: DashboardPagesService,
+    { agentId, revision, title, markdown }: DashboardPageImport,
+    agentExists: (agentId: string) => boolean,
+  ) {
+    yield* storedSync(() => {
+      if (!agentExists(agentId)) throw new DashboardPageChangeRefused("unknown-page");
+      if (redactSecrets(title) !== title || redactSecrets(markdown) !== markdown)
+        throw new DashboardPageChangeRefused("content");
+    });
+    const pageId = dashboardImportPrefix(revision) + createHash("sha256").update(agentId).digest("hex").slice(0, 32);
+    yield* this.#mutate({ type: "write", createOnly: true, page: { id: pageId, agentId, title, markdown } });
+    return { pageId };
+  }).bind(this);
 
   readonly change = Effect.fn("DashboardPages.change")(function* (
     this: DashboardPagesService,

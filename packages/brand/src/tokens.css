@@ -295,6 +295,10 @@
   --openbot-leading-3xl: 30px;
 
   --openbot-text-display: 32px;
+  --openbot-text-preview-caption: 2.5cqw;
+  --openbot-text-preview-body: 3cqw;
+  --openbot-text-preview-title: 3.6cqw;
+  --openbot-text-preview-value: 4cqw;
   --openbot-text-usage-total: clamp(2rem, 3.5cqi, 2.75rem);
   --openbot-text-usage-savings: calc(var(--openbot-text-display) * 3.25);
   --openbot-text-usage-savings-multiple: calc(var(--openbot-text-display) * 2);

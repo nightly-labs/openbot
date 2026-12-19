@@ -1,3 +1,4 @@
+import { isMarketplaceTheme } from "@openbot/contracts/community-marketplace";
 import { INPUT_LIMITS } from "@openbot/contracts/input-limits";
 import type {
   AgentDefaults,
@@ -249,6 +250,14 @@ export function parseAppAppearancePreference(input: unknown): SetAppAppearancePr
     throw new Error("Transparent window must be true or false.");
   if (palette !== undefined && palette !== null && !isAppThemePaletteId(palette))
     throw new Error("Theme palette is invalid.");
+  const { marketplaceTheme, expectedPalette } = input;
+  if (marketplaceTheme !== undefined && (!isMarketplaceTheme(marketplaceTheme) || palette !== marketplaceTheme.id))
+    throw new Error("Theme palette is invalid.");
+  if (
+    expectedPalette !== undefined &&
+    (palette === undefined || (expectedPalette !== null && !isAppThemePaletteId(expectedPalette)))
+  )
+    throw new Error("Theme palette is invalid.");
   if (
     appearance === undefined &&
     transparentWindow === undefined &&
@@ -263,6 +272,8 @@ export function parseAppAppearancePreference(input: unknown): SetAppAppearancePr
     ...(appearance === undefined ? {} : { appearance }),
     ...(transparentWindow === undefined ? {} : { transparentWindow }),
     ...(palette === undefined ? {} : { palette }),
+    ...(marketplaceTheme === undefined ? {} : { marketplaceTheme }),
+    ...(expectedPalette === undefined ? {} : { expectedPalette }),
     ...(chatBackgroundLight === undefined ? {} : { chatBackgroundLight: parseChatBackground(chatBackgroundLight) }),
     ...(chatBackgroundDark === undefined ? {} : { chatBackgroundDark: parseChatBackground(chatBackgroundDark) }),
     ...(interfaceFont === undefined ? {} : { interfaceFont: parseFontFamily(interfaceFont) }),
@@ -577,11 +588,14 @@ export function requireSkillId(value: unknown): string {
 }
 
 export function parseInstallSkill(input: unknown): InstallSkillInput {
-  if (!isObject(input)) throw new Error("Invalid skill installation.");
+  if (!isObject(input) || (input.expectedVerified !== undefined && input.versionId === undefined))
+    throw new Error("Invalid skill installation.");
+  const expectedVerified = optionalBoolean(input.expectedVerified, "expectedVerified");
   return {
     agentId: requireString(input.agentId, "agentId"),
     skillId: requireSkillId(input.skillId),
     ...(input.versionId === undefined ? {} : { versionId: requireString(input.versionId, "versionId") }),
+    ...(expectedVerified === undefined ? {} : { expectedVerified }),
     ...(input.replaceModified === true ? { replaceModified: true } : {}),
   };
 }
@@ -658,9 +672,14 @@ export function parseSubmitMarketplaceAgent(input: unknown): SubmitMarketplaceAg
 }
 
 export function parseInstallMarketplaceAgent(input: unknown): InstallMarketplaceAgentInput {
-  if (!isObject(input)) throw new Error("Invalid agent installation.");
+  if (!isObject(input) || (input.expectedVerified === undefined) !== (input.expectedVersionId === undefined))
+    throw new Error("Invalid agent installation.");
+  const expectedVerified = optionalBoolean(input.expectedVerified, "expectedVerified");
   return {
     listingId: requireString(input.listingId, "listingId"),
+    ...(expectedVerified === undefined
+      ? {}
+      : { expectedVersionId: requireString(input.expectedVersionId, "expectedVersionId"), expectedVerified }),
     ...(input.agentId === undefined
       ? {}
       : { agentId: requireString(input.agentId, "agentId", INPUT_LIMITS.identifier) }),

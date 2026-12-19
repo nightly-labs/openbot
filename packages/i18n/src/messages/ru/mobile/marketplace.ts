@@ -138,4 +138,31 @@ export const messages = {
   "mobile.marketplace.try.skillNotAdded": "Добавьте навык агенту, чтобы попробовать его.",
   "mobile.marketplace.try.skillNotReady": "Включите или обновите этот навык у агента, чтобы попробовать его.",
   "mobile.marketplace.try.appNotConnected": "Подключите приложение, чтобы попробовать его.",
+  "mobile.marketplace.community.mine": "Мои заявки",
+  "mobile.marketplace.community.new": "Новая заявка",
+  "mobile.marketplace.community.edit": "Обновить заявку",
+  "mobile.marketplace.community.submit": "На проверку",
+  "mobile.marketplace.community.sending": "Отправка на проверку",
+  "mobile.marketplace.community.failed": "Не удалось отправить на проверку. Повторите попытку.",
+  "mobile.marketplace.community.empty": "Пока нет заявок. Нажмите +, чтобы создать заявку.",
+  "mobile.marketplace.community.public":
+    "Ваше имя и заявка будут опубликованы. Не добавляйте пароли, ключи и личные данные.",
+  "mobile.marketplace.community.type": "Тип",
+  "mobile.marketplace.community.name": "Название",
+  "mobile.marketplace.community.tagline": "Краткое описание",
+  "mobile.marketplace.community.url": "Общедоступный адрес MCP",
+  "mobile.marketplace.community.instructions": "Инструкции",
+  "mobile.marketplace.community.notes": "Примечания к выпуску",
+  "mobile.marketplace.community.versions": "История версий",
+  "mobile.marketplace.community.invalidVersion":
+    "Используйте формат версии 1.0.0. Для обновления нужна версия выше опубликованной.",
+  "mobile.marketplace.community.invalidUrl":
+    "Введите общедоступный HTTPS-адрес без учётных данных и параметров запроса.",
+  "mobile.marketplace.community.invalid": "Перед отправкой проверьте название, описание и содержимое.",
+  "mobile.marketplace.community.inReview": "На проверке",
+  "mobile.marketplace.community.changesRequested": "Нужны изменения",
+  "mobile.marketplace.community.listed": "Опубликовано",
+  "mobile.marketplace.community.verified": "Проверенные",
+  "mobile.marketplace.community.connect":
+    "Агенты могут отправлять данные на этот адрес. Подключайтесь, только если доверяете ему.\n\n{url}",
 } as const satisfies PartialTranslation<typeof source>;

@@ -1,4 +1,5 @@
 import { isGithubSkillId } from "@openbot/contracts/ipc";
+import { MARKETPLACE_INSTALL_PIN_CAPABILITY } from "@openbot/contracts/team-protocol/agent-install-v1";
 import { GITHUB_SKILLS_CAPABILITY } from "@openbot/contracts/team-protocol/github-skills-v1";
 import { SKILLS_ADMIN_CAPABILITY, SKILLS_ADMIN_ROUTES } from "@openbot/contracts/team-protocol/skills-admin-v1";
 import { sourceText } from "@openbot/i18n/source";
@@ -17,12 +18,17 @@ export async function routeSkillsAdmin(
   const { method, url, capabilities, member, request, json } = context;
   const path = method === "POST" ? url.pathname : "";
   const list = path === SKILLS_ADMIN_ROUTES.list;
-  const install = path === SKILLS_ADMIN_ROUTES.install;
+  const pinned = path === SKILLS_ADMIN_ROUTES.installPinned;
+  const install = pinned || path === SKILLS_ADMIN_ROUTES.install;
   const uninstall = path === SKILLS_ADMIN_ROUTES.uninstall;
   const setEnabled = path === SKILLS_ADMIN_ROUTES.setEnabled;
   if (!list && !install && !uninstall && !setEnabled) return "unmatched";
   const skills = admin?.skills;
-  if (!skills || !capabilities.has(SKILLS_ADMIN_CAPABILITY))
+  if (
+    !skills ||
+    !capabilities.has(SKILLS_ADMIN_CAPABILITY) ||
+    (pinned && !capabilities.has(MARKETPLACE_INSTALL_PIN_CAPABILITY))
+  )
     throw new HttpError(400, sourceText("error.team.skillsUnsupported"));
   requireAdmin(member);
   const body = await readJson(request);
@@ -31,6 +37,8 @@ export async function routeSkillsAdmin(
     if (list) return json(200, await runCauseEffect(skills.listInstalled(stringField(body, "agentId"))));
     if (install) {
       const input = parseInstallSkill(body);
+      if (pinned !== (input.expectedVerified !== undefined))
+        throw new HttpError(400, sourceText("error.skill.metadataMismatch"));
       if (isGithubSkillId(input.skillId) && !capabilities.has(GITHUB_SKILLS_CAPABILITY))
         throw new HttpError(400, sourceText("error.skill.githubHostTooOld"));
       return json(200, await runCauseEffect(skills.install(input)));

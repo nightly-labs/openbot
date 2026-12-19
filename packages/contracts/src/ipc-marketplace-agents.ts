@@ -107,6 +107,8 @@ export interface SubmitMarketplaceAgentInput {
 export interface InstallMarketplaceAgentInput {
   listingId: string;
   agentId?: string;
+  expectedVersionId?: string;
+  expectedVerified?: boolean;
   timezone: string;
   receiptId: string;
 }

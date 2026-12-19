@@ -66,6 +66,14 @@ export const messages = {
     "Un mot de la routine « {name} » est un mot de passe ou un autre secret qu’OpenBot conserve, ou en contient un. Modifiez ce mot ou ce secret, puis publiez à nouveau.",
   "error.marketplace.savedSecretInSkill":
     "Un mot de la compétence « {name} » est un mot de passe ou un autre secret qu’OpenBot conserve, ou en contient un. Modifiez ce mot ou ce secret, puis publiez à nouveau.",
+  "error.marketplace.submissionInvalid": "Vérifiez les champs de votre envoi et réessayez.",
+  "error.marketplace.submissionPrivate": "Retirez les secrets et les adresses e-mail avant l’envoi.",
+  "error.marketplace.submissionConflict": "Actualisez vos envois avant de faire une autre modification.",
+  "error.marketplace.submissionVersion": "Saisissez une version supérieure à la version publiée.",
+  "error.marketplace.listingLimit":
+    "Vous pouvez proposer jusqu’à 5 éléments par type. Ouvrez une proposition existante pour envoyer une nouvelle version.",
+  "error.marketplace.submissionLimit": "Vous avez atteint la limite d’envois. Réessayez plus tard.",
+  "error.marketplace.submissionUnavailable": "Le service d’examen est indisponible. Réessayez plus tard.",
   "error.marketplace.catalogLoadFailed": "Impossible de charger la marketplace. Réessayez.",
   "error.marketplace.templateUnreadable":
     "Impossible de lire cet agent partagé. Son propriétaire l’a peut-être supprimé.",

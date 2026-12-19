@@ -11,12 +11,15 @@ export interface McpConnectSubject {
   config: McpServerConfig;
 }
 
+export type McpErrorHandler = (message: string, cause?: unknown) => void;
+
 export interface McpConnectBaseProps {
   open: boolean;
   subject: McpConnectSubject;
   onTest: (config: McpServerConfig) => Promise<McpTestResult>;
   onConnected: (config: McpServerConfig) => void;
   onCancel: () => void;
+  onError?: McpErrorHandler | undefined;
   connectOnOpen?: boolean | undefined;
   alternative?: JSX.Element;
   stepper?: JSX.Element;
@@ -27,7 +30,7 @@ export interface ConnectState {
   error: string;
 }
 
-export function createConnectRun(props: Pick<McpConnectBaseProps, "onTest" | "onConnected">) {
+export function createConnectRun(props: Pick<McpConnectBaseProps, "onTest" | "onConnected" | "onError">) {
   const { t, errorMessage, sourceText } = useText();
   const [state, setState] = createStore<ConnectState>({ phase: "idle", error: "" });
   let run = 0;
@@ -43,6 +46,14 @@ export function createConnectRun(props: Pick<McpConnectBaseProps, "onTest" | "on
     });
   }
 
+  function fail(message: string, cause?: unknown) {
+    setState((current) => {
+      current.phase = "failed";
+      current.error = props.onError ? "" : message;
+    });
+    props.onError?.(message, cause);
+  }
+
   async function attempt(authorize: () => Promise<McpServerConfig>) {
     if (busy()) return;
     const started = ++run;
@@ -55,20 +66,11 @@ export function createConnectRun(props: Pick<McpConnectBaseProps, "onTest" | "on
       if (started !== run) return;
       const result = await props.onTest(authorized);
       if (started !== run) return;
-      if (result.error) {
-        setState((current) => {
-          current.phase = "failed";
-          current.error = sourceText(result.error ?? "");
-        });
-        return;
-      }
+      if (result.error) return fail(sourceText(result.error));
       props.onConnected(authorized);
     } catch (cause) {
       if (started !== run) return;
-      setState((current) => {
-        current.phase = "failed";
-        current.error = errorMessage(cause, t("mcp.connect.unreachable"));
-      });
+      fail(errorMessage(cause, t("mcp.connect.unreachable")), cause);
     }
   }
 
@@ -132,7 +134,7 @@ export function McpConnectShell(props: McpConnectShellProps) {
     >
       {props.children}
       {props.alternative}
-      <Show when={props.state.phase === "failed"}>
+      <Show when={props.state.phase === "failed" && props.state.error}>
         <Alert tone="danger" role="alert">
           <AlertIcon>
             <OctagonX />

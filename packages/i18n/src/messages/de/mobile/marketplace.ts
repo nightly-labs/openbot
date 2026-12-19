@@ -143,4 +143,31 @@ export const messages = {
   "mobile.marketplace.try.skillNotReady":
     "Aktiviere oder aktualisiere die Fähigkeit bei einem Agenten, um sie zu testen.",
   "mobile.marketplace.try.appNotConnected": "Verbinde die App, um sie zu testen.",
+  "mobile.marketplace.community.mine": "Meine Beiträge",
+  "mobile.marketplace.community.new": "Neuer Beitrag",
+  "mobile.marketplace.community.edit": "Beitrag aktualisieren",
+  "mobile.marketplace.community.submit": "Zur Prüfung einreichen",
+  "mobile.marketplace.community.sending": "Wird zur Prüfung eingereicht",
+  "mobile.marketplace.community.failed": "Der Beitrag konnte nicht eingereicht werden. Versuchen Sie es erneut.",
+  "mobile.marketplace.community.empty": "Noch keine Beiträge. Tippen Sie auf +, um einen zu erstellen.",
+  "mobile.marketplace.community.public":
+    "Ihr Name und Ihr Beitrag werden veröffentlicht. Geben Sie keine Passwörter, Schlüssel oder privaten Daten an.",
+  "mobile.marketplace.community.type": "Typ",
+  "mobile.marketplace.community.name": "Name",
+  "mobile.marketplace.community.tagline": "Kurzbeschreibung",
+  "mobile.marketplace.community.url": "Öffentliche MCP-Adresse",
+  "mobile.marketplace.community.instructions": "Anweisungen",
+  "mobile.marketplace.community.notes": "Versionshinweise",
+  "mobile.marketplace.community.versions": "Versionsverlauf",
+  "mobile.marketplace.community.invalidVersion":
+    "Verwenden Sie eine Version wie 1.0.0. Für ein Update muss die Version höher als die veröffentlichte sein.",
+  "mobile.marketplace.community.invalidUrl":
+    "Geben Sie eine öffentliche HTTPS-Adresse ohne Anmeldedaten oder Abfrageparameter ein.",
+  "mobile.marketplace.community.invalid": "Prüfen Sie vor dem Einreichen den Namen, die Beschreibung und den Inhalt.",
+  "mobile.marketplace.community.inReview": "In Prüfung",
+  "mobile.marketplace.community.changesRequested": "Änderungen nötig",
+  "mobile.marketplace.community.listed": "Veröffentlicht",
+  "mobile.marketplace.community.verified": "Geprüft",
+  "mobile.marketplace.community.connect":
+    "Agenten können Daten an diese Adresse senden. Verbinden Sie sich nur, wenn Sie ihr vertrauen.\n\n{url}",
 } as const satisfies PartialTranslation<typeof source>;

@@ -1,3 +1,4 @@
+import type { McpErrorHandler } from "@openbot/ui/features/settings/McpConnectShell";
 import type { McpSignInPageSource, McpSignInRelaySource } from "@openbot/ui/features/settings/McpSignInPage";
 import { useText } from "@openbot/ui/text";
 import type { McpPanelSignInApp } from "./McpSignInAppSection";
@@ -15,6 +16,7 @@ import {
 } from "./mcp-servers";
 
 export interface McpServerTools {
+  onError?: McpErrorHandler | undefined;
   servers: () => readonly McpServerConfig[];
   signIns: () => Record<string, McpSignInState>;
   save: (config: McpServerConfig) => Promise<McpServerConfig>;
@@ -51,8 +53,15 @@ interface McpServerHostTab {
 
 export type SettledTest = Exclude<McpTestState, { status: "testing" } | { status: "signing-in" }>;
 
-export function useMcpRuns(tools: () => McpServerTools) {
+export function useMcpRuns(tools: () => McpServerTools, inlineError: (message: string) => void) {
   const { t, sourceText, errorMessage } = useText();
+
+  function saveFailed(cause: unknown) {
+    const message = errorMessage(cause, t("mcp.panel.saveFailed"));
+    const notify = tools().onError;
+    if (notify) notify(message, cause);
+    else inlineError(message);
+  }
 
   function failureText(error: string): string {
     return tools().signIn() && isMcpSignInOnHost(error) ? t("error.backend.mcpSignInRequired") : sourceText(error);
@@ -104,7 +113,7 @@ export function useMcpRuns(tools: () => McpServerTools) {
 
   const testMessage = (test: McpTestState) => mcpTestMessage(test, t);
 
-  return { runTest, runSignIn, canSignIn, testMessage };
+  return { runTest, runSignIn, canSignIn, testMessage, saveFailed };
 }
 
 export function mcpTestTone(test: McpTestState): "danger" | "success" | "muted" {

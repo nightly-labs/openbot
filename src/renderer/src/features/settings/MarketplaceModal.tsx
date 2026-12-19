@@ -26,6 +26,7 @@ import {
   type MarketplaceControllerProps,
   type PendingSkillConfirm,
 } from "./marketplace-controller";
+import { marketplaceToast } from "./marketplace-toast";
 import { T3_CODE_ICON, T3_CODE_NAME } from "./t3-code-app";
 
 export interface MarketplaceModalProps extends MarketplaceControllerProps {
@@ -40,10 +41,14 @@ export interface MarketplaceModalProps extends MarketplaceControllerProps {
 export function MarketplaceModal(props: MarketplaceModalProps) {
   const { t } = useText();
   const nav = createMarketplaceNavigation();
-  const controller = createMarketplaceController(props, (tools) => ({
-    form: (form) => <McpServerForm tools={tools} id={form.id} onClose={form.onClose} />,
-    controls: (controls) => <McpServerControls tools={tools} id={controls.id} />,
-  }));
+  const controller = createMarketplaceController(
+    props,
+    (id) => nav.go({ kind: "app", id: `custom:${id}` }),
+    (tools) => ({
+      form: (form) => <McpServerForm tools={tools} id={form.id} onClose={form.onClose} />,
+      controls: (controls) => <McpServerControls tools={tools} id={controls.id} />,
+    }),
+  );
   const skillConfirmTitle = (confirm: PendingSkillConfirm) =>
     t(confirm.kind === "replace" ? "skill.confirm.replaceTitle" : "skill.confirm.removeTitle");
   const skillConfirmBody = (confirm: PendingSkillConfirm) =>
@@ -155,7 +160,7 @@ export function MarketplaceModal(props: MarketplaceModalProps) {
   createEffect(
     () => (props.open ? props.connectors?.available() : undefined),
     (controllers) => {
-      const stops = (controllers ?? []).map((connector) => connector.watch());
+      const stops = untrack(() => (controllers ?? []).map((connector) => connector.watch()));
       return () => {
         for (const stop of stops) stop();
       };
@@ -231,6 +236,7 @@ export function MarketplaceModal(props: MarketplaceModalProps) {
       <Show when={controller.t3Connect.step === "where"}>
         <T3CodeWhereDialog
           open={true}
+          onError={marketplaceToast.error}
           name={T3_CODE_NAME}
           iconUrl={T3_CODE_ICON}
           steps={controller.t3Connect.steps}
@@ -257,6 +263,7 @@ export function MarketplaceModal(props: MarketplaceModalProps) {
         {(pending) => (
           <McpConnectDialog
             subject={pending.subject}
+            onError={marketplaceToast.error}
             flows={pending.flows}
             onTest={controller.testPluginApp}
             onSignIn={controller.signInPluginApp}
@@ -286,6 +293,7 @@ export function MarketplaceModal(props: MarketplaceModalProps) {
                   {(relay) => (
                     <McpSignInRelayDialog
                       name={pending.subject.name}
+                      onError={marketplaceToast.error}
                       iconUrl={pending.subject.iconUrl}
                       hostName={props.pluginHostName ?? ""}
                       page={relay.page}

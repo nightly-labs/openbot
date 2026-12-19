@@ -6,11 +6,13 @@ import type { JSX } from "@solidjs/web";
 import { createEffect, createMemo, createStore, For, Match, onCleanup, Show, Switch, untrack } from "solid-js";
 import { Done, ListingPanel, MissingNotice } from "./MarketplaceParts";
 import { GroupHead, MarketplaceSearch, SourceSwitch, VerifiedMark } from "./MarketplaceSkills";
+import { SubmitButton } from "./MarketplaceSubmitDialog";
 import { CATEGORY_LABELS, createMarketplaceListing } from "./marketplace-listing";
 import type { MarketplaceModel } from "./marketplace-model";
 import {
   type MarketplaceNavigation,
   type MarketplaceScope,
+  publishedRevisions,
   type SkillSource,
   sourceVerified,
 } from "./marketplace-view";
@@ -226,9 +228,10 @@ function createFeaturedAgents(
   onCleanup(() => {
     version++;
   });
+  const revision = createMemo(() => publishedRevisions(scope.model, "agent"));
   createEffect(
-    () => sourceVerified(scope.nav.state.agentSource),
-    (verified) => {
+    () => [sourceVerified(scope.nav.state.agentSource), revision()] as const,
+    ([verified]) => {
       const current = ++version;
       void untrack(() =>
         scope.model.listAgents({
@@ -314,6 +317,7 @@ export function AgentLibrary(props: { scope: MarketplaceScope; noMatch: JSX.Elem
         <AgentsHead nav={nav()} title={t("marketplace.tab.agents")} description={t("marketplace.description.agents")} />
         <div class="marketplace-toolbar">
           <MarketplaceSearch nav={nav()} />
+          <SubmitButton scope={props.scope} kind="agent" />
         </div>
       </header>
       <div class="marketplace-stack">
@@ -369,6 +373,7 @@ export function AgentGroupPage(props: { scope: MarketplaceScope; category: Skill
   const label = () => t(CATEGORY_LABELS[category]);
   const listing = createMarketplaceListing({
     list: (query) => model().listAgents(query),
+    revision: () => publishedRevisions(model(), "agent"),
     query: () => nav().state.query,
     category: () => category,
     verified: () => sourceVerified(nav().state.agentSource),

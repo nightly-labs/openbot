@@ -1,3 +1,4 @@
+import type { CommunityDraft } from "@openbot/contracts/community-marketplace";
 import type {
   MarketplaceAgentDetail,
   MarketplaceAgentPage,
@@ -7,8 +8,15 @@ import type {
   MarketplaceSkillQuery,
 } from "@openbot/contracts/ipc";
 import type { PluginCatalog } from "@openbot/contracts/plugin-catalog";
+import { containsSecret } from "@openbot/logging";
 import { runTeamEffect } from "@openbot/team-client";
-import { createMarketplaceCatalog, type MarketplaceCatalog } from "@openbot/team-client/marketplace-catalog";
+import {
+  createCommunityAccount,
+  createMarketplaceCatalog,
+  type MarketplaceCatalog,
+} from "@openbot/team-client/marketplace-catalog";
+import { fetchMobileAccount } from "@/features/auth/api/account-fetch";
+import type { MobileSession } from "@/features/auth/api/mobile-auth";
 import { fetch } from "@/features/support/model/logged-fetch";
 
 const CATALOG_REQUEST_TIMEOUT_MS = 10_000;
@@ -84,4 +92,29 @@ export function loadMarketplaceSkill(
 
 export function loadPluginCatalog(apiUrl: string, signal?: AbortSignal): Promise<PluginCatalog> {
   return runTeamEffect(catalogFor(apiUrl).plugins.catalog(), signal);
+}
+
+export function listCommunityMarketplace(apiUrl: string, cursor?: string, signal?: AbortSignal) {
+  return runTeamEffect(catalogFor(apiUrl).community.list(cursor), signal);
+}
+
+function communityAccount(session: MobileSession) {
+  return createCommunityAccount(
+    (path, init) =>
+      fetchMobileAccount(session, String(path), {
+        method: init?.method,
+        headers: { accept: "application/json", ...(init?.body ? { "content-type": "application/json" } : {}) },
+        ...(typeof init?.body === "string" ? { body: init.body } : {}),
+        signal: init?.signal ?? undefined,
+      }),
+    containsSecret,
+  );
+}
+
+export function myCommunitySubmissions(session: MobileSession, signal?: AbortSignal) {
+  return runTeamEffect(communityAccount(session).mine(), signal);
+}
+
+export function submitToMarketplace(session: MobileSession, draft: CommunityDraft) {
+  return runTeamEffect(communityAccount(session).submit(draft));
 }

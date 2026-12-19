@@ -6,6 +6,7 @@ import {
   decodeDashboardPageList,
   decodeDashboardPageView,
   parseDashboardPageAction,
+  parseDashboardPageImport,
   parseDashboardPageRead,
 } from "../ipc-dashboard-pages";
 import { isDynamicRecord } from "../runtime-values";
@@ -13,8 +14,10 @@ import { type AdminDecoder, adminRoute, empty, type OptionalRouteCodec } from ".
 import type { TeamProtocolV2Json } from "./webrtc-framing";
 
 export const DASHBOARD_PAGES_CAPABILITY = "dashboard-pages-v1";
+export const DASHBOARD_PAGE_IMPORT_CAPABILITY = "dashboard-page-import-v1";
 export const DASHBOARD_PAGES_ROUTES = {
   list: "/v1/dashboard/pages",
+  import: "/v1/dashboard/pages/import",
   read: "/v1/dashboard/pages/read",
   actions: "/v1/dashboard/pages/actions",
 } as const;
@@ -78,6 +81,7 @@ function actionJson(action: DashboardPageAction): TeamProtocolV2Json {
 
 const list: AdminDecoder = (input) => listJson(decodeDashboardPageList(input));
 const readRequest: AdminDecoder = (input) => ({ pageId: parseDashboardPageRead(input).pageId });
+const importRequest: AdminDecoder = (input) => ({ ...parseDashboardPageImport(input) });
 const readResponse: AdminDecoder = (input) => {
   if (!isDynamicRecord(input) || Object.keys(input).some((key) => key !== "page"))
     throw new Error("Invalid dashboard page response.");
@@ -87,6 +91,7 @@ const action: AdminDecoder = (input) => actionJson(parseDashboardPageAction(inpu
 
 export const DASHBOARD_PAGES_CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   [DASHBOARD_PAGES_ROUTES.list, adminRoute(empty, list)],
+  [DASHBOARD_PAGES_ROUTES.import, adminRoute(importRequest, readRequest)],
   [DASHBOARD_PAGES_ROUTES.read, adminRoute(readRequest, readResponse)],
   [DASHBOARD_PAGES_ROUTES.actions, adminRoute(action, list)],
 ]);

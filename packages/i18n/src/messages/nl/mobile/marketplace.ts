@@ -142,4 +142,32 @@ export const messages = {
   "mobile.marketplace.try.skillNotAdded": "Voeg de vaardigheid toe aan een agent om die te proberen.",
   "mobile.marketplace.try.skillNotReady": "Zet deze vaardigheid aan of werk die bij op een agent om die te proberen.",
   "mobile.marketplace.try.appNotConnected": "Verbind de app om die te proberen.",
+  "mobile.marketplace.community.mine": "Mijn inzendingen",
+  "mobile.marketplace.community.new": "Nieuwe inzending",
+  "mobile.marketplace.community.edit": "Inzending bijwerken",
+  "mobile.marketplace.community.submit": "Ter beoordeling indienen",
+  "mobile.marketplace.community.sending": "Wordt ter beoordeling ingediend",
+  "mobile.marketplace.community.failed": "Indienen ter beoordeling is mislukt. Probeer het opnieuw.",
+  "mobile.marketplace.community.empty": "Nog geen inzendingen. Tik op + om er een te maken.",
+  "mobile.marketplace.community.public":
+    "Je naam en inzending worden openbaar. Vermeld geen wachtwoorden, sleutels of privégegevens.",
+  "mobile.marketplace.community.type": "Type",
+  "mobile.marketplace.community.name": "Naam",
+  "mobile.marketplace.community.tagline": "Korte beschrijving",
+  "mobile.marketplace.community.url": "Openbaar MCP-adres",
+  "mobile.marketplace.community.instructions": "Instructies",
+  "mobile.marketplace.community.notes": "Releaseopmerkingen",
+  "mobile.marketplace.community.versions": "Versiegeschiedenis",
+  "mobile.marketplace.community.invalidVersion":
+    "Gebruik een versie zoals 1.0.0. Een update vereist een hogere versie dan de gepubliceerde versie.",
+  "mobile.marketplace.community.invalidUrl":
+    "Voer een openbaar HTTPS-adres in zonder inloggegevens of queryparameters.",
+  "mobile.marketplace.community.invalid":
+    "Controleer de naam, beschrijving en inhoud voordat je de inzending verstuurt.",
+  "mobile.marketplace.community.inReview": "In beoordeling",
+  "mobile.marketplace.community.changesRequested": "Wijzigingen gevraagd",
+  "mobile.marketplace.community.listed": "Gepubliceerd",
+  "mobile.marketplace.community.verified": "Geverifieerd",
+  "mobile.marketplace.community.connect":
+    "Agenten kunnen gegevens naar dit adres sturen. Maak alleen verbinding als je het adres vertrouwt.\n\n{url}",
 } as const satisfies PartialTranslation<typeof source>;

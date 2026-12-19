@@ -97,6 +97,7 @@ import { browserIpcHandlers } from "./ipc/browser-handlers";
 import { channelFolderIpcHandlers } from "./ipc/channel-folder-handlers";
 import { channelMemoryIpcHandlers } from "./ipc/channel-memory-handlers";
 import { channelRoutineIpcHandlers } from "./ipc/channel-routine-handlers";
+import { communityMarketplaceIpcHandlers } from "./ipc/community-marketplace-handlers";
 import { computerUseIpcHandlers } from "./ipc/computer-use-handlers";
 import { creditsIpcHandlers } from "./ipc/credits-handlers";
 import { crmIpcHandlers } from "./ipc/crm-handlers";
@@ -1121,6 +1122,7 @@ function registerIpcHandlers({
       settings: providerDetectionSettings,
       remoteServers,
     }),
+    ...communityMarketplaceIpcHandlers({ centralAuth }),
     ...marketplaceAgentIpcHandlers({ marketplaceAgents }),
     ...agentTemplateIpcHandlers({
       agentTemplates,

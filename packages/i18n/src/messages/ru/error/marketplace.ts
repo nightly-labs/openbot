@@ -78,6 +78,14 @@ export const messages = {
     "Слово в регулярной задаче «{name}» совпадает с паролем или другим секретом, который хранит OpenBot, или содержит его. Измените это слово или этот секрет, затем опубликуйте снова.",
   "error.marketplace.savedSecretInSkill":
     "Слово в навыке «{name}» совпадает с паролем или другим секретом, который хранит OpenBot, или содержит его. Измените это слово или этот секрет, затем опубликуйте снова.",
+  "error.marketplace.submissionInvalid": "Проверьте поля заявки и повторите попытку.",
+  "error.marketplace.submissionPrivate": "Перед отправкой удалите секретные данные и адреса электронной почты.",
+  "error.marketplace.submissionConflict": "Обновите список заявок перед следующим изменением.",
+  "error.marketplace.submissionVersion": "Введите версию выше опубликованной.",
+  "error.marketplace.listingLimit":
+    "Можно отправить до 5 позиций каждого типа. Чтобы отправить новую версию, откройте существующую заявку.",
+  "error.marketplace.submissionLimit": "Достигнут лимит заявок. Повторите попытку позже.",
+  "error.marketplace.submissionUnavailable": "Сервис проверки недоступен. Повторите попытку позже.",
   "error.marketplace.catalogLoadFailed": "Не удалось загрузить маркетплейс. Повторите попытку.",
   "error.marketplace.templateUnreadable": "Не удалось прочитать этого общего агента. Возможно, владелец его удалил.",
 } as const satisfies PartialTranslation<typeof source>;

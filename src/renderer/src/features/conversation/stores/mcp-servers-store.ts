@@ -1,5 +1,5 @@
 import { type McpServerConfig, mcpSignInEvent } from "@openbot/contracts/ipc";
-import { createEffect, createMemo, createSignal } from "solid-js";
+import { createEffect, createMemo, createSignal, untrack } from "solid-js";
 import { serverCanManageMcp } from "../../servers/server-capabilities";
 import { conversationRuntime } from "../conversation-runtime";
 import type { ConversationProps } from "../conversation-types";
@@ -50,8 +50,7 @@ export function createMcpServersStore(deps: McpServersStoreDeps) {
       setMcpServers([]);
       return;
     }
-    void conversationRuntime(deps.props)
-      .agent.listMcpServers(serverId)
+    void untrack(() => conversationRuntime(deps.props).agent.listMcpServers(serverId))
       .then((servers) => {
         if (current === request) setMcpServers(servers);
       })

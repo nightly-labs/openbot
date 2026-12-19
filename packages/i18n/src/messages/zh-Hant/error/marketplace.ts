@@ -53,6 +53,13 @@ export const messages = {
     "自動化任務「{name}」中的某個詞是 OpenBot 儲存的密碼或其他金鑰，或包含它。請修改該詞或該金鑰，然後重新發布。",
   "error.marketplace.savedSecretInSkill":
     "技能「{name}」中的某個詞是 OpenBot 儲存的密碼或其他金鑰，或包含它。請修改該詞或該金鑰，然後重新發布。",
+  "error.marketplace.submissionInvalid": "請檢查提交內容並重試。",
+  "error.marketplace.submissionPrivate": "提交前請移除機密資訊和電子郵件地址。",
+  "error.marketplace.submissionConflict": "再次更改前請重新整理你的提交記錄。",
+  "error.marketplace.submissionVersion": "請輸入比已發布版本更高的版本號。",
+  "error.marketplace.listingLimit": "每種型別最多可提交 5 項。如需提交新版本，請開啟已有的提交記錄。",
+  "error.marketplace.submissionLimit": "已達到提交次數上限，請稍後重試。",
+  "error.marketplace.submissionUnavailable": "審核服務暫時不可用，請稍後重試。",
   "error.marketplace.catalogLoadFailed": "無法載入市場。請重試。",
   "error.marketplace.templateUnreadable": "無法讀取這個共享的助手。它的所有者可能已將其移除。",
 } as const satisfies PartialTranslation<typeof source>;

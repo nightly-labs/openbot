@@ -1,12 +1,25 @@
+import type { ServerSummary } from "@openbot/contracts/ipc";
+import { MARKETPLACE_INSTALL_PIN_CAPABILITY } from "@openbot/contracts/team-protocol/current";
+import { Toaster } from "@openbot/ui";
 import { X_APP_ID } from "@openbot/ui/features/marketplace/marketplace-model";
-import type { MarketplaceNavigation } from "@openbot/ui/features/marketplace/marketplace-view";
+import type { MarketplaceNavigation, MarketplaceTab } from "@openbot/ui/features/marketplace/marketplace-view";
+import { createSignal, onCleanup } from "solid-js";
 import type { Meta, StoryObj } from "storybook-solidjs-vite";
+import { createConversationController } from "../src/features/conversation/conversation-controller";
+import { ConversationControllerProvider } from "../src/features/conversation/conversation-controller-context";
 import {
+  requireFixture,
+  STORY_AGENT_SUMMARIES,
   STORY_MARKETPLACE_AGENTS,
   STORY_MARKETPLACE_PLUGINS,
   STORY_MARKETPLACE_SKILLS,
   STORY_MCP_SERVERS,
+  STORY_SERVERS,
 } from "../src/preview/fixtures";
+import { createMockOpenBot } from "../src/preview/mock-openbot";
+import { MarketplaceOverlay } from "../src/WorkspaceOverlayViews";
+import { APP_LISTING, FROST_LISTING, RELEASE } from "./marketplace-community-data";
+import { FeedbackMap } from "./marketplace-community-feedback";
 import { LOCAL_SKILL, MarketplaceStory, type StoryProps } from "./marketplace-story-support";
 import { CONNECT_OUTCOMES } from "./mcp-connect-stage";
 
@@ -30,7 +43,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const tab = (value: "agents" | "skills") => (nav: MarketplaceNavigation) =>
+const tab = (value: MarketplaceTab) => (nav: MarketplaceNavigation) =>
   nav.set((draft) => {
     draft.tab = value;
   });
@@ -45,6 +58,35 @@ export const Narrow: Story = { parameters: { viewport: { defaultViewport: "marke
 
 export const Agents = at(tab("agents"));
 
+export const CommunityApp = at((nav) => nav.show("apps", { kind: "community", id: APP_LISTING.id }));
+
+export const Dashboards = at(tab("dashboards"));
+
+export const Dashboard = at((nav) => nav.show("dashboards", { kind: "community", id: RELEASE.id }));
+
+export const Themes = at(tab("themes"));
+
+export const Submit = at((nav) =>
+  nav.set((draft) => {
+    draft.submissionDialog = { mode: "new", kind: "app" };
+  }),
+);
+
+export const Submission = at((nav) => nav.show("dashboards", { kind: "submission", id: RELEASE.id }));
+
+export const RetrySubmissions = at(tab("apps"), { submissionLoadFailed: true });
+
+export const ChangesRequested = at((nav) => nav.show("themes", { kind: "submission", id: FROST_LISTING.id }));
+
+export const NewVersion = at((nav) => {
+  nav.show("dashboards", { kind: "submission", id: RELEASE.id });
+  nav.set((draft) => {
+    draft.submissionDialog = { mode: "version", id: RELEASE.id };
+  });
+});
+
+export const Feedback: Story = { name: "Feedback map", render: () => <FeedbackMap /> };
+
 export const PluginApp = at((nav) => {
   nav.go({ kind: "app", id: STORY_MARKETPLACE_PLUGINS[0]?.slug ?? "" });
 });
@@ -52,6 +94,8 @@ export const PluginApp = at((nav) => {
 const plugin = (slug: string) => (nav: MarketplaceNavigation) => nav.go({ kind: "app", id: slug });
 
 export const PluginKey = at(plugin("resend"), { held: { resend: "connected" } });
+
+export const PluginKeyConnect = at(plugin("resend"), { held: {} });
 
 export const PluginSignInNeeded = at(plugin("notion"), { held: { notion: "signInNeeded" } });
 
@@ -164,6 +208,59 @@ export const NoMatch = at((nav) =>
 export const EmptyCatalog = at(tab("agents"), { empty: true });
 
 export const Member: Story = { args: { member: true } };
+
+function JoinedMarketplace(props: { serverRole: "member" | "owner" }) {
+  const previous = window.openbot;
+  const mock = createMockOpenBot();
+  window.openbot = mock.api;
+  onCleanup(() => {
+    mock.dispose();
+    window.openbot = previous;
+  });
+  const server: ServerSummary = {
+    ...requireFixture(
+      STORY_SERVERS.find((item) => item.kind === "remote"),
+      "remote server",
+    ),
+    role: props.serverRole,
+    active: true,
+    compatibility: {
+      localAppVersion: "1.0.0",
+      hostAppVersion: "1.0.0",
+      localProtocol: { minimum: 10, maximum: 10 },
+      hostProtocol: { minimum: 10, maximum: 10 },
+      negotiatedProtocol: 10,
+      capabilities:
+        props.serverRole === "member"
+          ? ["skills-admin-v1", "agent-install-v1", MARKETPLACE_INSTALL_PIN_CAPABILITY]
+          : ["skills-admin-v1", "agent-install-v1"],
+    },
+  };
+  const [open, setOpen] = createSignal(true);
+  const controller = createConversationController({ onTypingChange: () => {} }, false);
+  return (
+    <ConversationControllerProvider controller={controller}>
+      <MarketplaceOverlay
+        accountId="storybook"
+        open={open()}
+        onOpenChange={setOpen}
+        server={server}
+        agents={STORY_AGENT_SUMMARIES}
+        activeAgentId={STORY_AGENT_SUMMARIES[0]?.id ?? ""}
+        composerAvailable={false}
+        onOpenAgent={() => {}}
+        onOpenDashboardPage={() => {}}
+        onAgentInstalled={() => {}}
+        onPluginSlugConsumed={() => {}}
+      />
+      <Toaster />
+    </ConversationControllerProvider>
+  );
+}
+
+export const JoinedMember: Story = { render: () => <JoinedMarketplace serverRole="member" /> };
+
+export const JoinedOlderHost: Story = { render: () => <JoinedMarketplace serverRole="owner" /> };
 
 export const MemberPluginApp = at(plugin("cloudflare"), {
   catalog: ["cloudflare"],

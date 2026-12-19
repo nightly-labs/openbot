@@ -1,6 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
-import { AGENT_INSTALL_CAPABILITY, AGENT_INSTALL_ROUTES } from "@openbot/contracts/team-protocol/agent-install-v1";
+import {
+  AGENT_INSTALL_CAPABILITY,
+  AGENT_INSTALL_ROUTES,
+  MARKETPLACE_INSTALL_PIN_CAPABILITY,
+} from "@openbot/contracts/team-protocol/agent-install-v1";
 import { AGENT_UPDATE_CAPABILITY, AGENT_UPDATE_ROUTES } from "@openbot/contracts/team-protocol/agent-update-v1";
 import { sourceText } from "@openbot/i18n/source";
 import type { Effect } from "effect";
@@ -21,10 +25,14 @@ export async function routeAgentInstall(
   newAgentHidden: () => boolean,
 ): Promise<RouteOutcome> {
   const { method, url, capabilities, member, request, json } = context;
-  const marketplace = method === "POST" && url.pathname === AGENT_INSTALL_ROUTES.marketplace;
-  const template = method === "POST" && url.pathname === AGENT_INSTALL_ROUTES.template;
-  const update = method === "POST" && url.pathname === AGENT_UPDATE_ROUTES.marketplace;
+  const path = method === "POST" ? url.pathname : "";
+  const marketplace = path === AGENT_INSTALL_ROUTES.marketplace || path === AGENT_INSTALL_ROUTES.marketplacePinned;
+  const template = path === AGENT_INSTALL_ROUTES.template;
+  const update = path === AGENT_UPDATE_ROUTES.marketplace || path === AGENT_UPDATE_ROUTES.marketplacePinned;
   if (!marketplace && !template && !update) return "unmatched";
+  const pinned = path === AGENT_INSTALL_ROUTES.marketplacePinned || path === AGENT_UPDATE_ROUTES.marketplacePinned;
+  if (pinned && !capabilities.has(MARKETPLACE_INSTALL_PIN_CAPABILITY))
+    throw new HttpError(400, sourceText("error.agent.joinedServerUpdate"));
   const marketplaceAgents = admin?.marketplaceAgents;
   const agentTemplates = admin?.agentTemplates;
   if (update) {
@@ -33,7 +41,7 @@ export async function routeAgentInstall(
     requireAdmin(member);
     const body = await readJson(request);
     requireVisibleBodyAgent(body, hiddenAgentIds);
-    return answer(json, updateFromMarketplace(marketplaceAgents, body));
+    return answer(json, updateFromMarketplace(marketplaceAgents, body, pinned));
   }
   if (!marketplaceAgents || !agentTemplates || !capabilities.has(AGENT_INSTALL_CAPABILITY))
     throw new HttpError(400, sourceText("error.team.agentInstallUnsupported"));
@@ -42,7 +50,7 @@ export async function routeAgentInstall(
   if (newAgentHidden()) throw new HttpError(400, sourceText("error.team.newAgentProviderLocalOnly"));
   return answer(
     json,
-    marketplace ? addFromMarketplace(marketplaceAgents, body) : addFromTemplate(agentTemplates, body),
+    marketplace ? addFromMarketplace(marketplaceAgents, body, pinned) : addFromTemplate(agentTemplates, body),
   );
 }
 
@@ -69,16 +77,34 @@ function parsed<T>(parse: (value: unknown) => T, body: unknown): T {
   }
 }
 
-function addFromMarketplace(service: NonNullable<TeamApiAdmin["marketplaceAgents"]>, body: unknown): Install {
-  const { listingId, timezone, receiptId } = parsed(parseInstallMarketplaceAgent, body);
-  return () => service.install({ listingId, timezone, receiptId });
+function marketplaceInput(body: unknown, pinned: boolean) {
+  const input = parsed(parseInstallMarketplaceAgent, body);
+  if (pinned !== (input.expectedVerified !== undefined))
+    throw new HttpError(400, sourceText("error.marketplace.changedSinceOpened"));
+  return input;
 }
 
-function updateFromMarketplace(service: NonNullable<TeamApiAdmin["marketplaceAgents"]>, body: unknown): Install {
-  const input = parsed(parseInstallMarketplaceAgent, {
-    ...(isDynamicRecord(body) ? body : {}),
-    receiptId: randomUUID(),
-  });
+function addFromMarketplace(
+  service: NonNullable<TeamApiAdmin["marketplaceAgents"]>,
+  body: unknown,
+  pinned: boolean,
+): Install {
+  const { agentId: _agentId, ...input } = marketplaceInput(body, pinned);
+  return () => service.install(input);
+}
+
+function updateFromMarketplace(
+  service: NonNullable<TeamApiAdmin["marketplaceAgents"]>,
+  body: unknown,
+  pinned: boolean,
+): Install {
+  const input = marketplaceInput(
+    {
+      ...(isDynamicRecord(body) ? body : {}),
+      receiptId: randomUUID(),
+    },
+    pinned,
+  );
   if (input.agentId === undefined) throw new HttpError(400, sourceText("error.team.agentUpdateTargetRequired"));
   return () => service.install(input);
 }

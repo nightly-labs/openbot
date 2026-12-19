@@ -1,5 +1,7 @@
 import type { AddedAgent, McpSignInState, ServerSummary } from "@openbot/contracts/ipc";
 import type { MarketplaceListingLink } from "@openbot/contracts/marketplace-links";
+import { MARKETPLACE_INSTALL_PIN_CAPABILITY } from "@openbot/contracts/team-protocol/current";
+import { DASHBOARD_PAGE_IMPORT_CAPABILITY } from "@openbot/contracts/team-protocol/dashboard-pages-v1";
 import { MAC_APPS_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/mac-apps-limit-v1";
 import type { BrowserViewRuntime } from "@openbot/ui/features/browser/BrowserLiveView";
 import type { MarketplaceAppsBlock } from "@openbot/ui/features/marketplace/marketplace-model";
@@ -12,6 +14,7 @@ import { useChannels } from "./features/channels/channels-context";
 import type { ConnectorRegistry } from "./features/connectors/connector-registry";
 import { useConversationController } from "./features/conversation/conversation-controller-context";
 import { conversationPort } from "./features/conversation/conversation-port";
+import { serverHasDashboard, serverHasDashboardPages } from "./features/dashboard/dashboard-access";
 import type { ServerStorageOptions } from "./features/files/ServerStoragePanel";
 import { canManageStorage, serverHasBackgroundProcesses, serverHasStorage } from "./features/files/storage-usage";
 import type { ServerSettingsModalProps } from "./features/servers/ServerSettingsModal";
@@ -53,6 +56,7 @@ export function JoinServerOverlay(props: { open: boolean } & ComponentProps<type
 }
 
 export function MarketplaceOverlay(props: {
+  accountId: string | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onBack?: ((back: SettingsPageBack | null) => void) | undefined;
@@ -61,6 +65,7 @@ export function MarketplaceOverlay(props: {
   activeAgentId: string;
   composerAvailable: boolean;
   onOpenAgent: (agentId: string) => void;
+  onOpenDashboardPage: (serverId: string, pageId: string) => void;
   onAgentInstalled: (agent: AddedAgent, serverId?: string) => void | Promise<void>;
   pluginSlug?: string | null | undefined;
   pluginConnect?: boolean | undefined;
@@ -77,7 +82,30 @@ export function MarketplaceOverlay(props: {
   onMcpSignIns?: ((serverId: string, states: Readonly<Record<string, McpSignInState>>) => void) | undefined;
 }) {
   const controller = useConversationController();
-  const manage = createMemo(() => serverCanAdminister(props.server, "skills-admin-v1"));
+  const marketplaceSession = () => props.open && (props.accountId ?? true);
+  const hostServerId = createMemo(() =>
+    serverCanAdminister(props.server, "skills-admin-v1") ? props.server.id : undefined,
+  );
+  const manage = () => hostServerId() !== undefined;
+  const agents = createMemo(() => (manage() ? props.agents : []));
+  const activeAgentId = createMemo(() => (manage() ? props.activeAgentId : ""));
+  const installPin = createMemo(() => serverSupportsCapability(props.server, MARKETPLACE_INSTALL_PIN_CAPABILITY));
+  const agentServerId = createMemo(() =>
+    installPin() && serverCanAdminister(props.server, "agent-install-v1") ? props.server.id : undefined,
+  );
+  const agentUpdateServerId = createMemo(() =>
+    manage() && serverCanAdminister(props.server, "agent-update-v1") ? agentServerId() : undefined,
+  );
+  const xApp = createMemo(() => manage() && Boolean(agentServerId()));
+  const githubSkills = createMemo(() => manage() && serverCanAdminister(props.server, "github-skills-v1"));
+  const skillLibrary = createMemo(() => manage() && serverCanAdminister(props.server, "skill-library-v1"));
+  const dashboardServerId = createMemo(() =>
+    serverHasDashboard(props.server) &&
+    serverHasDashboardPages(props.server) &&
+    serverCanAdminister(props.server, DASHBOARD_PAGE_IMPORT_CAPABILITY)
+      ? props.server.id
+      : undefined,
+  );
   const pluginServerId = createMemo(() => (serverCanManageMcp(props.server) ? props.server.id : undefined));
   const pluginHostName = createMemo(() =>
     props.server?.kind === "remote" && serverCanManageMcp(props.server) ? props.server.name : undefined,
@@ -137,7 +165,7 @@ export function MarketplaceOverlay(props: {
   };
 
   return (
-    <Show when={props.open}>
+    <Show when={marketplaceSession()} keyed>
       <Loading>
         <MarketplaceModal
           open={true}
@@ -149,14 +177,17 @@ export function MarketplaceOverlay(props: {
               : props.macOS === false
           }
           connectors={props.connectors}
-          agents={manage() ? props.agents : []}
-          activeAgentId={manage() ? props.activeAgentId : ""}
-          hostServerId={remoteAdminServer(props.server, "skills-admin-v1")?.id}
-          agentServerId={remoteAdminServer(props.server, "agent-install-v1")?.id}
-          agentUpdateServerId={remoteAdminServer(props.server, "agent-update-v1")?.id}
-          xApp={manage() && serverCanAdminister(props.server, "agent-install-v1")}
-          githubSkills={manage() && serverCanAdminister(props.server, "github-skills-v1")}
-          skillLibrary={manage() && serverCanAdminister(props.server, "skill-library-v1")}
+          agents={agents()}
+          activeAgentId={activeAgentId()}
+          hostServerId={hostServerId()}
+          installPin={installPin()}
+          dashboardServerId={dashboardServerId()}
+          onOpenDashboardPage={props.onOpenDashboardPage}
+          agentServerId={agentServerId()}
+          agentUpdateServerId={agentUpdateServerId()}
+          xApp={xApp()}
+          githubSkills={githubSkills()}
+          skillLibrary={skillLibrary()}
           onOpenChange={(open) => {
             if (!open) {
               props.onPluginSlugConsumed();

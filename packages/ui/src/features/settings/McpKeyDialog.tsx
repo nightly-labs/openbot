@@ -37,7 +37,10 @@ export function McpKeyDialog(props: McpKeyDialogProps) {
     setForm((current) => {
       current.touched = true;
     });
-    if (!complete()) return;
+    if (!complete()) {
+      props.onError?.(t("mcp.connect.notConnected"));
+      return;
+    }
     void attempt(async () => {
       const error = mcpFlowError(props.subject.config, props.flow, form.values, t);
       if (error) throw new Error(error);

@@ -143,4 +143,31 @@ export const messages = {
   "mobile.marketplace.try.skillNotAdded": "試すには、スキルをエージェントに追加してください。",
   "mobile.marketplace.try.skillNotReady": "試すには、エージェントでこのスキルを有効にするか更新してください。",
   "mobile.marketplace.try.appNotConnected": "試すには、アプリを接続してください。",
+  "mobile.marketplace.community.mine": "自分の申請",
+  "mobile.marketplace.community.new": "新規申請",
+  "mobile.marketplace.community.edit": "申請を更新",
+  "mobile.marketplace.community.submit": "審査を申請",
+  "mobile.marketplace.community.sending": "審査を申請中",
+  "mobile.marketplace.community.failed": "審査を申請できませんでした。もう一度お試しください。",
+  "mobile.marketplace.community.empty": "申請はまだありません。+ をタップして作成してください。",
+  "mobile.marketplace.community.public":
+    "名前と申請内容は公開されます。パスワード、キー、個人データは含めないでください。",
+  "mobile.marketplace.community.type": "種類",
+  "mobile.marketplace.community.name": "名前",
+  "mobile.marketplace.community.tagline": "概要",
+  "mobile.marketplace.community.url": "公開 MCP アドレス",
+  "mobile.marketplace.community.instructions": "指示",
+  "mobile.marketplace.community.notes": "リリースノート",
+  "mobile.marketplace.community.versions": "バージョン履歴",
+  "mobile.marketplace.community.invalidVersion":
+    "1.0.0 などのバージョンを指定してください。更新には公開中のバージョンより大きい番号が必要です。",
+  "mobile.marketplace.community.invalidUrl":
+    "認証情報やクエリパラメーターを含まない公開 HTTPS アドレスを入力してください。",
+  "mobile.marketplace.community.invalid": "申請前に名前、説明、内容を確認してください。",
+  "mobile.marketplace.community.inReview": "審査中",
+  "mobile.marketplace.community.changesRequested": "修正依頼",
+  "mobile.marketplace.community.listed": "掲載済み",
+  "mobile.marketplace.community.verified": "検証済み",
+  "mobile.marketplace.community.connect":
+    "エージェントはこのアドレスにデータを送信できます。信頼できるアドレスにのみ接続してください。\n\n{url}",
 } as const satisfies PartialTranslation<typeof source>;

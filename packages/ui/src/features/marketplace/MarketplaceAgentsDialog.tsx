@@ -299,10 +299,10 @@ export function AgentsDialog(props: { model: MarketplaceModel; skill: DialogSkil
   const unchanged = () => adds().length === 0 && removes().length === 0;
   const mark = () => ({ iconUrl: props.skill.iconUrl ?? null });
   const save = () => {
-    void props.model.changeSkill(
-      { id: skillId, name: props.skill.name },
-      { add: adds().map((agent) => agent.id), remove: removes().map((agent) => agent.id) },
-    );
+    void props.model.changeSkill(props.skill, {
+      add: adds().map((agent) => agent.id),
+      remove: removes().map((agent) => agent.id),
+    });
     props.onClose();
   };
   onSettled(() => props.model.readSkills());

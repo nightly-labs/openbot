@@ -23,6 +23,7 @@ import { BillingSales } from "./billing-sales";
 import { BillingService } from "./billing-service";
 import { captureBillingSnapshot } from "./billing-snapshots";
 import { canonicalHostRedirect, permanentTrailingSlashRedirect } from "./canonical-redirect";
+import { syncCommunityMarketplace } from "./community-worker";
 import { ContaboClient } from "./contabo-client";
 import { refillContaboPool } from "./contabo-pool-refill";
 import { CreditAudit } from "./credit-audit";
@@ -313,6 +314,13 @@ export function createWorkerHandler(
             | "APPS_DB"
             | "APPS_D1_MODE"
             | "APPS_D1_BACKFILL_ROWS"
+            | "SKILLS"
+            | "APPS_D1_REPLICA_READS"
+            | "CATALOG_CACHE"
+            | "GITHUB_APP_CLIENT_ID"
+            | "GITHUB_APP_PRIVATE_KEY"
+            | "COMMUNITY_MARKETPLACE_ENABLED"
+            | "AUTH_EXPOSE_DEVELOPMENT_CODE"
             | "HOST_DB"
             | "HOST_D1_MODE"
             | "HOST_D1_BACKFILL_ROWS"
@@ -365,6 +373,7 @@ export function createWorkerHandler(
         ]);
         await Promise.all([
           runApiEffect(delivery),
+          runApiEffect(syncCommunityMarketplace(bindings)),
           withHostD1Truth(bindings, () => {
             const { analytics, flush } = tickAnalytics(bindings);
             return runApiEffect(

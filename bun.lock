@@ -122,6 +122,7 @@
         "@kobalte/core": "catalog:",
         "@openbot/brand": "workspace:*",
         "@openbot/contracts": "workspace:*",
+        "@openbot/logging": "workspace:*",
         "@openbot/telemetry": "workspace:*",
         "@openbot/ui": "workspace:*",
         "@openpanel/web": "catalog:",

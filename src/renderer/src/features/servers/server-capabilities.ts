@@ -7,7 +7,11 @@ import {
   type ServerSummary,
 } from "@openbot/contracts/ipc";
 import { ANTIGRAVITY_CODE_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/antigravity-code-sign-in-v1";
-import { supportsTeamCapability, type TeamCurrentCapability } from "@openbot/contracts/team-protocol/current";
+import {
+  MARKETPLACE_INSTALL_PIN_CAPABILITY,
+  supportsTeamCapability,
+  type TeamCurrentCapability,
+} from "@openbot/contracts/team-protocol/current";
 import { FOLLOW_UPS_CAPABILITY } from "@openbot/contracts/team-protocol/follow-ups-v1";
 import { MISTRAL_CODE_SIGN_IN_CAPABILITY } from "@openbot/contracts/team-protocol/mistral-code-sign-in-v1";
 import { ASSISTANCE_CAPABILITY } from "@openbot/contracts/team-protocol/proactive-assistance-v1";
@@ -107,6 +111,8 @@ export function serverSupportsCapability(
       capability === "skills-admin-v1" ||
       capability === "shared-tables-v1" ||
       capability === "agent-install-v1" ||
+      capability === "agent-update-v1" ||
+      capability === MARKETPLACE_INSTALL_PIN_CAPABILITY ||
       capability === "agent-publish-v1" ||
       capability === "providers-v1" ||
       capability === "providers-v2" ||
@@ -230,6 +236,7 @@ export function serverSupportsCapability(
       capability === "host-update-early-access-v1" ||
       capability === "dashboard-v1" ||
       capability === "dashboard-pages-v1" ||
+      capability === "dashboard-page-import-v1" ||
       capability === "provider-accounts-events-v1" ||
       capability === "notification-only-my-agents-v1" ||
       capability === "agent-memory-archive-v1" ||

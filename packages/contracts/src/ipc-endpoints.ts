@@ -13,6 +13,7 @@ import type {
   BillingStorageRequest,
 } from "./billing";
 import type { BillingDetails, BillingDetailsRequest } from "./billing-details";
+import type { CommunityDraft, CommunityPage, CommunitySubmission } from "./community-marketplace";
 import type { CreditMediaCatalog } from "./credit-media";
 import type {
   CreditActivity,
@@ -397,6 +398,7 @@ import type {
 import type { DashboardAction, DashboardSnapshot, DashboardWindowTarget } from "./ipc-dashboard";
 import type {
   DashboardPageAction,
+  DashboardPageImport,
   DashboardPageList,
   DashboardPageRead,
   DashboardPageView,
@@ -1790,6 +1792,11 @@ export const IPC_ENDPOINTS = {
     restart: request<string, void>()("local-servers:restart"),
     delete: request<string, void>()("local-servers:delete"),
   },
+  communityMarketplace: {
+    list: request<string | undefined, CommunityPage>()("community-marketplace:list"),
+    mine: request<undefined, CommunitySubmission[] | null>()("community-marketplace:mine"),
+    submit: request<CommunityDraft, CommunitySubmission>()("community-marketplace:submit"),
+  },
   marketplaceAgents: {
     list: request<MarketplaceAgentQuery | undefined, MarketplaceAgentPage>()("marketplace-agents:list"),
     get: request<string, MarketplaceAgentDetail>()("marketplace-agents:get"),
@@ -2462,6 +2469,9 @@ export const IPC_ENDPOINTS = {
     getDashboard: scopedQuery<DashboardSnapshot | null, "required">()("storage:get-dashboard"),
     changeDashboard: scopedRequest<DashboardAction, DashboardSnapshot, "required">()("storage:change-dashboard"),
     listDashboardPages: scopedQuery<DashboardPageList | null, "required">()("storage:list-dashboard-pages"),
+    importDashboardPage: scopedRequest<DashboardPageImport, DashboardPageRead, "required">()(
+      "storage:import-dashboard-page",
+    ),
     getDashboardPage: scopedRequest<DashboardPageRead, DashboardPageView | null, "required">()(
       "storage:get-dashboard-page",
     ),
@@ -2607,6 +2617,7 @@ export const IPC_GROUP_PATHS = {
   license: "license",
   hostedServers: "hostedServers",
   localServers: "localServers",
+  communityMarketplace: "communityMarketplace",
   marketplaceAgents: "marketplaceAgents",
   agentTemplates: "agentTemplates",
   auth: "auth",

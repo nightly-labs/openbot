@@ -4,7 +4,7 @@ import type {
   DashboardPageView,
   StorageDesktopApi,
 } from "@openbot/contracts/ipc";
-
+import { dashboardImportPrefix } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n/source";
 
 const MINUTE_MS = 60_000;
@@ -226,7 +226,10 @@ function published(page: DashboardPageView, password: string | null | undefined)
 export function createMockDashboardPages(
   seed: readonly DashboardPageView[],
   onChanged: () => void,
-): Pick<StorageDesktopApi, "listDashboardPages" | "getDashboardPage" | "changeDashboardPages"> & {
+): Pick<
+  StorageDesktopApi,
+  "listDashboardPages" | "getDashboardPage" | "changeDashboardPages" | "importDashboardPage"
+> & {
   answer: (text: string) => void;
 } {
   let pages = structuredClone([...seed]);
@@ -238,6 +241,16 @@ export function createMockDashboardPages(
   };
   return {
     listDashboardPages: async () => list(),
+    importDashboardPage: async ({ agentId, revision: source, title, markdown }) => {
+      const prefix = dashboardImportPrefix(source);
+      const existing = pages.find((page) => page.agentId === agentId && page.id.startsWith(prefix));
+      if (existing) return { pageId: existing.id };
+      const pageId = prefix + crypto.randomUUID();
+      pages.push({ id: pageId, title, markdown, agentId, updatedAt: new Date().toISOString() });
+      revision += 1;
+      onChanged();
+      return { pageId };
+    },
     getDashboardPage: async ({ pageId }) => structuredClone(pages.find((page) => page.id === pageId) ?? null),
     changeDashboardPages: async (action) => {
       if (action.type === "set-main") mainPageId = action.pageId;

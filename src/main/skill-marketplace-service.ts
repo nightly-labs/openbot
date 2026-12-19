@@ -294,6 +294,8 @@ export class SkillMarketplaceService {
 
   install(input: InstallSkillInput): Effect.Effect<InstalledSkill, SkillMarketplaceFailure> {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<InstalledSkill, SkillMarketplaceFailure> {
+      if (input.expectedVerified !== undefined && (!input.versionId || isGithubSkillId(input.skillId)))
+        return yield* new SkillMarketplaceFailure({ cause: new Error(sourceText("error.skill.metadataMismatch")) });
       const address = parseGithubSkillId(input.skillId);
       if (address) {
         const agent = yield* skillSync(() => this.requireAgent(input.agentId));
@@ -321,21 +323,24 @@ export class SkillMarketplaceService {
     });
   }
 
-  installVersion(input: {
-    agentId: string;
-    skillId: string;
-    versionId: string;
-    replaceModified?: boolean;
-  }): Effect.Effect<InstalledSkill, SkillMarketplaceFailure> {
+  installVersion(
+    input: InstallSkillInput & { versionId: string },
+  ): Effect.Effect<InstalledSkill, SkillMarketplaceFailure> {
     return Effect.gen({ self: this }, function* (): Effect.fn.Return<InstalledSkill, SkillMarketplaceFailure> {
       const agent = yield* skillSync(() => this.requireAgent(input.agentId));
       const detail = yield* this.auth
         .requestAuthorized(
           `/v1/skills/${encodeURIComponent(input.skillId)}/versions/${encodeURIComponent(input.versionId)}`,
-          { method: "GET" },
+          { method: "GET", cache: "no-store" },
           decodeMarketplaceSkillDetail,
         )
         .pipe(toSkillMarketplaceFailure);
+      if (
+        detail.id !== input.skillId ||
+        detail.versionId !== input.versionId ||
+        (input.expectedVerified !== undefined && (detail.verified === true) !== input.expectedVerified)
+      )
+        return yield* new SkillMarketplaceFailure({ cause: new Error(sourceText("error.skill.metadataMismatch")) });
       const bundle = yield* this.auth
         .downloadAuthorized(
           `/v1/skills/${encodeURIComponent(input.skillId)}/versions/${encodeURIComponent(input.versionId)}/content`,

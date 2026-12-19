@@ -92,7 +92,10 @@ import {
 } from "@openbot/contracts/team-protocol/agent-host-settings-v1";
 import { AGENT_IMPORT_CAPABILITY, AGENT_IMPORT_UPLOAD_BYTES } from "@openbot/contracts/team-protocol/agent-import-v1";
 import { AGENT_IMPORT_V2_CAPABILITY } from "@openbot/contracts/team-protocol/agent-import-v2";
-import { AGENT_INSTALL_CAPABILITY } from "@openbot/contracts/team-protocol/agent-install-v1";
+import {
+  AGENT_INSTALL_CAPABILITY,
+  MARKETPLACE_INSTALL_PIN_CAPABILITY,
+} from "@openbot/contracts/team-protocol/agent-install-v1";
 import {
   AGENT_INSTRUCTIONS_CAPABILITY,
   AGENT_INSTRUCTIONS_ROUTES,
@@ -1933,7 +1936,16 @@ export function createHostRequestActions({
         ? request("GET", TEAM_API_ROUTES.agent.skills(agentId), decodeInstalledSkills, undefined, serverId)
         : null;
     },
-    installAgentSkill: async (input, serverId) => runTeamRequest(installAgentSkill(skillsAdmin(serverId), input)),
+    installAgentSkill: async (input, serverId) => {
+      if (input.expectedVerified !== undefined)
+        requireCapability(
+          capabilities,
+          serverId,
+          MARKETPLACE_INSTALL_PIN_CAPABILITY,
+          "mobile.agent.skill.manageUnsupported",
+        );
+      return runTeamRequest(installAgentSkill(skillsAdmin(serverId), input));
+    },
     setAgentSkillEnabled: async (input, serverId) => runTeamRequest(setAgentSkillEnabled(skillsAdmin(serverId), input)),
     uninstallAgentSkill: async (input, serverId) => runTeamRequest(uninstallAgentSkill(skillsAdmin(serverId), input)),
     loadAgentStorage: async (agentId, serverId, force = false) => {
@@ -2299,6 +2311,12 @@ export function createHostRequestActions({
       return runTeamRequest(installAgentTemplate(teamApi(serverId), input));
     },
     installMarketplaceAgent: async (input, serverId) => {
+      requireCapability(
+        capabilities,
+        serverId,
+        MARKETPLACE_INSTALL_PIN_CAPABILITY,
+        "mobile.marketplace.error.agentUnsupported",
+      );
       if (input.agentId)
         requireCapability(
           capabilities,

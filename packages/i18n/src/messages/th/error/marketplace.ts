@@ -38,6 +38,13 @@ export const messages = {
     "คำในงานประจำ “{name}”เป็นหรือมีรหัสผ่านหรือข้อมูลลับอื่นที่ OpenBot เก็บไว้ เปลี่ยนคำนั้นหรือข้อมูลลับนั้น แล้วเผยแพร่อีกครั้ง",
   "error.marketplace.savedSecretInSkill":
     "คำในสกิล “{name}”เป็นหรือมีรหัสผ่านหรือข้อมูลลับอื่นที่ OpenBot เก็บไว้ เปลี่ยนคำนั้นหรือข้อมูลลับนั้น แล้วเผยแพร่อีกครั้ง",
+  "error.marketplace.submissionInvalid": "ตรวจสอบข้อมูลที่ส่งแล้วลองอีกครั้ง",
+  "error.marketplace.submissionPrivate": "นำข้อมูลลับและที่อยู่อีเมลออกก่อนส่ง",
+  "error.marketplace.submissionConflict": "รีเฟรชรายการที่ส่งก่อนแก้ไขอีกครั้ง",
+  "error.marketplace.submissionVersion": "ป้อนเวอร์ชันที่สูงกว่าเวอร์ชันที่เผยแพร่",
+  "error.marketplace.listingLimit": "คุณส่งได้ไม่เกิน 5 รายการต่อประเภท หากต้องการส่งเวอร์ชันใหม่ ให้เปิดรายการที่เคยส่งไว้",
+  "error.marketplace.submissionLimit": "คุณส่งครบจำนวนที่กำหนดแล้ว โปรดลองอีกครั้งภายหลัง",
+  "error.marketplace.submissionUnavailable": "บริการตรวจสอบไม่พร้อมใช้งาน โปรดลองอีกครั้งภายหลัง",
   "error.marketplace.catalogLoadFailed": "โหลดมาร์เก็ตเพลสไม่สำเร็จ ลองอีกครั้ง",
   "error.marketplace.templateUnreadable": "ไม่สามารถอ่านเอเจนต์ที่แชร์นี้ได้ เจ้าของอาจนำออกแล้ว",
 } as const satisfies PartialTranslation<typeof source>;

@@ -15,7 +15,7 @@ export const Route = createFileRoute("/v1/skills/$skillId/content")({
             return new Response(object.body, {
               headers: {
                 "Content-Type": "application/zip",
-                "Cache-Control": "private, max-age=300",
+                "Cache-Control": object.httpMetadata?.cacheControl === "no-store" ? "no-store" : "private, max-age=300",
                 "X-Content-Type-Options": "nosniff",
                 "Content-Security-Policy": UPLOADED_CONTENT_SECURITY_POLICY,
               },

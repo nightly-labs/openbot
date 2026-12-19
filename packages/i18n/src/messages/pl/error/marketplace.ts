@@ -76,6 +76,14 @@ export const messages = {
     "Słowo w rutynie „{name}” jest hasłem lub innym sekretem, który przechowuje OpenBot, albo go zawiera. Zmień to słowo lub ten sekret, a potem opublikuj ponownie.",
   "error.marketplace.savedSecretInSkill":
     "Słowo w umiejętności „{name}” jest hasłem lub innym sekretem, który przechowuje OpenBot, albo go zawiera. Zmień to słowo lub ten sekret, a potem opublikuj ponownie.",
+  "error.marketplace.submissionInvalid": "Sprawdź pola zgłoszenia i spróbuj ponownie.",
+  "error.marketplace.submissionPrivate": "Przed wysłaniem usuń poufne dane i adresy e-mail.",
+  "error.marketplace.submissionConflict": "Odśwież zgłoszenia przed wprowadzeniem kolejnej zmiany.",
+  "error.marketplace.submissionVersion": "Podaj wersję wyższą niż opublikowana.",
+  "error.marketplace.listingLimit":
+    "Możesz zgłosić do 5 pozycji każdego typu. Otwórz wcześniejsze zgłoszenie, aby wysłać nową wersję.",
+  "error.marketplace.submissionLimit": "Osiągnięto limit zgłoszeń. Spróbuj ponownie później.",
+  "error.marketplace.submissionUnavailable": "Usługa weryfikacji jest niedostępna. Spróbuj ponownie później.",
   "error.marketplace.catalogLoadFailed": "Nie udało się wczytać Marketplace. Spróbuj ponownie.",
   "error.marketplace.templateUnreadable":
     "Nie udało się odczytać tego udostępnionego agenta. Właściciel mógł go usunąć.",

@@ -883,6 +883,7 @@ export interface MobileWorkspaceContextValue {
   unpublishAgentTemplate: (agentId: string, serverId: string) => Promise<void>;
   canInstallAgentTemplate: (serverId: string) => boolean;
   installAgentTemplate: (input: InstallAgentTemplateInput, serverId: string) => Promise<AddedAgent>;
+  canPinMarketplaceInstalls: (serverId: string) => boolean;
   canAddMarketplaceAgents: (serverId: string) => boolean;
   canUpdateMarketplaceAgents: (serverId: string) => boolean;
   installMarketplaceAgent: (input: InstallMarketplaceAgentInput, serverId: string) => Promise<AddedAgent>;
@@ -1164,6 +1165,7 @@ type ServerCheckKey =
   | "hostSupportsOutlookMcp"
   | "canEditUiBlockPreview"
   | "canManageMcpAccess"
+  | "canPinMarketplaceInstalls"
   | "canAddMarketplaceAgents"
   | "canUpdateMarketplaceAgents"
   | "canManageEvents"

@@ -42,6 +42,7 @@ import { AvatarUploadError, readAvatarUpload, removeAccountAvatar, storeAccountA
 import { BILLING_UNAVAILABLE_STATE, BillingError, type BillingService } from "./billing-service";
 import { withSuggestedCountry } from "./billing-tax";
 import { companySignInApiOrigin, inviteLinkOrigin } from "./canonical-redirect";
+import { COMMUNITY_BODY_LIMIT, type CommunityMarketplace } from "./community-marketplace";
 import { CompanySignInError, type CompanySignInService, WEB_RETURN_PATH } from "./company-sign-in";
 import { randomToken, sha256 } from "./crypto";
 import type { CustomServerOffers } from "./custom-server-offers";
@@ -52,6 +53,7 @@ import type { HostedServerService } from "./hosted-server-service";
 import { HostedSiteInputError, requireIdempotencyKey } from "./hosted-site-contract";
 import type { HostedSiteService } from "./hosted-site-service";
 import { readJsonObject } from "./json-body";
+import type { enforceMarketplaceMutation } from "./marketplace-request-policy";
 import { startOwnerTransfer } from "./owner-transfer";
 import { type Referrals, referralPageQuery, referralState } from "./referrals";
 import { type RemoteControlPlane, RemoteControlPlaneError } from "./remote-control-plane";
@@ -142,6 +144,8 @@ export interface BrowserApiServices {
   accountDeletion: () => AccountDeletion;
   avatarBucket: () => R2Bucket;
   hostedSites: () => Pick<HostedSiteService, "list" | "delete">;
+  community: () => Pick<CommunityMarketplace, "mine" | "submit">;
+  enforceMarketplaceUpload: (userId: string) => ReturnType<typeof enforceMarketplaceMutation>;
   sourceIp: (request: Request) => string;
   errorResponse: (error: unknown) => Response;
 }
@@ -191,6 +195,7 @@ function cookieValue(request: Request, name: string): string | null {
 }
 
 function browserSessionReads(request: Request, path: string): SessionReads {
+  if (path === "v1/marketplace/community/mine") return "strict";
   if (isStrictAccountWrite(request.method, `/${path}`)) return "strict";
   return path === "session" ? ownAccountReadsFor(request) : "replica";
 }
@@ -374,6 +379,13 @@ const handleBrowserOperation = Effect.fn("BrowserApi.handleOperation")(function*
     return response;
   }
   if (!token || !user) return failure(401, "sign_in_required", "Sign in is required.");
+  if (path === "v1/marketplace/community/mine" && request.method === "GET")
+    return json(yield* services.community().mine(user.id));
+  if (path === "v1/marketplace/community" && request.method === "POST") {
+    yield* services.enforceMarketplaceUpload(user.id);
+    const draft = yield* readJsonObject(request, COMMUNITY_BODY_LIMIT);
+    return json(yield* services.community().submit(user, draft), 201);
+  }
   if (path === "session" && request.method === "GET") return json({ user });
   if (path === "extension/code" && request.method === "POST") {
     const body = yield* readJsonObject(request);

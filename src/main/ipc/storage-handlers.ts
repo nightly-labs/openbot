@@ -11,6 +11,7 @@ import {
   parseClearStorageInput,
   parseDashboardAction,
   parseDashboardPageAction,
+  parseDashboardPageImport,
   parseDashboardPageRead,
   parseDeleteStoredFileInput,
   parseGetStorageUsageInput,
@@ -22,6 +23,7 @@ import {
 import { isDynamicRecord } from "@openbot/contracts/runtime-values";
 import type { TeamCurrentCapability } from "@openbot/contracts/team-protocol/current";
 import {
+  DASHBOARD_PAGE_IMPORT_CAPABILITY,
   DASHBOARD_PAGES_CAPABILITY,
   DASHBOARD_PAGES_ROUTES,
 } from "@openbot/contracts/team-protocol/dashboard-pages-v1";
@@ -76,7 +78,7 @@ export interface StorageIpcDependencies extends Omit<OpenAttachmentDependencies,
   storage: Pick<StorageUsageService, "usage" | "deleteFile" | "clear" | "disk">;
   libraryFolders: Pick<LibraryFoldersService, "snapshot" | "change" | "removeFiles">;
   dashboard: Pick<DashboardService, "snapshot" | "change">;
-  dashboardPages: Pick<DashboardPagesService, "list" | "read" | "change">;
+  dashboardPages: Pick<DashboardPagesService, "list" | "read" | "importPage" | "change">;
   machine: Pick<MachineAlertMonitor, "metrics">;
   providerRuntimes: Pick<ProviderRuntimeManager, "removableRuntimes" | "removeRemovableRuntimes">;
   remoteServers: StorageRemoteServers;
@@ -250,6 +252,20 @@ export function storageIpcHandlers({
             remoteServers.request(serverId, DASHBOARD_PAGES_ROUTES.list, decodeDashboardPageList, {
               method: "POST",
               body: {},
+            }),
+          );
+        },
+      }),
+      importDashboardPage: scopedHandler(parseDashboardPageImport, {
+        local: (input) =>
+          runCauseEffect(dashboardPages.importPage(input, (id) => agents().some((agent) => agent.id === id))),
+        remote: (input, serverId) => {
+          if (!remoteServers.supportsCapability(serverId, DASHBOARD_PAGE_IMPORT_CAPABILITY))
+            throw new Error(sourceText("error.team.dashboardPagesUnsupported"));
+          return runCauseEffect(
+            remoteServers.request(serverId, DASHBOARD_PAGES_ROUTES.import, parseDashboardPageRead, {
+              method: "POST",
+              body: input,
             }),
           );
         },

@@ -139,4 +139,31 @@ export const messages = {
   "mobile.marketplace.try.skillNotAdded": "Aggiungi la skill a un agente per provarla.",
   "mobile.marketplace.try.skillNotReady": "Attiva o aggiorna questa skill su un agente per provarla.",
   "mobile.marketplace.try.appNotConnected": "Connetti l’app per provarla.",
+  "mobile.marketplace.community.mine": "Le mie proposte",
+  "mobile.marketplace.community.new": "Nuova proposta",
+  "mobile.marketplace.community.edit": "Aggiorna proposta",
+  "mobile.marketplace.community.submit": "Invia per revisione",
+  "mobile.marketplace.community.sending": "Invio per revisione",
+  "mobile.marketplace.community.failed": "Impossibile inviare la proposta per la revisione. Riprova.",
+  "mobile.marketplace.community.empty": "Nessuna proposta. Tocca + per crearne una.",
+  "mobile.marketplace.community.public":
+    "Il tuo nome e la proposta saranno pubblici. Non includere password, chiavi o dati privati.",
+  "mobile.marketplace.community.type": "Tipo",
+  "mobile.marketplace.community.name": "Nome",
+  "mobile.marketplace.community.tagline": "Descrizione breve",
+  "mobile.marketplace.community.url": "Indirizzo MCP pubblico",
+  "mobile.marketplace.community.instructions": "Istruzioni",
+  "mobile.marketplace.community.notes": "Note di rilascio",
+  "mobile.marketplace.community.versions": "Cronologia delle versioni",
+  "mobile.marketplace.community.invalidVersion":
+    "Usa una versione come 1.0.0. Gli aggiornamenti richiedono una versione superiore a quella pubblicata.",
+  "mobile.marketplace.community.invalidUrl":
+    "Inserisci un indirizzo HTTPS pubblico senza credenziali o parametri di query.",
+  "mobile.marketplace.community.invalid": "Controlla il nome, la descrizione e il contenuto prima dell’invio.",
+  "mobile.marketplace.community.inReview": "In revisione",
+  "mobile.marketplace.community.changesRequested": "Modifiche richieste",
+  "mobile.marketplace.community.listed": "Pubblicato",
+  "mobile.marketplace.community.verified": "Verificate",
+  "mobile.marketplace.community.connect":
+    "Gli agenti possono inviare dati a questo indirizzo. Connettiti solo se lo ritieni affidabile.\n\n{url}",
 } as const satisfies PartialTranslation<typeof source>;

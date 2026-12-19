@@ -29,7 +29,10 @@ import { AGENT_FOLDERS_CAPABILITY } from "@openbot/contracts/team-protocol/agent
 import { AGENT_HIDDEN_CAPABILITY } from "@openbot/contracts/team-protocol/agent-hidden-v1";
 import { AGENT_HOST_SETTINGS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-host-settings-v1";
 import { AGENT_IMPORT_CAPABILITY } from "@openbot/contracts/team-protocol/agent-import-v1";
-import { AGENT_INSTALL_CAPABILITY } from "@openbot/contracts/team-protocol/agent-install-v1";
+import {
+  AGENT_INSTALL_CAPABILITY,
+  MARKETPLACE_INSTALL_PIN_CAPABILITY,
+} from "@openbot/contracts/team-protocol/agent-install-v1";
 import { AGENT_INSTRUCTIONS_CAPABILITY } from "@openbot/contracts/team-protocol/agent-instructions-v1";
 import { AGENT_MEET_MODEL_CAPABILITY } from "@openbot/contracts/team-protocol/agent-meet-model-v1";
 import { AGENT_MEMORY_LIMIT_CAPABILITY } from "@openbot/contracts/team-protocol/agent-memory-limit-v1";
@@ -3643,8 +3646,14 @@ export function MobileWorkspaceProvider({ children }: PropsWithChildren) {
         hostSupportsOutlookMcp: (serverId) => hasCapability(capabilities, serverId, OUTLOOK_MCP_CAPABILITY),
         canEditUiBlockPreview: (serverId) => hasCapability(capabilities, serverId, UI_BLOCK_PREVIEW_EDIT_CAPABILITY),
         canManageMcpAccess: (serverId) => administers(serverId, MCP_ACCESS_CAPABILITY),
-        canAddMarketplaceAgents: (serverId) => administers(serverId, AGENT_INSTALL_CAPABILITY),
-        canUpdateMarketplaceAgents: (serverId) => administers(serverId, AGENT_UPDATE_CAPABILITY),
+        canPinMarketplaceInstalls: (serverId) =>
+          hasCapability(capabilities, serverId, MARKETPLACE_INSTALL_PIN_CAPABILITY),
+        canAddMarketplaceAgents: (serverId) =>
+          administers(serverId, AGENT_INSTALL_CAPABILITY) &&
+          hasCapability(capabilities, serverId, MARKETPLACE_INSTALL_PIN_CAPABILITY),
+        canUpdateMarketplaceAgents: (serverId) =>
+          administers(serverId, AGENT_UPDATE_CAPABILITY) &&
+          hasCapability(capabilities, serverId, MARKETPLACE_INSTALL_PIN_CAPABILITY),
         canManageEvents: (serverId) => administers(serverId, EVENTS_CAPABILITY),
         canManageMissedRuns: (serverId) =>
           administers(serverId, EVENTS_CAPABILITY) && administers(serverId, ROUTINE_RECOVERY_CAPABILITY),

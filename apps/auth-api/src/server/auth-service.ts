@@ -156,6 +156,7 @@ export function readChatColor(body: DynamicRecord): AvatarColor | null | undefin
 }
 
 const STRICT_ACCOUNT_PATHS = [
+  /^\/v1\/marketplace\/community\/?$/u,
   /^\/v1\/me\/(?:billing|license|credits)(?:\/|$)/u,
   /^\/v1\/me\/(?:deletion|follow-ups)$/u,
   /\/checkout(?:\/|$)/u,

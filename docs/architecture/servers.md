@@ -144,8 +144,13 @@ does not set it aside as damaged. A refresh command gives a number form as one J
 The optional `dashboard-pages-v1` capability (`team-protocol/dashboard-pages-v1.ts`, protocol 10 only)
 adds Dashboard pages: Markdown or HTML reports that agents keep. `POST /v1/dashboard/pages` lists the pages
 without their Markdown, `POST /v1/dashboard/pages/read` gives one page (`{ page: null }` when the member
-cannot see it), and `POST /v1/dashboard/pages/actions` removes a page, makes it the main page, or publishes it. Only agents write pages, with the
-`openbot.dashboard_page` tool, and an agent changes or removes only its own pages. The host keeps the
+cannot see it), and `POST /v1/dashboard/pages/actions` removes a page, makes it the main page, or publishes it.
+Agents write pages with the `openbot.dashboard_page` tool. An agent changes or removes only its own pages.
+The optional `dashboard-page-import-v1` capability also lets an owner or admin import a Marketplace
+dashboard for an agent they manage. `POST /v1/dashboard/pages/import` and `storage:import-dashboard-page`
+accept only a title, Markdown, an agent ID and a revision ID. The host rejects HTML and action links.
+Each agent gets one page per revision. A second import keeps edits to that page. A new revision creates
+a separate page. The host keeps the
 pages in `openbot-dashboard-pages-v1.json` in its user data (`src/backend/dashboard-pages-store.ts`);
 `src/main/dashboard-pages-service.ts` serves the `storage:list-dashboard-pages`,
 `storage:get-dashboard-page` and `storage:change-dashboard-pages` IPC and the routes. A page can link one

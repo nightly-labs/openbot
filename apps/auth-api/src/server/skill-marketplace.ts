@@ -338,7 +338,7 @@ export class SkillMarketplace {
 
         const result = yield* marketplaceCall(() =>
           bindings.DB.prepare(
-            "UPDATE marketplace_skills SET show_creator_avatar = ? WHERE id = ? AND owner_user_id = ? RETURNING 1 AS changed",
+            "UPDATE marketplace_skills SET show_creator_avatar = ? WHERE id = ? AND owner_user_id = ? AND community_sequence = 0 RETURNING 1 AS changed",
           )
             .bind(show ? 1 : 0, listingId, userId)
             .all(),
@@ -366,7 +366,7 @@ export class SkillMarketplace {
               versions.icon_key, versions.created_at, skills.show_creator_avatar
        FROM marketplace_skill_versions versions
        JOIN marketplace_skills skills ON skills.id = versions.skill_id
-       WHERE skills.owner_user_id = ?
+       WHERE skills.owner_user_id = ? AND skills.community_sequence = 0
        ORDER BY versions.created_at DESC`,
           )
             .bind(userId)
@@ -416,7 +416,9 @@ export class SkillMarketplace {
         let version = 1;
         if (input.skillId) {
           const owned = yield* marketplaceCall(() =>
-            bindings.DB.prepare("SELECT id FROM marketplace_skills WHERE id = ? AND owner_user_id = ?")
+            bindings.DB.prepare(
+              "SELECT id FROM marketplace_skills WHERE id = ? AND owner_user_id = ? AND community_sequence = 0",
+            )
               .bind(input.skillId, input.user.id)
               .first<{ id: string }>(),
           );
@@ -651,7 +653,9 @@ export class SkillMarketplace {
 
         const now = Date.now();
         const row = yield* marketplaceCall(() =>
-          bindings.DB.prepare("SELECT skill_id, status FROM marketplace_skill_versions WHERE id = ?")
+          bindings.DB.prepare(
+            "SELECT skill_id, status FROM marketplace_skill_versions WHERE id = ? AND EXISTS (SELECT 1 FROM marketplace_skills WHERE id = skill_id AND community_sequence = 0)",
+          )
             .bind(versionId)
             .first<{ skill_id: string; status: string }>(),
         );
@@ -692,7 +696,9 @@ export class SkillMarketplace {
           );
         if (action === "approve") {
           yield* marketplaceCall(() =>
-            bindings.DB.prepare("UPDATE marketplace_skills SET approved_version_id = ?, updated_at = ? WHERE id = ?")
+            bindings.DB.prepare(
+              "UPDATE marketplace_skills SET approved_version_id = ?, verified = 0, updated_at = ? WHERE id = ? AND community_sequence = 0",
+            )
               .bind(versionId, now, row.skill_id)
               .run(),
           );
@@ -753,7 +759,7 @@ export class SkillMarketplace {
 
         const result = yield* marketplaceCall(() =>
           bindings.DB.prepare(
-            "UPDATE marketplace_skills SET verified = ? WHERE id = ? AND approved_version_id IS NOT NULL RETURNING 1 AS changed",
+            "UPDATE marketplace_skills SET verified = ? WHERE id = ? AND community_sequence = 0 AND approved_version_id IS NOT NULL RETURNING 1 AS changed",
           )
             .bind(verified ? 1 : 0, skillId)
             .all(),
@@ -820,14 +826,16 @@ export class SkillMarketplace {
 
         return yield* marketplaceCall(() =>
           bindings.DB.prepare(
-            `SELECT skills.id, skills.slug, skills.installs, skills.featured, skills.verified, skills.updated_at,
+            `SELECT skills.id, skills.slug, skills.installs, skills.featured, skills.updated_at,
+              CASE WHEN skills.approved_version_id = versions.id THEN skills.verified ELSE 0 END AS verified,
               versions.name, versions.description, versions.category, versions.version,
               versions.id AS version_id, versions.bundle_key, versions.bundle_sha256,
               versions.files_json, versions.icon_key, skills.show_creator_avatar, users.avatar_url AS creator_avatar_url, users.name AS creator_name
        FROM marketplace_skills skills
        JOIN marketplace_skill_versions versions ON versions.skill_id = skills.id
        JOIN apps_user_profiles users ON users.user_id = skills.owner_user_id
-       WHERE skills.id = ? AND versions.id = ? AND versions.status = 'approved'`,
+       WHERE skills.id = ? AND versions.id = ? AND versions.status = 'approved'
+       AND (skills.community_sequence = 0 OR skills.approved_version_id IS NOT NULL)`,
           )
             .bind(skillId, versionId)
             .first<ApprovedRow>(),

@@ -160,6 +160,7 @@ export interface InstallSkillInput {
   agentId: string;
   skillId: string;
   versionId?: string;
+  expectedVerified?: boolean;
   replaceModified?: boolean;
 }
 

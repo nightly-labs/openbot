@@ -1,8 +1,9 @@
 import { agentTemplateShareOrigin } from "@openbot/contracts/agent-template-links";
 import type { McpServerConfig, McpTestResult } from "@openbot/contracts/ipc";
 import { sourceText } from "@openbot/i18n";
+import { containsSecret } from "@openbot/logging";
 import { runTeamEffect } from "@openbot/team-client";
-import { createMarketplaceCatalog } from "@openbot/team-client/marketplace-catalog";
+import { createCommunityAccount, createMarketplaceCatalog } from "@openbot/team-client/marketplace-catalog";
 import {
   cancelMcpSignIn,
   deleteLibrarySkills,
@@ -51,9 +52,11 @@ const noAgentInstall = () => currentText().t("webClient.error.agentInstallNotAll
 export function createWebMarketplaceCalls(
   accountFetch: typeof fetch,
   request: (serverId?: string) => TeamApiRequest,
+  install: Pick<MarketplaceCalls, "theme" | "dashboard" | "onDashboardPagesChanged">,
   hostSignIn?: WebHostSignIn,
 ): MarketplaceCalls {
   const catalog = createMarketplaceCatalog(accountFetch);
+  const community = createCommunityAccount(accountFetch, containsSecret, true);
   const relay = webMcpRelay(undefined, () => hostSignIn?.hostedReturn() === true);
   const hostTabs = new Map<string, string | null>();
   const run = <T>(effect: Effect.Effect<T, { cause: unknown }>) =>
@@ -80,6 +83,12 @@ export function createWebMarketplaceCalls(
     }
   }
   return {
+    ...install,
+    community: {
+      list: (cursor) => runTeamEffect(catalog.community.list(cursor)),
+      mine: () => runTeamEffect(community.mine()),
+      submit: (draft) => runTeamEffect(community.submit(draft)),
+    },
     skills: {
       list: (query) => runTeamEffect(catalog.skills.list(query)),
       get: (id) => runTeamEffect(catalog.skills.get(id)),

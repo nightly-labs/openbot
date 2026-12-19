@@ -37,6 +37,7 @@ import {
   mcpConfigErrors,
   mcpConfigIsValid,
   mcpSaveConnects,
+  mcpStatusLabel,
   mcpUrlAtAddress,
   normalizeMcpConfig,
 } from "./mcp-servers";
@@ -65,8 +66,7 @@ const WORKING_DIRECTORY_PLACEHOLDER = "~/code";
 const URL_PLACEHOLDER = "https://mcp.example.com/mcp";
 
 export function McpServerForm(props: McpServerFormProps) {
-  const { t, errorMessage } = useText();
-  const runs = useMcpRuns(() => props.tools);
+  const { t } = useText();
   const start = untrack(() => {
     const stored = props.id === null ? undefined : props.tools.servers().find((candidate) => candidate.id === props.id);
     return stored ? mcpConfigDraft(stored) : emptyMcpConfig();
@@ -81,6 +81,13 @@ export function McpServerForm(props: McpServerFormProps) {
     testConfig: null,
     signInAppSaved: false,
   });
+  const runs = useMcpRuns(
+    () => props.tools,
+    (message) =>
+      setState((current) => {
+        current.error = message;
+      }),
+  );
   let testRun = 0;
   let saveSignInAppDraft: SaveMcpSignInAppDraft | undefined;
   const signInAppReady = async () => (saveSignInAppDraft ? saveSignInAppDraft() : true);
@@ -97,6 +104,11 @@ export function McpServerForm(props: McpServerFormProps) {
   };
 
   const errors = createMemo(() => mcpConfigErrors(state.draft));
+  const valid = () => {
+    if (mcpConfigIsValid(state.draft)) return true;
+    props.tools.onError?.(t("error.backend.mcpServerInvalid"));
+    return false;
+  };
   const visible = (key: "name" | "command" | "url" | "headers") => (state.touched ? errors()[key] : undefined);
   const changed = () => mcpConfigChanged(state.draft, state.baseline);
   const test = createMemo(() =>
@@ -125,7 +137,7 @@ export function McpServerForm(props: McpServerFormProps) {
     setState((current) => {
       current.touched = true;
     });
-    if (!mcpConfigIsValid(state.draft) || !(await signInAppReady())) return null;
+    if (!valid() || !(await signInAppReady())) return null;
     const run = ++testRun;
     const tested = submitted();
     setState((current) => {
@@ -134,6 +146,13 @@ export function McpServerForm(props: McpServerFormProps) {
     });
     const result = await answer(tested);
     if (run !== testRun) return null;
+    if (result?.status === "failed") {
+      const handledBySave =
+        state.saving &&
+        pending === "testing" &&
+        (result.kind === "refused" || (result.kind === "sign-in" && runs.canSignIn(tested)));
+      if (!handledBySave) props.tools.onError?.(result.error);
+    }
     setState((current) => {
       current.test = result;
       if (!result) current.testConfig = null;
@@ -155,14 +174,7 @@ export function McpServerForm(props: McpServerFormProps) {
   }
 
   function cancelSignIn(url: string): void {
-    props.tools
-      .signIn()
-      ?.cancel(url)
-      .catch((error: unknown) => {
-        setState((current) => {
-          current.error = errorMessage(error, t("mcp.panel.saveFailed"));
-        });
-      });
+    props.tools.signIn()?.cancel(url).catch(runs.saveFailed);
   }
 
   onCleanup(() => {
@@ -191,7 +203,7 @@ export function McpServerForm(props: McpServerFormProps) {
       current.touched = true;
       current.error = "";
     });
-    if (!mcpConfigIsValid(state.draft)) return;
+    if (!valid()) return;
     const connects = mcpSaveConnects(state.draft, state.baseline, props.id === null);
     setState((current) => {
       current.saving = true;
@@ -202,9 +214,7 @@ export function McpServerForm(props: McpServerFormProps) {
         saved = await props.tools.save(submitted());
       }
     } catch (error) {
-      setState((current) => {
-        current.error = errorMessage(error, t("mcp.panel.saveFailed"));
-      });
+      runs.saveFailed(error);
     } finally {
       setState((current) => {
         current.saving = false;
@@ -218,8 +228,9 @@ export function McpServerForm(props: McpServerFormProps) {
     if (!result) return false;
     if (result.status === "passed") return true;
     if (result.kind === "refused") {
+      props.tools.onError?.(result.error);
       setState((current) => {
-        current.error = result.error;
+        if (!props.tools.onError) current.error = result.error;
         if (current.draft.headers.length === 0) current.draft.headers.push({ key: "", value: "" });
       });
       requestAnimationFrame(() => headerKeyInput?.focus());
@@ -227,7 +238,7 @@ export function McpServerForm(props: McpServerFormProps) {
     }
     if (result.kind !== "sign-in" || !runs.canSignIn(state.draft)) return true;
     const signedIn = await signInDraft();
-    if (signedIn?.status === "failed")
+    if (signedIn?.status === "failed" && !props.tools.onError)
       setState((current) => {
         current.error = signedIn.error;
       });
@@ -577,6 +588,7 @@ export function McpServerForm(props: McpServerFormProps) {
             {(app) => (
               <McpSignInAppSection
                 api={app()}
+                onError={props.tools.onError}
                 mcpServerId={props.id}
                 urlChanged={signInAppUrlChanged()}
                 hostName={props.tools.signIn()?.relay?.hostName}
@@ -643,7 +655,9 @@ export function McpServerForm(props: McpServerFormProps) {
           {(shown) => (
             <>
               <Text class="server-mcp-test-result" variant="caption" tone={mcpTestTone(shown())} role="status">
-                {runs.testMessage(shown())}
+                {props.tools.onError && shown().status === "failed"
+                  ? mcpStatusLabel(state.draft, t, shown())
+                  : runs.testMessage(shown())}
               </Text>
               <Show when={signingIn() ? undefined : failedAddress(shown())}>
                 {(address) => (
@@ -674,6 +688,7 @@ export function McpServerForm(props: McpServerFormProps) {
                   <div class="server-mcp-sign-in-link">
                     <McpSignInLinkCopy
                       onCopy={copy()}
+                      onError={props.tools.onError}
                       onPaste={props.tools.signIn()?.pasteAddress}
                       waitingNote={false}
                     />

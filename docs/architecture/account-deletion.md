@@ -64,5 +64,9 @@ same email can make a new account. Name, picture, chat color and analytics answe
 - Data on the user's computers and servers. It stays where it is.
 - Billing records and invoices.
 - The name of each server that the user owned, in its `remote_hosts` row.
-- Marketplace items, hosted sites and webhook routes of the account.
+- Marketplace items, hosted sites and webhook routes of the account. Community submissions
+  remain in the archive. Closing the account clears their creator name and review feedback in
+  D1, stops pending reviews and removes them from the public marketplace. The scheduled Worker
+  applies removals to both agent and skill catalogs, including a separate apps database.
+  An earlier review or delivery cannot restore a listing. GitHub keeps its review history.
 - Invites that other users sent to the user's email.

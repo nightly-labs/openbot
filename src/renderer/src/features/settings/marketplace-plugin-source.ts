@@ -13,9 +13,11 @@ import {
 } from "@openbot/contracts/plugin-links";
 import { OUTLOOK_MCP_CAPABILITY } from "@openbot/contracts/team-protocol/outlook-mcp-v1";
 import type { MarketplacePluginDetail } from "@openbot/ui/features/settings/marketplace-plugins";
+import { currentText } from "@openbot/ui/text";
 import { createSignal } from "solid-js";
 import { serverSupportsCapability } from "../servers/server-capabilities";
 import { MARKETPLACE_PLUGINS } from "./marketplace-plugin-catalog";
+import { marketplaceToast } from "./marketplace-toast";
 
 const CATALOG_LIFETIME_MS = 30 * 60 * 1000;
 
@@ -54,7 +56,9 @@ export function loadMarketplacePlugins(read: () => Promise<PluginCatalog | null>
       setLoadedPlugins(withBundledPlugins(remote, BUNDLED_PLUGINS));
       loadedAt = Date.now();
     })
-    .catch(() => undefined)
+    .catch((cause) => {
+      marketplaceToast.error(currentText().t("marketplace.loadFailed"), cause);
+    })
     .finally(() => {
       pending = null;
     });

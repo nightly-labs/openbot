@@ -1,4 +1,9 @@
 import {
+  decodeCommunityPage,
+  decodeCommunitySubmission,
+  decodeCommunitySubmissions,
+} from "@openbot/contracts/community-marketplace";
+import {
   decodeExtensionSignInAnswer,
   decodeExtensionSignInDenial,
   decodeExtensionSignInRequests,
@@ -131,6 +136,7 @@ import {
   type IpcEndpointGroup,
   LOCAL_SERVER_ID,
   type OpenBotDesktopApi,
+  parseDashboardPageRead,
   type RequestEndpoint,
   type ServerScope,
   type ServerSummary,
@@ -1704,6 +1710,11 @@ const openbotApi: OpenBotDesktopApi = {
     copy: decodeInstanceTransferResult,
     uploadProgress: decodeInstanceTransferUploadProgress,
   }),
+  communityMarketplace: bridgeGroup(IPC_ENDPOINTS.communityMarketplace, {
+    list: decodeCommunityPage,
+    mine: (value) => (value === null ? null : decodeCommunitySubmissions(value)),
+    submit: decodeCommunitySubmission,
+  }),
   marketplaceAgents: bridgeGroup(IPC_ENDPOINTS.marketplaceAgents, {
     list: decodeMarketplaceAgentPage,
     get: decodeMarketplaceAgentDetail,
@@ -2064,6 +2075,7 @@ const openbotApi: OpenBotDesktopApi = {
     getDashboard: decodeOptionalDashboardSnapshot,
     changeDashboard: decodeDashboardSnapshot,
     listDashboardPages: decodeOptionalDashboardPageList,
+    importDashboardPage: parseDashboardPageRead,
     getDashboardPage: decodeOptionalDashboardPageView,
     changeDashboardPages: decodeDashboardPageList,
     getRemovableRuntimes: decodeRemovableRuntimes,

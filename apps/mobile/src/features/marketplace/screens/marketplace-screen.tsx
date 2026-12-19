@@ -63,7 +63,18 @@ export function MarketplaceScreen() {
     }
     router.push({
       pathname: "/marketplace-listing",
-      params: { serverId, kind: item.kind, id: item.id, name: item.name },
+      params: {
+        serverId,
+        kind: item.kind,
+        id: item.id,
+        name: item.name,
+        ...(item.kind === "app"
+          ? {}
+          : {
+              version: String(item.kind === "agent" ? item.agent.version : item.skill.version),
+              verified: String(item.verified === true),
+            }),
+      },
     });
   };
   const showAll = (kind: MarketplaceKind) => {
@@ -138,6 +149,14 @@ export function MarketplaceScreen() {
         >
           <LargeTitle scroll={scroll} title={title} />
           <View className="gap-7 pt-3">
+            {server && !listMode ? (
+              <View className="flex-row justify-end px-5">
+                <InlineAction
+                  label={t("mobile.marketplace.community.mine")}
+                  onPress={() => router.push("/marketplace-submissions")}
+                />
+              </View>
+            ) : null}
             {loadFailed}
             {content}
           </View>

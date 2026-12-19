@@ -1,5 +1,6 @@
 import { AGENT_MEMORY_CONTEXT_BUDGET_BYTES, essentialMemoryBytes } from "@openbot/contracts/agent-memory-context";
 import { agentProviderDescriptor } from "@openbot/contracts/agent-providers";
+import type { CommunitySubmission } from "@openbot/contracts/community-marketplace";
 import { feedbackSentIssue, feedbackWithdrawnItemType } from "@openbot/contracts/feedback";
 import {
   GOOGLE_APPS_CALLS_PER_CREDIT,
@@ -1534,6 +1535,7 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
   const mockProviderRuntimes = createMockProviderRuntimes(options, runtime);
   const mockVoice = createMockVoice(options, runtime);
   const mockAuth = createMockAuth(options, runtime);
+  const communityDrafts = new Map<string, CommunitySubmission[]>();
   const mockSkills = createMockSkills(options, (agentId) => emitAgentEvent({ type: "skills-changed", agentId }));
   const { installedSkills, readInstalledSkills } = mockSkills;
   const mockBrowser = createMockBrowser(options, runtime, emitAgentEvent);
@@ -1658,7 +1660,12 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
     },
     getAppAppearancePreference: async () => clone(appearancePreference),
     setAppAppearancePreference: async (change) => {
-      const next = { ...appearancePreference, ...change };
+      const { marketplaceTheme, expectedPalette, ...updates } = change;
+      if (expectedPalette !== undefined && expectedPalette !== appearancePreference.palette)
+        return clone(appearancePreference);
+      const next = { ...appearancePreference, ...updates };
+      if (marketplaceTheme) next.palettes = [clone(marketplaceTheme)];
+      else if (next.palette === null) next.palettes = [];
       const listed = next.palettes.some((palette) => palette.id === next.palette);
       appearancePreference = { ...next, palette: listed ? next.palette : null };
       for (const listener of appearanceListeners) listener(clone(appearancePreference));
@@ -2352,6 +2359,38 @@ export function createMockOpenBot(options: MockOpenBotOptions = {}): MockOpenBot
       onOpenLink: (listener) => {
         void listener;
         return () => undefined;
+      },
+    },
+    communityMarketplace: {
+      list: async () => ({ listings: [], nextCursor: null }),
+      mine: async () => {
+        const state = await mockAuth.auth.getState();
+        return state.status === "signed_in" ? clone(communityDrafts.get(state.user.id) ?? []) : null;
+      },
+      submit: async ({ requestId, listingId, baseRevision, ...content }) => {
+        const state = await mockAuth.auth.getState();
+        if (state.status !== "signed_in") throw new Error(sourceText("error.auth.signInFirst"));
+        const drafts = communityDrafts.get(state.user.id) ?? [];
+        const existing = drafts.find((item) => item.listing.revision === requestId);
+        if (existing) return clone(existing);
+        const previous = drafts.find((item) => item.listing.id === listingId);
+        if (previous?.listing.revision !== baseRevision || previous?.status === "inReview")
+          throw new Error(sourceText("error.marketplace.submissionConflict"));
+        const updatedAt = new Date().toISOString();
+        const submission: CommunitySubmission = {
+          listing: {
+            ...content,
+            id: listingId ?? crypto.randomUUID(),
+            revision: requestId,
+            creator: state.user.name || "OpenBot",
+            verified: false,
+            updatedAt,
+          },
+          status: "inReview",
+          versions: [{ version: content.version, notes: content.notes, updatedAt }, ...(previous?.versions ?? [])],
+        };
+        communityDrafts.set(state.user.id, [submission, ...drafts.filter((item) => item !== previous)]);
+        return clone(submission);
       },
     },
     marketplaceAgents: {

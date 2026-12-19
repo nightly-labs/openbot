@@ -53,6 +53,14 @@ export const messages = {
     "ルーティン「{name}」の単語が、OpenBot が保持しているパスワードなどのシークレットと同じか、それを含んでいます。その単語かシークレットを変更してから、もう一度公開してください。",
   "error.marketplace.savedSecretInSkill":
     "スキル「{name}」の単語が、OpenBot が保持しているパスワードなどのシークレットと同じか、それを含んでいます。その単語かシークレットを変更してから、もう一度公開してください。",
+  "error.marketplace.submissionInvalid": "申請内容を確認して、もう一度お試しください。",
+  "error.marketplace.submissionPrivate": "申請前に機密情報とメールアドレスを削除してください。",
+  "error.marketplace.submissionConflict": "次の変更を行う前に申請一覧を更新してください。",
+  "error.marketplace.submissionVersion": "公開中のバージョンより新しいバージョンを入力してください。",
+  "error.marketplace.listingLimit":
+    "種類ごとに5件まで申請できます。新しいバージョンを送信するには、既存の申請を開いてください。",
+  "error.marketplace.submissionLimit": "申請数の上限に達しました。しばらくしてからもう一度お試しください。",
+  "error.marketplace.submissionUnavailable": "審査サービスを利用できません。しばらくしてからもう一度お試しください。",
   "error.marketplace.catalogLoadFailed": "マーケットプレイスを読み込めませんでした。もう一度お試しください。",
   "error.marketplace.templateUnreadable":
     "この共有エージェントを読み取れませんでした。所有者が削除した可能性があります。",

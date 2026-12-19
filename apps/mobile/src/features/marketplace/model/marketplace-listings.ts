@@ -1,3 +1,4 @@
+import type { CommunityApp } from "@openbot/contracts/community-mcp";
 import {
   type AvatarHue,
   type MarketplaceAgentSummary,
@@ -26,6 +27,7 @@ interface ListingBase {
   creatorName: string;
   imageUrl: string | null;
   featured: boolean;
+  verified?: boolean;
 }
 
 export type MarketplaceListing =
@@ -39,6 +41,7 @@ export type MarketplaceListing =
     })
   | (ListingBase & { kind: "skill"; installs: number; skill: MarketplaceSkillSummary })
   | (ListingBase & { kind: "app"; source: "plugin"; plugin: MobilePlugin })
+  | (ListingBase & { kind: "app"; source: "community"; app: CommunityApp })
   | (ListingBase & { kind: "app"; source: "connector"; connector: MobileConnectorId; connected: boolean })
   | (ListingBase & { kind: "app"; source: "custom"; server: McpServerConfig });
 
@@ -52,6 +55,7 @@ export function agentListing(apiUrl: string, agent: MarketplaceAgentSummary): Ma
     creatorName: agent.creatorName,
     imageUrl: catalogImageUrl(apiUrl, agent.avatarUrl),
     featured: agent.featured,
+    verified: agent.verified === true,
     installs: agent.installs,
     version: agent.version,
     avatarSeed: agent.avatarSeed,
@@ -70,6 +74,7 @@ export function skillListing(apiUrl: string, skill: MarketplaceSkillSummary): Ma
     creatorName: skill.creatorName,
     imageUrl: catalogImageUrl(apiUrl, skill.iconUrl),
     featured: skill.featured,
+    verified: skill.verified === true,
     installs: skill.installs,
     skill,
   };
@@ -146,6 +151,22 @@ export function customListing(server: McpServerConfig): MarketplaceListing {
     imageUrl: null,
     featured: false,
     server,
+  };
+}
+
+export function communityAppListing(app: CommunityApp): Extract<MarketplaceListing, { source: "community" }> {
+  return {
+    kind: "app",
+    source: "community",
+    id: `community:${app.id}`,
+    name: app.name,
+    description: app.tagline,
+    category: null,
+    creatorName: app.creator,
+    imageUrl: null,
+    featured: false,
+    verified: app.verified,
+    app,
   };
 }
 

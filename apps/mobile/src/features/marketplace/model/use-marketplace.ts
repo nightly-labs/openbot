@@ -1,3 +1,4 @@
+import { connectedCommunityApp } from "@openbot/contracts/community-mcp";
 import type { InstalledSkill } from "@openbot/contracts/ipc";
 import { useInfiniteQuery, useQueries } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
@@ -12,11 +13,17 @@ import {
 } from "@/features/workspace/context/mobile-workspace-context";
 import { queryKeys } from "@/features/workspace/model/query-keys";
 import { useText } from "@/shared/lib/text";
-import { listMarketplaceAgents, listMarketplaceSkills, MARKETPLACE_PAGE_SIZE } from "../api/marketplace-catalog";
+import {
+  listCommunityMarketplace,
+  listMarketplaceAgents,
+  listMarketplaceSkills,
+  MARKETPLACE_PAGE_SIZE,
+} from "../api/marketplace-catalog";
 import {
   agentListing,
   appListings,
   CONNECTOR_TAGLINES,
+  communityAppListing,
   connectorListing,
   customListing,
   type MarketplaceFilter,
@@ -58,6 +65,26 @@ function useServerApps(serverId: string, plugins: readonly MobilePlugin[]) {
   return { apps, mcpServers };
 }
 
+export function useCommunityApps(apiUrl: string | null, enabled: boolean) {
+  const query = useInfiniteQuery({
+    queryKey: queryKeys.marketplace(apiUrl, "community"),
+    enabled: apiUrl !== null && enabled,
+    staleTime: CATALOG_FRESH_MS,
+    retry: false,
+    initialPageParam: "",
+    queryFn: ({ pageParam, signal }) => listCommunityMarketplace(apiUrl ?? "", pageParam || undefined, signal),
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+  });
+  const apps = useMemo(
+    () =>
+      (query.data?.pages ?? []).flatMap((page) =>
+        page.listings.flatMap((item) => (item.kind === "app" ? [communityAppListing(item)] : [])),
+      ),
+    [query.data],
+  );
+  return { apps, query };
+}
+
 export function useMarketplaceCatalog({
   serverId,
   query,
@@ -81,6 +108,8 @@ export function useMarketplaceCatalog({
   };
   const showAgents = filter.kind === null || filter.kind === "agent";
   const showSkills = filter.kind === null || filter.kind === "skill";
+  const showCommunity = category === null && (filter.kind === null || filter.kind === "app");
+  const { apps: communityApps, query: community } = useCommunityApps(apiUrl, showCommunity);
   const agents = useInfiniteQuery({
     queryKey: queryKeys.marketplace(apiUrl, "agents", search, category),
     enabled: apiUrl !== null && showAgents,
@@ -101,29 +130,56 @@ export function useMarketplaceCatalog({
   });
   const listings = useMemo(() => {
     if (!apiUrl) return [];
+    const localApps = serverApps.filter(
+      (row) =>
+        row.kind !== "app" ||
+        row.source !== "custom" ||
+        !communityApps.some(({ app }) => connectedCommunityApp(app, [row.server])),
+    );
     return [
       ...(agents.data?.pages ?? []).flatMap((page) => page.agents.map((agent) => agentListing(apiUrl, agent))),
-      ...[...serverApps, ...appListings(apiUrl, plugins)].filter((app) => matchesQuery(app, search)),
+      ...[...localApps, ...communityApps, ...appListings(apiUrl, plugins)].filter((app) => matchesQuery(app, search)),
       ...(skills.data?.pages ?? []).flatMap((page) => page.skills.map((skill) => skillListing(apiUrl, skill))),
     ];
-  }, [apiUrl, agents.data, skills.data, search, serverApps, plugins]);
+  }, [apiUrl, agents.data, skills.data, search, serverApps, communityApps, plugins]);
   const pending =
-    (agents.isPending && agents.fetchStatus !== "idle") || (skills.isPending && skills.fetchStatus !== "idle");
+    (agents.isPending && agents.fetchStatus !== "idle") ||
+    (skills.isPending && skills.fetchStatus !== "idle") ||
+    (showCommunity && community.isPending && community.fetchStatus !== "idle");
   const { fetchNextPage: moreAgents } = agents;
   const { fetchNextPage: moreSkills } = skills;
   const agentsMore = showAgents && agents.hasNextPage;
   const skillsMore = showSkills && skills.hasNextPage;
+  const communityMore = showCommunity && community.hasNextPage;
   return {
     listings,
     search,
     pending,
-    failed: (agents.isError && !agents.data) || (skills.isError && !skills.data) || mcpServers.isError,
-    retrying: agents.isFetching || skills.isFetching || mcpServers.isFetching,
-    refetch: () => Promise.all([agents.refetch(), skills.refetch(), mcpServers.isError ? mcpServers.refetch() : null]),
-    hasMore: agentsMore || skillsMore,
-    loadingMore: agents.isFetchingNextPage || skills.isFetchingNextPage,
-    loadMoreFailed: (showAgents && agents.isFetchNextPageError) || (showSkills && skills.isFetchNextPageError),
-    loadMore: () => Promise.all([agentsMore ? moreAgents() : null, skillsMore ? moreSkills() : null]),
+    failed:
+      (agents.isError && !agents.data) ||
+      (skills.isError && !skills.data) ||
+      (showCommunity && community.isError && !community.data) ||
+      mcpServers.isError,
+    retrying: agents.isFetching || skills.isFetching || community.isFetching || mcpServers.isFetching,
+    refetch: () =>
+      Promise.all([
+        agents.refetch(),
+        skills.refetch(),
+        showCommunity ? community.refetch() : null,
+        mcpServers.isError ? mcpServers.refetch() : null,
+      ]),
+    hasMore: agentsMore || skillsMore || communityMore,
+    loadingMore: agents.isFetchingNextPage || skills.isFetchingNextPage || community.isFetchingNextPage,
+    loadMoreFailed:
+      (showAgents && agents.isFetchNextPageError) ||
+      (showSkills && skills.isFetchNextPageError) ||
+      (showCommunity && community.isFetchNextPageError),
+    loadMore: () =>
+      Promise.all([
+        agentsMore ? moreAgents() : null,
+        skillsMore ? moreSkills() : null,
+        communityMore ? community.fetchNextPage() : null,
+      ]),
   };
 }
 
@@ -170,6 +226,7 @@ export function useMarketplaceInstalled(serverId: string) {
       if (listing.kind === "skill") return skillAgentIds(listing.id).length > 0;
       if (listing.source === "connector") return listing.connected;
       if (listing.source === "custom") return true;
+      if (listing.source === "community") return Boolean(connectedCommunityApp(listing.app, mcpServers.data ?? []));
       return pluginInstalled(listing.plugin, mcpServers.data ?? []);
     };
     return { agents, agentFor, skillAgentIds, usableSkillAgentIds, installed, mcpServers: mcpServers.data ?? null };

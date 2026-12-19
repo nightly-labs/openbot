@@ -70,7 +70,11 @@ import {
   AGENT_HOST_SETTINGS_CAPABILITY,
   AGENT_HOST_SETTINGS_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-host-settings-v1";
-import { AGENT_INSTALL_CAPABILITY, AGENT_INSTALL_ROUTES } from "@openbot/contracts/team-protocol/agent-install-v1";
+import {
+  AGENT_INSTALL_CAPABILITY,
+  AGENT_INSTALL_ROUTES,
+  MARKETPLACE_INSTALL_PIN_CAPABILITY,
+} from "@openbot/contracts/team-protocol/agent-install-v1";
 import {
   AGENT_MEMORY_SOURCE_CAPABILITY,
   AGENT_MEMORY_SOURCE_ROUTES,
@@ -200,11 +204,11 @@ export function agentAdminIpcHandlers({
     return runCauseEffect(remoteServers.request(serverId, path, decodeHostAddedAgent, { method: "POST", body }));
   }
 
-  function remoteUpdate(serverId: string, body: unknown): Promise<AddedAgent> {
+  function remoteUpdate(serverId: string, path: string, body: unknown): Promise<AddedAgent> {
     if (!remoteServers.supportsCapability(serverId, AGENT_UPDATE_CAPABILITY))
       throw new Error(sourceText("error.agent.joinedServerUpdate"));
     return runCauseEffect(
-      remoteServers.request(serverId, AGENT_UPDATE_ROUTES.marketplace, decodeHostAddedAgent, {
+      remoteServers.request(serverId, path, decodeHostAddedAgent, {
         method: "POST",
         body,
       }),
@@ -392,8 +396,13 @@ export function agentAdminIpcHandlers({
       }),
       installAgentSkill: scopedHandler(parseInstallSkill, {
         local: (input) => runCauseEffect(skills.install(input)),
-        remote: (input, serverId) =>
-          remoteSkills(serverId, SKILLS_ADMIN_ROUTES.install, input, decodeRemoteInstalledSkill),
+        remote: (input, serverId) => {
+          const pinned = input.expectedVerified !== undefined;
+          if (pinned && !remoteServers.supportsCapability(serverId, MARKETPLACE_INSTALL_PIN_CAPABILITY))
+            throw new Error(sourceText("error.team.skillsUnsupported"));
+          const path = pinned ? SKILLS_ADMIN_ROUTES.installPinned : SKILLS_ADMIN_ROUTES.install;
+          return remoteSkills(serverId, path, input, decodeRemoteInstalledSkill);
+        },
       }),
       uninstallAgentSkill: scopedHandler(parseUninstallSkill, {
         local: (input) => runCauseEffect(skills.uninstall(input)),
@@ -427,10 +436,14 @@ export function agentAdminIpcHandlers({
       }),
       addMarketplaceAgent: scopedHandler(parseInstallMarketplaceAgent, {
         local: async (input) => addedAgent(await runCauseEffect(marketplaceAgents.install(input))),
-        remote: (input, serverId) =>
-          input.agentId === undefined
-            ? remoteAdd(serverId, AGENT_INSTALL_ROUTES.marketplace, input)
-            : remoteUpdate(serverId, input),
+        remote: (input, serverId) => {
+          const pinned = input.expectedVerified !== undefined;
+          if (pinned && !remoteServers.supportsCapability(serverId, MARKETPLACE_INSTALL_PIN_CAPABILITY))
+            throw new Error(sourceText("error.agent.joinedServerUpdate"));
+          const routes = input.agentId === undefined ? AGENT_INSTALL_ROUTES : AGENT_UPDATE_ROUTES;
+          const path = pinned ? routes.marketplacePinned : routes.marketplace;
+          return input.agentId === undefined ? remoteAdd(serverId, path, input) : remoteUpdate(serverId, path, input);
+        },
       }),
       addTemplateAgent: scopedHandler(parseInstallAgentTemplate, {
         local: async (input) => addedAgent(await runCauseEffect(agentTemplates.install(input))),

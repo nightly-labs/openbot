@@ -135,4 +135,31 @@ export const messages = {
   "mobile.marketplace.try.skillNotAdded": "Adicione a habilidade a um agente para testá-la.",
   "mobile.marketplace.try.skillNotReady": "Ative ou atualize esta habilidade em um agente para testá-la.",
   "mobile.marketplace.try.appNotConnected": "Conecte o app para testá-lo.",
+  "mobile.marketplace.community.mine": "Meus envios",
+  "mobile.marketplace.community.new": "Novo envio",
+  "mobile.marketplace.community.edit": "Atualizar envio",
+  "mobile.marketplace.community.submit": "Enviar para análise",
+  "mobile.marketplace.community.sending": "Enviando para análise",
+  "mobile.marketplace.community.failed": "Não foi possível enviar para análise. Tente novamente.",
+  "mobile.marketplace.community.empty": "Nenhum envio ainda. Toque em + para criar um.",
+  "mobile.marketplace.community.public":
+    "Seu nome e seu envio serão públicos. Não inclua senhas, chaves nem dados privados.",
+  "mobile.marketplace.community.type": "Tipo",
+  "mobile.marketplace.community.name": "Nome",
+  "mobile.marketplace.community.tagline": "Descrição curta",
+  "mobile.marketplace.community.url": "Endereço MCP público",
+  "mobile.marketplace.community.instructions": "Instruções",
+  "mobile.marketplace.community.notes": "Notas da versão",
+  "mobile.marketplace.community.versions": "Histórico de versões",
+  "mobile.marketplace.community.invalidVersion":
+    "Use uma versão como 1.0.0. Para atualizar, use uma versão maior que a publicada.",
+  "mobile.marketplace.community.invalidUrl":
+    "Digite um endereço HTTPS público sem credenciais nem parâmetros de consulta.",
+  "mobile.marketplace.community.invalid": "Verifique o nome, a descrição e o conteúdo antes de enviar.",
+  "mobile.marketplace.community.inReview": "Em análise",
+  "mobile.marketplace.community.changesRequested": "Alterações solicitadas",
+  "mobile.marketplace.community.listed": "Publicado",
+  "mobile.marketplace.community.verified": "Verificadas",
+  "mobile.marketplace.community.connect":
+    "Os agentes podem enviar dados para este endereço. Só se conecte se confiar nele.\n\n{url}",
 } as const satisfies PartialTranslation<typeof source>;

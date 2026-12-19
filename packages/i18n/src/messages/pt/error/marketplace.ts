@@ -65,6 +65,14 @@ export const messages = {
     'Uma palavra na rotina "{name}" é uma senha ou outro segredo que o OpenBot guarda, ou contém um. Altere essa palavra ou esse segredo e publique de novo.',
   "error.marketplace.savedSecretInSkill":
     'Uma palavra na habilidade "{name}" é uma senha ou outro segredo que o OpenBot guarda, ou contém um. Altere essa palavra ou esse segredo e publique de novo.',
+  "error.marketplace.submissionInvalid": "Confira os campos do envio e tente de novo.",
+  "error.marketplace.submissionPrivate": "Remova segredos e endereços de e-mail antes de enviar.",
+  "error.marketplace.submissionConflict": "Atualize seus envios antes de fazer outra alteração.",
+  "error.marketplace.submissionVersion": "Informe uma versão superior à publicada.",
+  "error.marketplace.listingLimit":
+    "Você pode enviar até 5 itens de cada tipo. Abra um envio anterior para enviar uma nova versão.",
+  "error.marketplace.submissionLimit": "Você atingiu o limite de envios. Tente novamente mais tarde.",
+  "error.marketplace.submissionUnavailable": "O serviço de análise não está disponível. Tente novamente mais tarde.",
   "error.marketplace.catalogLoadFailed": "Não foi possível carregar o marketplace. Tente novamente.",
   "error.marketplace.templateUnreadable":
     "Não foi possível ler este agente compartilhado. O proprietário dele pode tê-lo removido.",

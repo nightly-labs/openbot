@@ -1,3 +1,4 @@
+import { isMarketplaceTheme } from "@openbot/contracts/community-marketplace";
 import {
   type AppAppearancePreference,
   type AppThemePalette,
@@ -27,6 +28,7 @@ type StoredAppearancePreference = Pick<
   | "codeFont"
 > & {
   themeChosen: boolean;
+  marketplaceTheme: AppThemePalette | null;
 };
 
 const DEFAULT_PREFERENCE: StoredAppearancePreference = {
@@ -38,6 +40,7 @@ const DEFAULT_PREFERENCE: StoredAppearancePreference = {
   interfaceFont: null,
   codeFont: null,
   themeChosen: false,
+  marketplaceTheme: null,
 };
 
 const readAppearancePreference = Effect.fn("AppearancePreference.read")(function* (path: string) {
@@ -49,6 +52,10 @@ const readAppearancePreference = Effect.fn("AppearancePreference.read")(function
         appearance: parsed.appearance,
         transparentWindow: parsed.transparentWindow === true,
         palette: isAppThemePaletteId(parsed.palette) ? parsed.palette : null,
+        marketplaceTheme:
+          isMarketplaceTheme(parsed.marketplaceTheme) && parsed.marketplaceTheme.id === parsed.palette
+            ? parsed.marketplaceTheme
+            : null,
         chatBackgroundLight: isChatBackgroundColor(parsed.chatBackgroundLight) ? parsed.chatBackgroundLight : null,
         chatBackgroundDark: isChatBackgroundColor(parsed.chatBackgroundDark) ? parsed.chatBackgroundDark : null,
         interfaceFont: isAppFontFamily(parsed.interfaceFont) ? parsed.interfaceFont : null,
@@ -99,13 +106,16 @@ export class AppearanceService {
   }
 
   get preference(): AppAppearancePreference {
-    const wanted = this.#preference.palette;
-    const palette = this.#palettes.some((item) => item.id === wanted) ? wanted : null;
+    const { palette: wanted, marketplaceTheme } = this.#preference;
+    const palettes = marketplaceTheme
+      ? [...this.#palettes.filter((item) => item.id !== marketplaceTheme.id), marketplaceTheme]
+      : this.#palettes;
+    const palette = palettes.some((item) => item.id === wanted) ? wanted : null;
     return {
       appearance: this.#preference.appearance,
       transparentWindow: this.#supportsTransparentWindow && this.#preference.transparentWindow,
       palette,
-      palettes: this.#palettes.map((item) => ({ ...item, colors: { ...item.colors } })),
+      palettes: palettes.map((item) => ({ ...item, colors: { ...item.colors } })),
       chatBackgroundLight: this.#preference.chatBackgroundLight,
       chatBackgroundDark: this.#preference.chatBackgroundDark,
       interfaceFont: this.#preference.interfaceFont,
@@ -157,9 +167,13 @@ export class AppearanceService {
 
   #write(change: SetAppAppearancePreferenceInput): Effect.Effect<AppAppearancePreference, PreferenceFileFailure> {
     return Effect.gen({ self: this }, function* () {
+      const { expectedPalette, ...updates } = change;
+      if (expectedPalette !== undefined && this.preference.palette !== expectedPalette) return this.preference;
       const themeChosen =
         this.#preference.themeChosen || change.appearance !== undefined || change.palette !== undefined;
-      this.#preference = yield* writeAppearancePreference(this.#path, { ...this.#preference, ...change, themeChosen });
+      const next = { ...this.#preference, ...updates, themeChosen };
+      if (next.marketplaceTheme?.id !== next.palette) next.marketplaceTheme = null;
+      this.#preference = yield* writeAppearancePreference(this.#path, next);
       this.#notify();
       return this.preference;
     }).pipe(Effect.uninterruptible);

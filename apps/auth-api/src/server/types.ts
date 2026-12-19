@@ -189,6 +189,7 @@ export interface WorkerBindings {
   OPENPANEL_CLIENT_SECRET?: string;
   GITHUB_APP_CLIENT_ID?: string;
   GITHUB_APP_PRIVATE_KEY?: string;
+  COMMUNITY_MARKETPLACE_ENABLED?: string;
   FEEDBACK_WITHDRAWN_REPOSITORY?: string;
   APNS_PRIVATE_KEY?: string;
   APNS_KEY_ID?: string;

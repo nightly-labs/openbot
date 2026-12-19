@@ -169,6 +169,26 @@ foreign keys.
 The site files in the `SITES` bucket and the skill bundles in the `SKILLS` bucket are not changed by
 these steps.
 
+## Community marketplace
+
+The account database owns `community_submissions` and `community_publications`. Only the
+author can read a draft or send a revision. The account service opens a review in
+`openbot-hub/openbot-marketplace`. The client sends no repository or branch name. The
+[review guide](../../apps/auth-api/README.md#community-marketplace-review) describes the checks.
+
+The scheduled Worker reads the private repository. A merged submission needs a successful
+review of the recorded commit and a matching file on the target branch. A separate empty
+marker verifies one revision. A new revision cannot reuse that marker. Apps, themes and
+dashboards use the public community catalog.
+
+Approved agents and skills use the existing catalogs. The Worker records each publication
+change in the account database before writing the catalog through `appsD1`. It copies the
+creator profile and writes a single-file skill archive to R2 when needed. The catalog
+transaction advances `community_sequence` and writes the approved version together. The
+Worker records delivery only for the sequence it sent. A later run retries after an error.
+A replay cannot overwrite a newer version or undo a removal. A sequence of 0 keeps the
+original publication path available to existing listings and older Workers.
+
 ## Scripts that write apps tables
 
 `scripts/publish-production-catalog.ts`, `scripts/seed-marketplace-skills.ts`,

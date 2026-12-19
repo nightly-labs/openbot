@@ -53,6 +53,8 @@ function isMarketplacePath(pathname: string): boolean {
     pathname === "/v1/skills" ||
     pathname.startsWith("/v1/skills/") ||
     pathname.startsWith("/v1/marketplace/agents") ||
+    pathname.startsWith("/v1/marketplace/community") ||
+    pathname.startsWith("/api/browser/v1/marketplace/community") ||
     pathname.startsWith("/v1/agent-templates") ||
     pathname === PLUGIN_CATALOG_PATH
   );

@@ -1,3 +1,5 @@
+@import "./marketplace-community.css";
+
 .skills-marketplace {
   --marketplace-inset: var(--openbot-space-6);
   display: grid;
@@ -15,6 +17,10 @@
 
 body[data-skills-marketplace] :is(.integration-dialog-backdrop, .integration-wizard-dialog):not([data-nested]) {
   z-index: calc(var(--openbot-layer-dialog-host) + 1);
+}
+
+body[data-skills-marketplace] .ui-toast-layer {
+  --openbot-layer-toast: calc(var(--openbot-layer-dialog-host) + 4);
 }
 
 .skills-marketplace-topbar {
@@ -157,24 +163,6 @@ body[data-skills-marketplace] :is(.integration-dialog-backdrop, .integration-wiz
   margin-inline: auto;
 }
 
-.skills-marketplace-error {
-  position: sticky;
-  bottom: var(--openbot-space-4);
-  display: flex;
-  align-items: center;
-  gap: var(--openbot-space-2);
-  width: fit-content;
-  max-width: calc(100% - 32px);
-  margin: 0 auto var(--openbot-space-4);
-  padding-block: var(--openbot-space-1);
-  padding-inline: var(--openbot-space-3) var(--openbot-space-1);
-  border: 1px solid var(--openbot-danger);
-  border-radius: var(--openbot-radius-md);
-  background: var(--openbot-bg-control);
-  color: var(--openbot-danger);
-  box-shadow: 0 12px 32px var(--openbot-shadow-dialog);
-}
-
 .marketplace-visually-hidden {
   position: absolute;
   width: 1px;
@@ -242,13 +230,14 @@ body[data-skills-marketplace] :is(.integration-dialog-backdrop, .integration-wiz
 
 .marketplace-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--openbot-space-2);
 }
 
 .marketplace-search {
   position: relative;
-  flex: 1;
+  flex: 1 1 160px;
   min-width: 0;
 }
 
@@ -347,7 +336,7 @@ body[data-skills-marketplace] :is(.integration-dialog-backdrop, .integration-wiz
 
 .marketplace-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
   gap: var(--openbot-space-3);
 }
 
@@ -485,7 +474,7 @@ body[data-skills-marketplace] :is(.integration-dialog-backdrop, .integration-wiz
 
 .marketplace-app-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
   column-gap: var(--openbot-space-6);
   row-gap: var(--openbot-space-1);
   margin: 0;
@@ -948,6 +937,7 @@ label.marketplace-skill-picker-row:hover {
 
 .marketplace-skill-head-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--openbot-space-4);
@@ -1041,7 +1031,7 @@ label.marketplace-skill-picker-row:hover {
   min-height: 2lh;
 }
 
-.marketplace-agent-feature .marketplace-skill-verified {
+:is(.marketplace-agent-feature, .marketplace-community-card) .marketplace-skill-verified {
   display: inline-block;
   margin-inline-start: var(--openbot-space-1);
   vertical-align: text-bottom;
@@ -1343,9 +1333,26 @@ html:active-view-transition-type(marketplace-group) [data-marketplace-shared] .m
     grid-auto-flow: column;
   }
 
+  .marketplace-nav-list > li {
+    flex: none;
+  }
+
   .skills-marketplace-body {
     grid-row: 3;
     grid-column: 1;
+  }
+}
+
+@media (max-width: 520px) {
+  .marketplace-nav nav .marketplace-nav-item {
+    display: flex;
+    gap: var(--openbot-space-1);
+    padding-inline: var(--openbot-space-1-5);
+    white-space: nowrap;
+  }
+
+  .marketplace-nav nav .marketplace-nav-item > svg {
+    display: none;
   }
 }
 

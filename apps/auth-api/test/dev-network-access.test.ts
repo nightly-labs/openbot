@@ -114,7 +114,7 @@ describe("development Auth API LAN access", () => {
     expect(developmentNetworkRequestAllowed("192.168.1.20", "/v2/hosting/servers/server-1/restart/other")).toBe(false);
   });
 
-  it("exposes the public Marketplace catalog to the phone and keeps account reads on loopback", () => {
+  it("allows the phone to use the catalog and submit listings while keeping admin routes on loopback", () => {
     for (const path of [
       "/v1/skills/?sort=installs&limit=50",
       "/v1/skills/skill-1",
@@ -122,6 +122,8 @@ describe("development Auth API LAN access", () => {
       "/v1/marketplace/agents/?category=coding&limit=50",
       "/v1/marketplace/agents/listing-1",
       "/v1/marketplace/agents/listing-1/avatar",
+      "/v1/marketplace/community?limit=50",
+      "/v1/marketplace/community/mine",
       "/plugins/icon/linear?app=linear",
       "/v1/plugins/catalog",
     ]) {
@@ -136,6 +138,9 @@ describe("development Auth API LAN access", () => {
       "/v1/marketplace/agents/mine",
       "/v1/marketplace/agents/admin/submissions",
       "/v1/marketplace/agents/listing-1/install",
+      "/v1/marketplace/community/admin",
+      "/v1/marketplace/community/mine/other",
+      "/api/browser/v1/marketplace/community",
       "/v1/marketplace",
       "/plugins/linear",
       "/plugins/icon/linear/other",

@@ -2,7 +2,7 @@ import { MCP_SIGN_IN_TIMEOUT_MS } from "@openbot/contracts/ipc";
 import { Alert, AlertDescription, Button, Copy, ExternalLink, Text } from "@openbot/ui";
 import { createSignal, onSettled, Show } from "solid-js";
 import { useText } from "../../text";
-import { createConnectRun, type McpConnectBaseProps, McpConnectShell } from "./McpConnectShell";
+import { createConnectRun, type McpConnectBaseProps, McpConnectShell, type McpErrorHandler } from "./McpConnectShell";
 import { McpSignInAddressForm, McpSignInPage, McpSignInPageNote, type McpSignInPageSource } from "./McpSignInPage";
 
 export interface McpSignInDialogProps extends McpConnectBaseProps {
@@ -45,7 +45,7 @@ export function McpSignInDialog(props: McpSignInDialogProps) {
     >
       <Show when={page()}>{(source) => <McpSignInPage page={source()} />}</Show>
       <Show when={copyLink()}>
-        {(copy) => <McpSignInLinkCopy onCopy={copy()} onPaste={props.onPasteSignInAddress} />}
+        {(copy) => <McpSignInLinkCopy onCopy={copy()} onPaste={props.onPasteSignInAddress} onError={props.onError} />}
       </Show>
       <Show when={props.hostName}>{(host) => <McpSignInPageNote hostName={host()} />}</Show>
     </McpConnectShell>
@@ -54,6 +54,7 @@ export function McpSignInDialog(props: McpSignInDialogProps) {
 
 export function McpSignInLinkCopy(props: {
   onCopy: () => Promise<void>;
+  onError?: McpErrorHandler | undefined;
   onPaste?: ((address: string) => Promise<void>) | undefined;
   waitingNote?: boolean | undefined;
 }) {
@@ -68,7 +69,9 @@ export function McpSignInLinkCopy(props: {
       setCopied(true);
     } catch (cause) {
       setCopied(false);
-      setError(errorMessage(cause, t("error.mcp.signInLinkNotReady")));
+      const message = errorMessage(cause, t("error.mcp.signInLinkNotReady"));
+      if (props.onError) props.onError(message, cause);
+      else setError(message);
     }
   };
   return (
@@ -98,6 +101,7 @@ export function McpSignInLinkCopy(props: {
             description={t("mcp.signIn.pasteHint")}
             error={pasteError()}
             onError={setPasteError}
+            reportError={props.onError}
             onPaste={paste()}
           />
         )}

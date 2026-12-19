@@ -16,6 +16,7 @@ export const SKILLS_ADMIN_CAPABILITY = "skills-admin-v1";
 export const SKILLS_ADMIN_ROUTES = {
   list: "/v1/admin/skills/list",
   install: "/v1/admin/skills/install",
+  installPinned: "/v1/admin/skills/install-pinned",
   uninstall: "/v1/admin/skills/uninstall",
   setEnabled: "/v1/admin/skills/set-enabled",
 } as const;
@@ -46,6 +47,16 @@ export const SKILLS_ADMIN_CODECS: ReadonlyMap<string, OptionalRouteCodec> = new 
     SKILLS_ADMIN_ROUTES.install,
     adminRoute(
       fields({ agentId: identifier, skillId }, { versionId: identifier, replaceModified: boolean }),
+      installedSkill,
+    ),
+  ],
+  [
+    SKILLS_ADMIN_ROUTES.installPinned,
+    adminRoute(
+      fields(
+        { agentId: identifier, skillId, versionId: identifier, expectedVerified: boolean },
+        { replaceModified: boolean },
+      ),
       installedSkill,
     ),
   ],

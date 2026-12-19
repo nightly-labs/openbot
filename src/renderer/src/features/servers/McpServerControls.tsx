@@ -16,7 +16,7 @@ import {
 } from "@openbot/ui";
 import { McpSignInLinkCopy } from "@openbot/ui/features/settings/McpSignInDialog";
 import { useText } from "@openbot/ui/text";
-import { createEffect, createMemo, createStore, Show } from "solid-js";
+import { createEffect, createMemo, createStore, onCleanup, Show } from "solid-js";
 import { McpRelaySignIn } from "./McpRelaySignIn";
 import { McpSignInAppSection, type SaveMcpSignInAppDraft } from "./McpSignInAppSection";
 import {
@@ -48,8 +48,7 @@ interface ControlsState {
 }
 
 export function McpServerControls(props: { tools: McpServerTools; id: string }) {
-  const { t, errorMessage } = useText();
-  const runs = useMcpRuns(() => props.tools);
+  const { t } = useText();
   const [state, setState] = createStore<ControlsState>({
     busy: null,
     error: "",
@@ -57,7 +56,17 @@ export function McpServerControls(props: { tools: McpServerTools; id: string }) 
     signInAppShown: false,
     signInAppSaved: false,
   });
+  const runs = useMcpRuns(
+    () => props.tools,
+    (message) =>
+      setState((current) => {
+        current.error = message;
+      }),
+  );
   let run = 0;
+  onCleanup(() => {
+    run++;
+  });
   let testButton: HTMLButtonElement | undefined;
   let saveSignInAppDraft: SaveMcpSignInAppDraft | undefined;
 
@@ -106,9 +115,7 @@ export function McpServerControls(props: { tools: McpServerTools; id: string }) 
     try {
       await action();
     } catch (error) {
-      setState((current) => {
-        current.error = errorMessage(error, t("mcp.panel.saveFailed"));
-      });
+      runs.saveFailed(error);
     } finally {
       setState((current) => {
         current.busy = null;
@@ -130,6 +137,7 @@ export function McpServerControls(props: { tools: McpServerTools; id: string }) 
     });
     const result = await answer(tested);
     if (mine !== run) return;
+    if (result?.status === "failed") props.tools.onError?.(result.error);
     const noSignIn = result?.status === "passed" && (pending === "signing-in" || knewNoSignIn) && unsigned();
     setState((draft) => {
       draft.test = result ? { test: result, config: tested, ...(noSignIn ? { noSignIn } : {}) } : null;
@@ -141,14 +149,7 @@ export function McpServerControls(props: { tools: McpServerTools; id: string }) 
   const signIn = () => measure("signing-in", runs.runSignIn);
 
   function cancelSignIn(url: string): void {
-    props.tools
-      .signIn()
-      ?.cancel(url)
-      .catch((error: unknown) => {
-        setState((current) => {
-          current.error = errorMessage(error, t("mcp.panel.saveFailed"));
-        });
-      });
+    props.tools.signIn()?.cancel(url).catch(runs.saveFailed);
   }
 
   async function switchAddress(url: string): Promise<void> {
@@ -222,7 +223,9 @@ export function McpServerControls(props: { tools: McpServerTools; id: string }) 
                 </div>
                 <Show
                   when={
-                    test()?.status === "failed" || test()?.status === "signing-in" || listsNoTools(test())
+                    (test()?.status === "failed" && (!props.tools.onError || !state.test)) ||
+                    test()?.status === "signing-in" ||
+                    listsNoTools(test())
                       ? test()
                       : undefined
                   }
@@ -340,6 +343,7 @@ export function McpServerControls(props: { tools: McpServerTools; id: string }) 
                   <ItemContent class="server-mcp-sign-in-link">
                     <McpSignInLinkCopy
                       onCopy={copy()}
+                      onError={props.tools.onError}
                       onPaste={props.tools.signIn()?.pasteAddress}
                       waitingNote={false}
                     />
@@ -378,6 +382,7 @@ export function McpServerControls(props: { tools: McpServerTools; id: string }) 
         {(api) => (
           <McpSignInAppSection
             api={api()}
+            onError={props.tools.onError}
             mcpServerId={props.id}
             urlChanged={false}
             hostName={props.tools.signIn()?.relay?.hostName}

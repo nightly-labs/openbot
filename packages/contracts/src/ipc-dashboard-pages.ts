@@ -1,9 +1,11 @@
 import { isArtifactPublicUrl } from "./artifact-links";
+import { isCommunityDashboardMarkdown } from "./community-marketplace";
 import { INPUT_LIMITS } from "./input-limits";
 import { isIdentifier } from "./ipc-bounded-values";
 import { CHANNEL_ICON_NAMES, type ChannelIconName } from "./ipc-chat-channels";
 import type { ConversationMessage } from "./ipc-conversation-messages";
 import { type DynamicRecord, isDynamicRecord, isNumber, isString } from "./runtime-values";
+import { hasUnsafeAccountNameCharacters, isUuidV4 } from "./validation";
 
 export const DASHBOARD_PAGE_LIMITS = {
   pages: 40,
@@ -126,6 +128,17 @@ export interface DashboardPageRead {
   pageId: string;
 }
 
+export interface DashboardPageImport {
+  agentId: string;
+  revision: string;
+  title: string;
+  markdown: string;
+}
+
+export function dashboardImportPrefix(revision: string): string {
+  return `marketplace-${revision}-`;
+}
+
 export type DashboardPageAction =
   | { type: "remove"; pageId: string }
   | { type: "set-main"; pageId: string }
@@ -152,7 +165,7 @@ export interface DashboardPageDraft extends DashboardPageContent {
 
 export type DashboardPageChange =
   | DashboardPageStoreAction
-  | { type: "write"; page: DashboardPageDraft; edit?: { title: boolean; content: boolean } }
+  | { type: "write"; page: DashboardPageDraft; edit?: { title: boolean; content: boolean }; createOnly?: boolean }
   | { type: "set-publication"; pageId: string; publication: DashboardPagePublication | null };
 
 export function isDashboardPageStoreAction(action: DashboardPageAction): action is DashboardPageStoreAction {
@@ -340,6 +353,7 @@ export function applyDashboardPageChange(
       if (!existing && current.pages.length >= DASHBOARD_PAGE_LIMITS.pages) refuse("page-limit");
       if (change.edit && !existing) refuse("unknown-page");
       if (existing && existing.agentId !== change.page.agentId) refuse("unknown-page");
+      if (existing && change.createOnly) return current;
       const draft = { ...change.page };
       if (change.edit && existing) {
         if (!change.edit.title) draft.title = existing.title;
@@ -650,6 +664,20 @@ export function decodeOptionalDashboardPageView(value: unknown): DashboardPageVi
 export function parseDashboardPageRead(value: unknown): DashboardPageRead {
   const input = exact(value, ["pageId"], "dashboard page request");
   return { pageId: identifier(input.pageId, "dashboard page") };
+}
+
+export function parseDashboardPageImport(value: unknown): DashboardPageImport {
+  const input = exact(value, ["agentId", "revision", "title", "markdown"], "dashboard page import");
+  if (!isString(input.revision) || !isUuidV4(input.revision)) invalid("dashboard revision");
+  const title = boundedText(input.title, DASHBOARD_PAGE_LIMITS.title, "dashboard title");
+  if (!title.trim() || hasUnsafeAccountNameCharacters(title) || !isCommunityDashboardMarkdown(input.markdown))
+    invalid("dashboard page content");
+  return {
+    agentId: identifier(input.agentId, "dashboard agent"),
+    revision: input.revision.toLowerCase(),
+    title: title.trim(),
+    markdown: input.markdown,
+  };
 }
 
 export function isDashboardPagePassword(value: string): boolean {

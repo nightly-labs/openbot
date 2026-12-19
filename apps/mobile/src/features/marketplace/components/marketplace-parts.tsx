@@ -58,6 +58,7 @@ export function useListingSubtitle(): (listing: MarketplaceListing, showKind: bo
   return (listing, showKind) =>
     [
       showKind ? t(KIND_SINGULAR_LABELS[listing.kind]) : null,
+      listing.verified ? t("mobile.marketplace.community.verified") : null,
       listing.category ? t(CATEGORY_LABELS[listing.category]) : null,
     ]
       .filter(Boolean)

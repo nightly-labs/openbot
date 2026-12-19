@@ -6,16 +6,23 @@ import type {
   McpSignInRelayPage,
   SetMcpAccessInput,
 } from "@openbot/contracts/ipc";
+import { LOCAL_SERVER_ID } from "@openbot/contracts/ipc";
 import type { PluginCatalog } from "@openbot/contracts/plugin-catalog";
 import type { T3CodeFound } from "@openbot/ui/features/marketplace/T3CodeConnect";
 import { appPort } from "../../app-port";
 import { type AgentSkillCalls, agentSkillCalls, type SkillsPort, skillsPort } from "../../skills-port";
+import { type DashboardPort, dashboardPort } from "../dashboard/dashboard-port";
+import type { MarketplaceThemeCalls } from "./community-theme";
 
 export interface MarketplaceCalls {
+  community: SkillsPort["communityMarketplace"];
+  theme: MarketplaceThemeCalls;
+  dashboard: Pick<DashboardPort["storage"], "listDashboardPages" | "getDashboardPage" | "importDashboardPage">;
+  onDashboardPagesChanged: DashboardPort["onDashboardPagesChanged"];
   skills: Pick<SkillsPort["skills"], "get" | "getBySlug" | "list">;
   pluginCatalog: () => Promise<PluginCatalog | null>;
   agents: Pick<SkillsPort["marketplaceAgents"], "get" | "getListing" | "list">;
-  agentSkills: (hostServerId?: string) => AgentSkillCalls;
+  agentSkills: (hostServerId: string) => AgentSkillCalls;
   mcp: Pick<
     SkillsPort["agent"],
     | "cancelMcpSignIn"
@@ -32,7 +39,7 @@ export interface MarketplaceCalls {
     | "testMcpServer"
   >;
   mcpAccess?: MarketplaceMcpAccessCalls | undefined;
-  addAgent: (input: InstallMarketplaceAgentInput, serverId: string | undefined) => Promise<AddedAgent>;
+  addAgent: (input: InstallMarketplaceAgentInput, serverId: string) => Promise<AddedAgent>;
   openUrl: (url: string) => Promise<void>;
   signInRelay?: MarketplaceSignInRelay | undefined;
   copySignInLink?: ((url: string, serverId: string) => Promise<void>) | undefined;
@@ -56,11 +63,20 @@ export interface MarketplaceSignInRelay {
 
 export function desktopMarketplaceCalls(): MarketplaceCalls {
   const port = skillsPort();
+  const dashboard = dashboardPort();
   return {
+    theme: {
+      read: () => appPort().getAppAppearancePreference(),
+      listen: (listener) => appPort().onAppAppearancePreference(listener),
+      set: (change) => appPort().setAppAppearancePreference(change),
+    },
+    dashboard: dashboard.storage,
+    onDashboardPagesChanged: dashboard.onDashboardPagesChanged,
+    community: port.communityMarketplace,
     skills: port.skills,
     pluginCatalog: () => port.skills.pluginCatalog(),
     agents: port.marketplaceAgents,
-    agentSkills: agentSkillCalls,
+    agentSkills: (serverId) => agentSkillCalls(serverId === LOCAL_SERVER_ID ? undefined : serverId),
     mcp: port.agent,
     mcpAccess: {
       get: (serverId) => port.agent.getMcpAccess(serverId),
@@ -68,7 +84,9 @@ export function desktopMarketplaceCalls(): MarketplaceCalls {
       roles: async (serverId) => (await port.hostAdmin.getAgentAccess(serverId)).roles ?? [],
     },
     addAgent: async (input, serverId) =>
-      serverId ? port.agent.addMarketplaceAgent(input, serverId) : (await port.marketplaceAgents.install(input)).agent,
+      serverId === LOCAL_SERVER_ID
+        ? (await port.marketplaceAgents.install(input)).agent
+        : port.agent.addMarketplaceAgent(input, serverId),
     openUrl: (url) =>
       url === CHROME_EXTENSION_URL ? appPort().openExternal("chrome-extension") : appPort().openUrl(url),
     signInRelay: {

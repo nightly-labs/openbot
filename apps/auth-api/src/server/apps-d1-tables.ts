@@ -116,6 +116,7 @@ export const APPS_D1_TABLES: readonly D1SplitTable[] = [
       "updated_at",
       "show_creator_avatar",
       "verified",
+      "community_sequence",
     ],
   ),
   d1SplitTable(
@@ -157,6 +158,7 @@ export const APPS_D1_TABLES: readonly D1SplitTable[] = [
       "updated_at",
       "show_creator_avatar",
       "verified",
+      "community_sequence",
     ],
   ),
   d1SplitTable(
