@@ -153,6 +153,7 @@ import { PROMPT_SUGGESTION_CODECS } from "./prompt-suggestion-v1";
 import { PROVIDER_ACCOUNT_CODE_CODECS } from "./provider-account-code-v1";
 import { PROVIDER_ACCOUNT_KEYS_CODECS } from "./provider-account-keys-v1";
 import { PROVIDER_ACCOUNT_MODELS_CODECS } from "./provider-account-models-v1";
+import { PROVIDER_ACCOUNT_MODELS_V2_CODECS } from "./provider-account-models-v2";
 import { PROVIDER_ACCOUNT_POOL_STRATEGY_CODECS } from "./provider-account-pool-strategy-v1";
 import { PROVIDER_ACCOUNT_POOL_CODECS } from "./provider-account-pool-v1";
 import { PROVIDER_ACCOUNT_RELAY_CODECS } from "./provider-account-relay-v1";
@@ -365,6 +366,7 @@ const CODECS: ReadonlyMap<string, OptionalRouteCodec> = new Map([
   ...CREDITS_HOLD_OWN_CODECS,
   ...PROVIDER_ENVIRONMENT_CODECS,
   ...PROVIDER_ACCOUNT_MODELS_CODECS,
+  ...PROVIDER_ACCOUNT_MODELS_V2_CODECS,
   ...PROVIDER_ACCOUNT_POOL_CODECS,
   ...PROVIDER_ACCOUNT_POOL_STRATEGY_CODECS,
   ...PROVIDER_ACCOUNT_KEYS_CODECS,

@@ -388,6 +388,7 @@ import {
   PROVIDER_ACCOUNT_KEYS_CAPABILITY,
 } from "@openbot/contracts/team-protocol/provider-account-keys-v1";
 import { PROVIDER_ACCOUNT_MODELS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-models-v1";
+import { PROVIDER_ACCOUNT_MODELS_V2_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-models-v2";
 import { PROVIDER_ACCOUNT_POOL_MODELS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-pool-models-v1";
 import { PROVIDER_ACCOUNT_POOL_STRATEGY_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-pool-strategy-v1";
 import { PROVIDER_ACCOUNT_POOL_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-pool-v1";
@@ -4090,7 +4091,8 @@ export class TeamApiServer {
         if (capability === PROVIDER_HOST_SIGN_IN_CAPABILITY) return this.#options.providerHostSignIns !== undefined;
         if (capability === PROVIDER_ACCOUNTS_CAPABILITY || capability === PROVIDER_ACCOUNTS_EVENTS_CAPABILITY)
           return this.#options.providerAccounts !== undefined;
-        if (capability === PROVIDER_ACCOUNT_MODELS_CAPABILITY) return this.#options.providerAccounts !== undefined;
+        if (capability === PROVIDER_ACCOUNT_MODELS_CAPABILITY || capability === PROVIDER_ACCOUNT_MODELS_V2_CAPABILITY)
+          return this.#options.providerAccounts !== undefined;
         if (capability === PROVIDER_ACCOUNT_POOL_CAPABILITY) return this.#options.providerAccounts !== undefined;
         if (capability === PROVIDER_ACCOUNT_POOL_STRATEGY_CAPABILITY)
           return this.#options.providerAccounts !== undefined;

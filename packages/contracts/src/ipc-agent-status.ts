@@ -1,6 +1,6 @@
 import { type AgentProviderId, isAgentProvider } from "./agent-providers";
 import { INPUT_LIMITS } from "./input-limits";
-import { type AgentModelOption, isAgentModelOption } from "./ipc-agent-identity";
+import { type AgentModelOption, isAgentModel, isAgentModelOption } from "./ipc-agent-identity";
 import { isBoundedString, isFiniteNumber, isNullableBoundedString } from "./ipc-bounded-values";
 import type { McpSignInRelayPage } from "./ipc-mcp-servers";
 import { isDynamicRecord, isOneOf } from "./runtime-values";
@@ -135,6 +135,7 @@ export interface ProviderAccountStatus {
   message: string | null;
   usesApiKey?: boolean;
   models?: AgentModelOption[];
+  listedModelIds?: string[];
 }
 
 export const PROVIDER_ACCOUNT_LABEL_MAX_LENGTH = 60;
@@ -148,6 +149,8 @@ export function isProviderAccountStatus(value: unknown): value is ProviderAccoun
     isBoundedString(value.state, INPUT_LIMITS.identifier) &&
     isNullableBoundedString(value.message, INPUT_LIMITS.messageText) &&
     (value.usesApiKey === undefined || typeof value.usesApiKey === "boolean") &&
+    (value.listedModelIds === undefined ||
+      (Array.isArray(value.listedModelIds) && value.listedModelIds.every(isAgentModel))) &&
     (value.models === undefined || (Array.isArray(value.models) && value.models.every(isAgentModelOption)))
   );
 }
@@ -437,7 +440,10 @@ export interface HostProviderAccounts {
 }
 
 export interface HostProviderAccountModels {
-  providers: { provider: AgentProviderId; accounts: { accountId: string; models: AgentModelOption[] }[] }[];
+  providers: {
+    provider: AgentProviderId;
+    accounts: { accountId: string; models: AgentModelOption[]; listedModelIds?: string[] }[];
+  }[];
 }
 
 export interface SetAgentProviderAccountInput {

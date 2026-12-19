@@ -19,6 +19,10 @@ import {
   PROVIDER_ACCOUNT_MODELS_ROUTES,
 } from "@openbot/contracts/team-protocol/provider-account-models-v1";
 import {
+  PROVIDER_ACCOUNT_MODELS_V2_CAPABILITY,
+  PROVIDER_ACCOUNT_MODELS_V2_ROUTE,
+} from "@openbot/contracts/team-protocol/provider-account-models-v2";
+import {
   PROVIDER_ACCOUNT_POOL_STRATEGY_CAPABILITY,
   PROVIDER_ACCOUNT_POOL_STRATEGY_ROUTES,
 } from "@openbot/contracts/team-protocol/provider-account-pool-strategy-v1";
@@ -132,7 +136,9 @@ export async function routeProviderAccounts(
       return json(200, {});
     default:
       if (!isString(body.agentId)) throw new HttpError(400, "agentId is invalid.");
-      await runCauseEffect(accounts.setAgentAccount(body.agentId, accountId));
+      await runCauseEffect(
+        accounts.setAgentAccount(body.agentId, accountId, capabilities.has(PROVIDER_ACCOUNT_MODELS_V2_CAPABILITY)),
+      );
       return json(200, {});
   }
 }
@@ -142,12 +148,16 @@ export async function routeProviderAccountModels(
   accounts: TeamApiProviderAccounts | undefined,
 ): Promise<RouteOutcome> {
   const { method, url, capabilities, member, json } = context;
-  if (method !== "POST" || url.pathname !== PROVIDER_ACCOUNT_MODELS_ROUTES.list) return "unmatched";
-  if (!accounts || !capabilities.has(PROVIDER_ACCOUNT_MODELS_CAPABILITY))
+  const includeListed = url.pathname === PROVIDER_ACCOUNT_MODELS_V2_ROUTE;
+  if (method !== "POST" || (!includeListed && url.pathname !== PROVIDER_ACCOUNT_MODELS_ROUTES.list)) return "unmatched";
+  if (
+    !accounts ||
+    !capabilities.has(includeListed ? PROVIDER_ACCOUNT_MODELS_V2_CAPABILITY : PROVIDER_ACCOUNT_MODELS_CAPABILITY)
+  )
     throw new HttpError(400, sourceText("error.team.providersUnsupported"));
   requireAdmin(member);
   requireAllAccountsFit(capabilities, accounts);
-  return json(200, accounts.models());
+  return json(200, accounts.models(includeListed));
 }
 
 const POOL_ROUTES: ReadonlySet<string> = new Set(Object.values(PROVIDER_ACCOUNT_POOL_ROUTES));

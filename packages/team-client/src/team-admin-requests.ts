@@ -462,6 +462,7 @@ import {
 import { PROVIDER_ACCOUNT_CODE_ROUTES } from "@openbot/contracts/team-protocol/provider-account-code-v1";
 import { PROVIDER_ACCOUNT_KEYS_ROUTES } from "@openbot/contracts/team-protocol/provider-account-keys-v1";
 import { PROVIDER_ACCOUNT_MODELS_ROUTES } from "@openbot/contracts/team-protocol/provider-account-models-v1";
+import { PROVIDER_ACCOUNT_MODELS_V2_ROUTE } from "@openbot/contracts/team-protocol/provider-account-models-v2";
 import {
   decodeProviderAccountPoolStrategies,
   PROVIDER_ACCOUNT_POOL_STRATEGY_ROUTES,
@@ -1968,7 +1969,7 @@ export function loadProviderAccountParts<E>(
 }
 
 export interface ProviderAccountsSupport {
-  models: boolean;
+  models: boolean | "v2";
   pools: boolean;
   liveVoice: boolean;
   poolStrategy: boolean;
@@ -1981,7 +1982,14 @@ export function providerAccountPartLoaders(
   return {
     accounts: listProviderAccounts(request),
     models: support.models
-      ? adminCall(() => request("POST", PROVIDER_ACCOUNT_MODELS_ROUTES.list, decodeHostProviderAccountModels, {}))
+      ? adminCall(() =>
+          request(
+            "POST",
+            support.models === "v2" ? PROVIDER_ACCOUNT_MODELS_V2_ROUTE : PROVIDER_ACCOUNT_MODELS_ROUTES.list,
+            decodeHostProviderAccountModels,
+            {},
+          ),
+        )
       : Effect.succeed(null),
     pools: support.pools
       ? adminCall(() => request("POST", PROVIDER_ACCOUNT_POOL_ROUTES.list, decodeHostProviderAccountPools, {}))
@@ -2002,7 +2010,7 @@ export function providerAccountPartLoaders(
 
 export function listProviderAccountsWithModels(
   request: TeamApiRequest,
-  withModels: boolean,
+  withModels: ProviderAccountsSupport["models"],
   withPools: boolean,
   withLiveVoice = false,
   withPoolStrategy = false,

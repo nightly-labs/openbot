@@ -170,9 +170,12 @@ export function AgentRuntimeFields({
   );
   const hasCustomChoice =
     customSelected || Boolean(models.data?.some((option) => option.listing !== "kept" && isCustom(option)));
-  const ownModels = accounts.find((account) => account.id === accountId)?.models ?? [];
+  const selectedAccount = accounts.find((account) => account.id === accountId);
+  const ownModels = selectedAccount?.models ?? [];
+  const showsAccountModel = (option: AgentModelOption) =>
+    option.provider === provider && selectedAccount?.listedModelIds?.includes(option.id) !== false;
   const accountModels = poolModels.length ? [...ownModels, ...poolModels] : ownModels;
-  const options = withAccountModels(models.data?.filter((option) => option.provider === provider) ?? [], accountModels);
+  const options = withAccountModels(models.data?.filter(showsAccountModel) ?? [], accountModels);
   const selected = options.find((option) => option.id === model);
   const enabled = available && !saving && options.length > 0;
   const showsModel = foreignProvider === undefined && (!hostDefault || provider !== undefined);
@@ -285,7 +288,7 @@ export function AgentRuntimeFields({
                 provider,
                 model,
                 accountModels: customSelected ? [] : accountModels,
-                shows: customSelected ? isCustom : (option) => option.provider === provider && !isCustom(option),
+                shows: customSelected ? isCustom : (option) => showsAccountModel(option) && !isCustom(option),
                 choose: chooseModel,
               });
               router.push(modelPickerRoute);

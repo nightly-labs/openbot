@@ -659,6 +659,11 @@ import {
   PROVIDER_ACCOUNT_MODELS_ROUTES,
 } from "@openbot/contracts/team-protocol/provider-account-models-v1";
 import {
+  PROVIDER_ACCOUNT_MODELS_V2_CAPABILITY,
+  PROVIDER_ACCOUNT_MODELS_V2_CODECS,
+  PROVIDER_ACCOUNT_MODELS_V2_ROUTE,
+} from "@openbot/contracts/team-protocol/provider-account-models-v2";
+import {
   decodeProviderAccountPoolStrategies,
   PROVIDER_ACCOUNT_POOL_STRATEGY_CAPABILITY,
   PROVIDER_ACCOUNT_POOL_STRATEGY_ROUTES,
@@ -1611,6 +1616,8 @@ let codeSignInAccount: string | null = null;
 let agentStatus: AgentStatus | null = null;
 let deleteFailure: string | null = null;
 
+let showChatGptModels = false;
+
 function accountModelsStatus(): AgentStatus {
   const account = (id: string, models?: AgentModelOption[]) => ({
     id,
@@ -1620,6 +1627,24 @@ function accountModelsStatus(): AgentStatus {
     message: null,
     ...(models ? { models } : {}),
   });
+  if (showChatGptModels)
+    return {
+      ...NO_STATUS,
+      providers: [
+        {
+          id: "codex",
+          state: "available",
+          version: null,
+          message: null,
+          accounts: [
+            account("default"),
+            { ...account(ULTRA_ACCOUNT), listedModelIds: ["gpt-6-luna"] },
+            { ...account(FREE_ACCOUNT), listedModelIds: [] },
+            account(CODE_ACCOUNT),
+          ],
+        },
+      ],
+    };
   return {
     ...NO_STATUS,
     providers: [
@@ -2241,9 +2266,10 @@ const fakeAgents: TeamApiAgents = {
   committedAgentDuplication: unused("committedAgentDuplication"),
   duplicateAgent: unused("duplicateAgent"),
   commitAgentDuplication: unused("commitAgentDuplication"),
-  updateAgent: (input, _initiatingAgentId, queueWhileBusy) =>
+  updateAgent: (input, _initiatingAgentId, queueWhileBusy, checkAccountModels) =>
     Effect.sync(() => {
       const runtime = !input.leaveUsageLimit && (input.provider ?? input.model ?? input.reasoningEffort) !== undefined;
+      if (runtime) record("checkAccountModels", checkAccountModels);
       if (runtime) record("updateAgentRuntime", input, queueWhileBusy);
       else
         record(
@@ -7862,6 +7888,49 @@ try {
       ),
       merged,
     );
+  }
+
+  {
+    showChatGptModels = true;
+    const route = PROVIDER_ACCOUNT_MODELS_V2_ROUTE;
+    const read = (token: string, capabilities = [PROVIDER_ACCOUNT_MODELS_V2_CAPABILITY]) =>
+      call("POST", route, { token, json: {}, protocol: TEAM_PROTOCOL_V10, capabilities });
+    const unsupported = await read(adaToken, []);
+    const member = await read(bobToken);
+    check(
+      "Reading account model IDs needs the new capability and admin access",
+      unsupported.status === 400 && member.status === 403,
+      [summary(unsupported), summary(member)],
+    );
+    const admin = await read(adaToken);
+    const decoded = decodeHostProviderAccountModels(
+      PROVIDER_ACCOUNT_MODELS_V2_CODECS.get(route)?.response(admin.status, admin.body),
+    );
+    const legacy = await call("POST", PROVIDER_ACCOUNT_MODELS_ROUTES.list, {
+      token: adaToken,
+      json: {},
+      protocol: TEAM_PROTOCOL_V9,
+      capabilities: [PROVIDER_ACCOUNT_MODELS_CAPABILITY],
+    });
+    const accounts = await call("POST", PROVIDER_ACCOUNTS_ROUTES.list, {
+      token: adaToken,
+      json: {},
+      protocol: TEAM_PROTOCOL_V9,
+      capabilities: [PROVIDER_ACCOUNTS_CAPABILITY],
+    });
+    const base = decodeHostProviderAccounts(accounts.body);
+    const merged = withHostProviderAccountModels(base, decoded);
+    check(
+      "ChatGPT model IDs distinguish an empty list from an unknown one and stay out of released routes",
+      isDeepStrictEqual(
+        merged.providers[0]?.accounts.map((row) => row.listedModelIds),
+        [undefined, ["gpt-6-luna"], [], undefined],
+      ) &&
+        base.providers[0]?.accounts.every((row) => row.listedModelIds === undefined) === true &&
+        isDeepStrictEqual(legacy.body, { providers: [] }),
+      [summary(admin), summary(legacy)],
+    );
+    showChatGptModels = false;
   }
 
   {
@@ -24538,6 +24607,17 @@ try {
           [change, true],
         ]),
       [summary(effortOnly), summary(ownSignIn), summary(adminChanged), summary(changed)],
+    );
+    const current = await call("POST", AGENT_PENDING_RUNTIME_ROUTES.update, {
+      token: adaToken,
+      protocol: TEAM_PROTOCOL_V10,
+      capabilities: [...capabilities, PROVIDER_ACCOUNT_MODELS_V2_CAPABILITY],
+      json: change,
+    });
+    check(
+      "the host checks the selected account's model list only for clients that support it",
+      current.status === 200 && isDeepStrictEqual(callsOf("checkAccountModels").slice(-2), [[false], [true]]),
+      [summary(current), callsOf("checkAccountModels").slice(-2)],
     );
     const pendingOf = (reply: Reply) => list(reply.body).find((item) => field(item, "id") === "agent-ada");
     const withCapability = await call("GET", TEAM_API_ROUTES.agents.all, { token: bobToken, ...v9 });

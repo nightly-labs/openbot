@@ -698,6 +698,12 @@ export class ProviderAccounts {
     this.#host.changed();
   }).bind(this);
 
+  chatGptModels(accountId: string): AgentModelOption[] | null {
+    const account = this.account("codex", accountId);
+    if (!account || this.#states.get(accountId)?.state !== "connected" || this.#usesKey(account)) return null;
+    return this.listedModels("codex", accountId);
+  }
+
   planAccounts(provider: AgentProviderId): string[] {
     if (!this.#support(provider)) return [];
     return this.#store

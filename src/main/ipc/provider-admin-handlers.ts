@@ -62,6 +62,10 @@ import {
   PROVIDER_ACCOUNT_MODELS_ROUTES,
 } from "@openbot/contracts/team-protocol/provider-account-models-v1";
 import {
+  PROVIDER_ACCOUNT_MODELS_V2_CAPABILITY,
+  PROVIDER_ACCOUNT_MODELS_V2_ROUTE,
+} from "@openbot/contracts/team-protocol/provider-account-models-v2";
+import {
   decodeProviderAccountPoolStrategies,
   PROVIDER_ACCOUNT_POOL_STRATEGY_CAPABILITY,
   PROVIDER_ACCOUNT_POOL_STRATEGY_ROUTES,
@@ -227,11 +231,16 @@ export function providerAdminIpcHandlers({
         method: "POST",
         body: {},
       }),
-      models: optional(
-        [PROVIDER_ACCOUNT_MODELS_CAPABILITY],
-        PROVIDER_ACCOUNT_MODELS_ROUTES.list,
-        decodeHostProviderAccountModels,
-      ),
+      models: remoteServers.supportsCapability(serverId, PROVIDER_ACCOUNT_MODELS_V2_CAPABILITY)
+        ? remoteServers.request(serverId, PROVIDER_ACCOUNT_MODELS_V2_ROUTE, decodeHostProviderAccountModels, {
+            method: "POST",
+            body: {},
+          })
+        : optional(
+            [PROVIDER_ACCOUNT_MODELS_CAPABILITY],
+            PROVIDER_ACCOUNT_MODELS_ROUTES.list,
+            decodeHostProviderAccountModels,
+          ),
       pools: optional(
         [PROVIDER_ACCOUNT_POOL_CAPABILITY],
         PROVIDER_ACCOUNT_POOL_ROUTES.list,

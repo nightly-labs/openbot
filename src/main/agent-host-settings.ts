@@ -71,6 +71,7 @@ export interface AgentHostSettingsService {
   readBackupModels(agentId: string): AgentBackupModelSettings;
   updateBackupModels(
     input: UpdateAgentBackupModelsInput,
+    checkAccountModels?: boolean,
   ): Effect.Effect<AgentBackupModelSettings, AgentHostSettingsFailure>;
   readTaskLimit(agentId: string): AgentTaskLimitSettings;
   updateTaskLimit(input: UpdateAgentTaskLimitInput): Effect.Effect<AgentTaskLimitSettings, AgentHostSettingsFailure>;
@@ -134,15 +135,17 @@ export function createAgentHostSettings({
     backupModels: agent.backupModels ?? null,
     usageLimitReturn: agent.usageLimitReturn ?? null,
   });
-  const updateBackupModels = Effect.fn("AgentHostSettings.updateBackupModels")(function* ({
-    agentId,
-    backupModels: next,
-  }: UpdateAgentBackupModelsInput) {
+  const updateBackupModels = Effect.fn("AgentHostSettings.updateBackupModels")(function* (
+    { agentId, backupModels: next }: UpdateAgentBackupModelsInput,
+    checkAccountModels = true,
+  ) {
     yield* Effect.try({
       try: () => requireAgent(agentId),
       catch: (cause) => new AgentHostSettingsFailure({ cause }),
     });
-    const agent = yield* agents.updateAgent({ agentId, backupModels: next }).pipe(toAgentHostSettingsFailure);
+    const agent = yield* agents
+      .updateAgent({ agentId, backupModels: next }, undefined, true, checkAccountModels)
+      .pipe(toAgentHostSettingsFailure);
     return backupModels(agent);
   });
   const taskLimit = (agent: AgentSummary): AgentTaskLimitSettings => ({ taskLimit: agent.taskLimit ?? null });
@@ -341,7 +344,8 @@ export function createAgentHostSettings({
     read: (agentId) => settings(requireAgent(agentId)),
     update: (input) => update(input).pipe(Effect.uninterruptible),
     readBackupModels: (agentId) => backupModels(requireAgent(agentId)),
-    updateBackupModels: (input) => updateBackupModels(input).pipe(Effect.uninterruptible),
+    updateBackupModels: (input, checkAccountModels) =>
+      updateBackupModels(input, checkAccountModels).pipe(Effect.uninterruptible),
     readTaskLimit: (agentId) => taskLimit(requireAgent(agentId)),
     updateTaskLimit: (input) => updateTaskLimit(input).pipe(Effect.uninterruptible),
     readNewChat: (agentId) => newChat(requireAgent(agentId)),

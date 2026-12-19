@@ -27,6 +27,7 @@ import {
   BROWSER_SECRET_VAULT_CAPABILITY,
   BROWSER_SECRET_VAULT_ROUTES,
 } from "@openbot/contracts/team-protocol/browser-secret-vault-v1";
+import { PROVIDER_ACCOUNT_MODELS_V2_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-models-v2";
 import {
   PROVIDER_MODEL_SOURCE_CAPABILITY,
   PROVIDER_MODEL_SOURCE_ROUTES,
@@ -299,7 +300,12 @@ export async function routeAgents(
     if (method === "PATCH" && !action) {
       const input = agentUpdate(await readJson(request), agentId);
       if (input.provider !== undefined) requireVisibleProvider({ provider: input.provider });
-      return json(200, await runCauseEffect(agents.updateAgent(input, undefined, false)));
+      return json(
+        200,
+        await runCauseEffect(
+          agents.updateAgent(input, undefined, false, capabilities.has(PROVIDER_ACCOUNT_MODELS_V2_CAPABILITY)),
+        ),
+      );
     }
     if (method === "POST" && action === "duplicate") {
       const body = await readJson(request);

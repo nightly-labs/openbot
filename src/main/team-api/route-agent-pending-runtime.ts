@@ -9,6 +9,7 @@ import {
   AGENT_PENDING_RUNTIME_CAPABILITY,
   AGENT_PENDING_RUNTIME_ROUTES,
 } from "@openbot/contracts/team-protocol/agent-pending-runtime-v1";
+import { PROVIDER_ACCOUNT_MODELS_V2_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-models-v2";
 import { sourceText } from "@openbot/i18n/source";
 import { runCauseEffect } from "../../backend/effect-boundary";
 import type { TeamApiAgents } from "./dependencies";
@@ -57,6 +58,8 @@ export async function routeAgentPendingRuntime(
     input.providerAccountId = providerAccountId === DEFAULT_PROVIDER_ACCOUNT_ID ? null : providerAccountId;
   }
   if (Object.keys(input).length === 1) throw new HttpError(400, "update is empty.");
-  await runCauseEffect(agents.updateAgent(input, undefined, true));
+  await runCauseEffect(
+    agents.updateAgent(input, undefined, true, capabilities.has(PROVIDER_ACCOUNT_MODELS_V2_CAPABILITY)),
+  );
   return json(200, {});
 }

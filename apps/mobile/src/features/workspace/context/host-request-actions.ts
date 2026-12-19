@@ -234,6 +234,7 @@ import { OPENBOT_MCP_CAPABILITY } from "@openbot/contracts/team-protocol/openbot
 import { PASSWORD_MANAGERS_CAPABILITY } from "@openbot/contracts/team-protocol/password-managers-v1";
 import { ASSISTANCE_CAPABILITY } from "@openbot/contracts/team-protocol/proactive-assistance-v1";
 import { PROVIDER_ACCOUNT_MODELS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-models-v1";
+import { PROVIDER_ACCOUNT_MODELS_V2_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-models-v2";
 import { PROVIDER_ACCOUNT_POOL_MODELS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-pool-models-v1";
 import { PROVIDER_ACCOUNT_POOL_CAPABILITY } from "@openbot/contracts/team-protocol/provider-account-pool-v1";
 import { PROVIDER_ACCOUNTS_CAPABILITY } from "@openbot/contracts/team-protocol/provider-accounts-v1";
@@ -2218,7 +2219,9 @@ export function createHostRequestActions({
       const accounts = await runTeamRequest(
         listProviderAccountsWithModels(
           teamApi(serverId),
-          has(serverId, PROVIDER_ACCOUNT_MODELS_CAPABILITY),
+          has(serverId, PROVIDER_ACCOUNT_MODELS_V2_CAPABILITY)
+            ? "v2"
+            : has(serverId, PROVIDER_ACCOUNT_MODELS_CAPABILITY),
           has(serverId, PROVIDER_ACCOUNT_POOL_CAPABILITY),
         ),
       );

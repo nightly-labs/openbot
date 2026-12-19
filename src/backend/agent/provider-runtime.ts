@@ -2333,7 +2333,19 @@ export class ProviderRuntime implements ProviderPort {
   #extraModels(provider: AgentProvider, account: ProviderAccountStatus): ProviderAccountStatus {
     if (!account.models) return account;
     const models = account.models.filter((model) => !this.#modelCatalog.lists(provider, model.id));
+    if (provider === "codex" && !account.usesApiKey && account.state === "connected" && !this.accountPool(provider))
+      return { ...account, models, listedModelIds: account.models.map((model) => model.id) };
     return { ...account, models };
+  }
+
+  pinnedChatGptModels(
+    provider: AgentProvider,
+    accountId: string | undefined,
+    pinned = false,
+  ): AgentModelOption[] | null {
+    if (provider !== "codex" || !accountId || this.#off.has(provider) || (!pinned && this.accountPool(provider)))
+      return null;
+    return this.#providerAccounts?.chatGptModels(accountId) ?? null;
   }
 
   accountModels(provider: AgentProvider, accountId: string | undefined): AgentModelOption[] {
@@ -2343,7 +2355,7 @@ export class ProviderRuntime implements ProviderPort {
 
   listedAccountModels(provider: AgentProvider, accountId: string | undefined): AgentModelOption[] | null {
     if (this.#off.has(provider)) return [];
-    return this.#providerAccounts?.listedModels(provider, accountId) ?? [];
+    return this.#providerAccounts ? this.#providerAccounts.listedModels(provider, accountId) : [];
   }
 
   accountReady(provider: AgentProvider, accountId: string): boolean {
