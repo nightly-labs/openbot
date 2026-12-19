@@ -22,6 +22,7 @@ export function routineTestThreads(store: AgentStore, mailbox: MailboxStore, con
       reportShown: () => Effect.void,
       turnActive: () => false,
       backgroundWork: () => false,
+      waitsForUser: () => false,
       activeRoutineIds: (agentId) => new Set(routines.openRuns(agentId).map((run) => run.routineId)),
       archived: () => Effect.void,
       turnAnswer: () => null,

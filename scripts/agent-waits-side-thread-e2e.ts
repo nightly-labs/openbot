@@ -67,6 +67,7 @@ const conversation = new ConversationRuntime(
 );
 const threads = new AgentThreadStore(database);
 const events: AgentEvent[] = [];
+const threadsWaitingForUser = new Set<string>();
 const tasks = new AgentTasks({
   store: threads,
   mailbox,
@@ -81,6 +82,7 @@ const tasks = new AgentTasks({
     reportShown: () => Effect.void,
     turnActive: () => false,
     backgroundWork: () => false,
+    waitsForUser: (_agentId, threadId) => threadsWaitingForUser.has(threadId),
     activeRoutineIds: (agentId) => scheduler.activeRoutineIds(agentId),
     archived: () => Effect.void,
     turnAnswer: () => null,
@@ -433,7 +435,9 @@ try {
     assert.ok(background && atLimit.deliveryId);
     assert.equal(deliveryTask(atLimit.deliveryId), background.taskId);
     assert.equal(personal.length, INPUT_LIMITS.agentTasks);
+    for (const task of personal) threadsWaitingForUser.add(task.threadId);
     assert.throws(() => tasks.create(owner.id, "One too many", "user"), AgentThreadLimitError);
+    threadsWaitingForUser.clear();
     const snapshot = tasks.snapshot(owner.id);
     assert.ok(isAgentTasksSnapshot(snapshot));
     assert.equal(snapshot.tasks.length, INPUT_LIMITS.agentTasks + INPUT_LIMITS.agentRoutines);

@@ -725,6 +725,7 @@ function agentCreateKey(sender: ConversationMessageSender | undefined, operation
 }
 const MAX_SECTION_TEAMMATES = 32;
 const TASK_STOP_WAIT_MS = 15_000;
+const IDLE_THREAD_SWEEP_INTERVAL_MS = 60 * 60_000;
 const TURN_COMMAND_STOP_WAIT_MS = 5_000;
 const SERVER_RECAP_CACHE_MS = 15 * 60 * 1000;
 const KEPT_USAGE_REPORTS = 8;
@@ -1079,6 +1080,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
         reportShown: (report) => this.#reportShown(report),
         turnActive: (agentId, threadId) => this.#store.database.readActiveTurnId(agentId, threadId) !== null,
         backgroundWork: (agentId, threadId) => this.#turn.hasThreadBackgroundWork(agentId, threadId),
+        waitsForUser: (agentId, threadId) => this.#attention.waitsForUser(agentId, threadId),
         activeRoutineIds: (agentId) => this.#routines.activeRoutineIds(agentId),
         sideProgress: (taskId) => this.#meet?.taskProgress(taskId),
         sideSessionActive: (taskId) => this.#meet?.hasWorkThread(taskId) ?? false,
@@ -6848,6 +6850,15 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
       this.followUps.resumeLimitedReviews();
       this.#routineTimer.arm();
     });
+    yield* Effect.try({
+      try: () => this.#tasks.archiveIdleThreads(this.#store.list().map((agent) => agent.id)),
+      catch: (cause) => cause,
+    }).pipe(
+      Effect.tapError((cause) => Effect.sync(() => logger.warn("Idle threads were not archived.", toLogValue(cause)))),
+      Effect.ignore,
+      Effect.repeat(Schedule.spaced(IDLE_THREAD_SWEEP_INTERVAL_MS)),
+      Effect.forkIn(this.#scope),
+    );
   }).bind(this);
 
   setPreferredProvider(
@@ -8621,7 +8632,7 @@ export class AgentService extends EventEmitter<AgentServiceEvents> {
   }).bind(this);
 
   reopenTask(input: AgentTaskInput): void {
-    this.#tasks.reopen(this.#tasks.require(input.agentId, input.taskId));
+    this.#tasks.restore(this.#tasks.require(input.agentId, input.taskId));
     this.#drain.scheduleDrain(input.agentId);
   }
 
