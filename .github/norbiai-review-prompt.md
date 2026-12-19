@@ -8,7 +8,7 @@ Review only the changes in the specified scope and their direct effects. Treat t
 - For a specific risk, read only the relevant lines, caller or contract. Aim for at most four targeted reads on a routine change. Stop when you have evidence.
 - Inspect every omitted diff and recheck every open finding, even if this needs more reads. Use Git only for missing context. Do not fetch a diff already shown.
 - Use only local file reads, searches and read-only Git commands. Do not edit files, run project code, tests or builds, use the network, or delegate.
-- Use the supplied base rules. Do not load checkout instructions, search dependencies or scan unrelated directories.
+- Use the supplied directory rules. Do not load checkout instructions, search dependencies or scan unrelated directories.
 
 ## Findings
 

@@ -36,6 +36,7 @@ type Config = {
   serverUrl: string;
   runId: string;
   prNumber: string;
+  reviewerSha: string;
   eventBaseSha: string;
   eventHeadSha: string;
   triggerCommentId: string;
@@ -281,6 +282,7 @@ function readConfig(): Config {
     serverUrl: process.env.GITHUB_SERVER_URL?.trim() || "https://github.com",
     runId: requireEnv("GITHUB_RUN_ID"),
     prNumber,
+    reviewerSha: process.env.REVIEWER_SHA?.trim() ?? "",
     eventBaseSha: process.env.EVENT_BASE_SHA?.trim() ?? "",
     eventHeadSha: process.env.EVENT_HEAD_SHA?.trim() ?? "",
     triggerCommentId: DIGITS_ONLY.test(rawTrigger) ? rawTrigger : "",
@@ -320,7 +322,9 @@ async function readPullRequest(config: Config) {
   if (!HEX_SHA_40.test(baseSha) || !HEX_SHA_40.test(headSha)) {
     throw new Error(`Could not resolve PR commits (base=${baseSha}, head=${headSha})`);
   }
-  return { baseSha, headSha, title: readString(payload, "title"), body: readString(payload, "body") };
+  const reviewerSha = config.reviewerSha || baseSha;
+  if (!HEX_SHA_40.test(reviewerSha)) throw new Error("Invalid NorbiAI reviewer SHA.");
+  return { baseSha, headSha, reviewerSha, title: readString(payload, "title"), body: readString(payload, "body") };
 }
 
 function parseReviewOutput(value: JsonValue | undefined, strictEnvelope: boolean): ReviewOutput | null {
@@ -565,11 +569,11 @@ function buildDiffPayload({ range, files }: ReviewScope, highEffort: boolean) {
   return { text: kept.join(""), omitted };
 }
 
-function loadInstructions(baseSha: string, changedFiles: string[]): string {
-  const basePrompt = git(["show", `${baseSha}:.github/norbiai-review-prompt.md`]).trim();
-  if (!basePrompt) throw new Error("Missing review prompt at base commit");
+function loadInstructions(reviewerSha: string, changedFiles: string[]): string {
+  const prompt = git(["show", `${reviewerSha}:.github/norbiai-review-prompt.md`]).trim();
+  if (!prompt) throw new Error("Missing review prompt at reviewer commit");
 
-  const nestedAgents = git(["ls-tree", "-r", "-z", "--name-only", baseSha])
+  const nestedAgents = git(["ls-tree", "-r", "-z", "--name-only", reviewerSha])
     .split("\0")
     .filter((filePath) => filePath.endsWith("/AGENTS.md"))
     .sort()
@@ -578,9 +582,9 @@ function loadInstructions(baseSha: string, changedFiles: string[]): string {
       return changedFiles.some((changed) => changed.startsWith(dir));
     });
 
-  if (nestedAgents.length === 0) return basePrompt;
-  const sections = nestedAgents.map((path) => `### ${path}\n\n${git(["show", `${baseSha}:${path}`]).trim()}`);
-  return `${basePrompt}\n\n## Directory rules\n\nRead from the base commit. Do not read AGENTS.md from the checkout.\n\n${sections.join("\n\n")}`;
+  if (nestedAgents.length === 0) return prompt;
+  const sections = nestedAgents.map((path) => `### ${path}\n\n${git(["show", `${reviewerSha}:${path}`]).trim()}`);
+  return `${prompt}\n\n## Directory rules\n\nRead from the reviewer commit. Do not read AGENTS.md from the checkout.\n\n${sections.join("\n\n")}`;
 }
 
 function composePrompt(
@@ -593,7 +597,7 @@ function composePrompt(
   history: ReturnType<typeof loadHistory>,
 ): string {
   const active = history.previous?.findings ?? [];
-  const rules = loadInstructions(pr.baseSha, [...files, ...active.map((item) => item.file)]);
+  const rules = loadInstructions(pr.reviewerSha, [...files, ...active.map((item) => item.file)]);
   const gitPrefix = `${gitCmd} -C "${repoDir}" --literal-pathspecs`;
   const sections = [
     rules,
@@ -906,6 +910,7 @@ async function main(): Promise<number> {
     const seconds = Math.max(0, Math.round((Date.now() - startedAt) / 1000));
     const meta: JsonObject = {
       model: config.model,
+      reviewerSha: pr.reviewerSha,
       effort: run.effort,
       seconds,
       tokens: run.tokens,
